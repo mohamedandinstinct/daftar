@@ -19,7 +19,7 @@
   var W = 0, H = 0, dpr = 1;
 
   var GROUND = 0;          // y of the ground line
-  var dino = { x: 0, y: 0, w: 46, h: 35, vy: 0, onGround: true, step: 0 };
+  var dino = { x: 0, y: 0, w: 58, h: 44, vy: 0, onGround: true, step: 0 };
   var GRAVITY = 2100;
   var JUMP_V = 620;
   var BASE_SPEED = 230;
@@ -50,7 +50,7 @@
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    GROUND = Math.round(H - Math.max(38, H * 0.17));
+    GROUND = Math.round(H - Math.max(42, H * 0.09));
     dino.x = Math.round(Math.max(18, W * 0.09));
     if (state !== 'running') { dino.y = 0; dino.vy = 0; dino.onGround = true; }
     if (!clouds.length) seedClouds();
@@ -113,8 +113,8 @@
 
   function spawn() {
     var tall = Math.random() < 0.32;
-    var h = tall ? rand(46, 62) : rand(30, 42);
-    var w = tall ? rand(20, 26) : rand(15, 21);
+    var h = tall ? rand(52, 72) : rand(34, 48);
+    var w = tall ? rand(22, 30) : rand(17, 24);
     var arms = Math.random() < 0.6;
     obstacles.push({ x: W + 20, w: w, h: h, arms: arms, seed: Math.random() });
   }
