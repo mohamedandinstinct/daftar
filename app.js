@@ -59,6 +59,14 @@
   function atTop(){
     return (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
   }
+  var hdr = null, mnn = null;
+  function slide(off){
+    if (!hdr) { hdr = document.querySelector('header'); if (hdr) hdr.style.transition = 'transform .18s ease'; }
+    if (!mnn) { mnn = document.querySelector('main'); if (mnn) mnn.style.transition = 'transform .18s ease'; }
+    var v = off ? 'translateY(' + off + 'px)' : '';
+    if (hdr) hdr.style.transform = v;
+    if (mnn) mnn.style.transform = v;
+  }
   document.addEventListener('touchstart', function(e){
     if (e.touches.length !== 1 || !atTop()) { startY = null; return; }
     startY = e.touches[0].clientY; dy = 0;
@@ -66,17 +74,19 @@
   document.addEventListener('touchmove', function(e){
     if (startY === null) return;
     dy = e.touches[0].clientY - startY;
-    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; hidePill(); return; }
-    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(dy * 0.4, 26));
+    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; hidePill(); slide(0); return; }
+    var off = Math.min(dy * 0.45, 56);
+    slide(off);
+    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', off - 60);
   }, { passive: true });
   document.addEventListener('touchend', function(){
     if (startY === null) return;
     var go = dy >= THRESH && atTop();
     startY = null;
-    if (go) { showPill('بحدّث…', 26); forceUpdate(); } else { hidePill(); }
+    if (go) { slide(46); showPill('بحدّث…', 0); forceUpdate(); } else { hidePill(); slide(0); }
     dy = 0;
   }, { passive: true });
-  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); }, { passive: true });
+  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); slide(0); }, { passive: true });
 
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller;
