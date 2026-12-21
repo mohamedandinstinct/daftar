@@ -172,6 +172,7 @@
   .thumbs{display:flex; gap:8px; margin-top:10px; overflow-x:auto; padding-bottom:2px}
   .thumb{width:86px;height:86px;flex:0 0 auto;border-radius:12px;object-fit:cover;display:block;border:1px solid rgba(212,175,55,.34); background:#0b0a08; cursor:pointer}
   .thumb.loading{background:linear-gradient(90deg,#141210,#1e1a15,#141210); animation:sh 1.2s linear infinite}
+  .thumb.missing{border-style:dashed; border-color:rgba(168,156,134,.5); opacity:.9}
   @keyframes sh{0%{opacity:.6}50%{opacity:1}100%{opacity:.6}}
   .viewer{position:fixed; inset:0; z-index:200; background:#030304; display:none; flex-direction:column; padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 16px)}
   .viewer.open{display:flex}
@@ -298,8 +299,12 @@
         var d = req.result;
         if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos');
       };
-      req.onsuccess = function(){ res(req.result); };
-      req.onerror = function(){ rej(req.error); };
+      req.onsuccess = function(){
+        var d = req.result;
+        d.onversionchange = function(){ try { d.close(); } catch(e){} dbPromise = null; };
+        res(d);
+      };
+      req.onerror = function(){ dbPromise = null; rej(req.error); };
     });
     return dbPromise;
   }
@@ -381,10 +386,44 @@
       ctx.fillRect(0, 0, tw, th);
       ctx.drawImage(src, 0, 0, tw, th);
       if (src.close) { try { src.close(); } catch(e){} }
-      return new Promise(function(res){
-        c.toBlob(function(blob){ res(blob); }, 'image/jpeg', QUALITY);
+      return new Promise(function(res, rej){
+        c.toBlob(function(blob){
+          if (!blob) { rej(new Error('no-blob')); return; }
+          blobToBuf(blob).then(function(buf){
+            res({ buf: buf, size: buf.byteLength, type: 'image/jpeg', w: tw, h: th });
+          }, rej);
+        }, 'image/jpeg', QUALITY);
       });
     });
+  }
+
+  function blobToBuf(blob){
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise(function(res, rej){
+      var fr = new FileReader();
+      fr.onload = function(){ res(fr.result); };
+      fr.onerror = function(){ rej(fr.error); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+  // بنقرا الصورة من ArrayBuffer. النسخة القديمة كانت بتخزّن Blob، فبنسندها برضه.
+  function recBlob(rec){
+    if (!rec) return null;
+    try {
+      if (rec.buf && rec.buf.byteLength) return new Blob([rec.buf], { type: rec.type || 'image/jpeg' });
+      if (rec.bytes instanceof ArrayBuffer) return new Blob([rec.bytes], { type: rec.type || 'image/jpeg' });
+      if (rec.blob instanceof Blob && rec.blob.size) return rec.blob;
+    } catch(e){}
+    return null;
+  }
+  // بنطلب من النظام إنه مايمسحش البيانات بتاعتنا لو التخزين ضغط
+  var askedPersist = false;
+  function askPersist(){
+    if (askedPersist) return;
+    askedPersist = true;
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function(){});
+    } catch(e){}
   }
 
   /* ---------- صور معلّقة قبل الحفظ ---------- */
@@ -421,9 +460,11 @@
     if (room <= 0) { toast('خلاص، ' + MAX_PHOTOS + ' صور أقصى حاجة للملاحظة الواحدة'); return; }
     picked.slice(0, room).forEach(function(f){
       if (!f || (f.type && f.type.indexOf('image/') !== 0)) return;
-      compress(f).then(function(blob){
-        if (!blob) { toast('مش عارف أقرا الصورة دي'); return; }
-        pending.push({ id: uid(), blob: blob, url: URL.createObjectURL(blob) });
+      compress(f).then(function(img){
+        if (!img || !img.buf) { toast('مش عارف أقرا الصورة دي'); return; }
+        var preview = new Blob([img.buf], { type: 'image/jpeg' });
+        pending.push({ id: uid(), buf: img.buf, size: img.size, w: img.w, h: img.h, url: URL.createObjectURL(preview) });
+        askPersist();
         renderPending(); syncAdd();
       }).catch(function(){ toast('مش عارف أقرا الصورة دي'); });
     });
@@ -443,7 +484,15 @@
     var note = { id: id, text: text, ts: Date.now(), photos: photos.map(function(p){ return p.id; }) };
 
     var jobs = photos.map(function(p){
-      return idbPut(p.id, { blob: p.blob, ts: Date.now(), noteId: id, bytes: p.blob.size });
+      var rec = { buf: p.buf, type: 'image/jpeg', bytes: p.size, w: p.w, h: p.h, ts: Date.now(), noteId: id, v: 2 };
+      return idbPut(p.id, rec).then(function(){
+        // لازم نتأكد إن البايتات اتكتبت فعلًا قبل ما نكتب الملاحظة
+        return idbGet(p.id).then(function(back){
+          var got = back && back.buf ? (back.buf.byteLength || 0) : 0;
+          if (!got || got !== p.size) throw new Error('photo-not-stored');
+          return true;
+        });
+      });
     });
 
     Promise.all(jobs).then(function(){
@@ -477,8 +526,9 @@
   function photoURL(pid){
     if (urlCache[pid]) return Promise.resolve(urlCache[pid]);
     return idbGet(pid).then(function(rec){
-      if (!rec || !rec.blob) return null;
-      var u = URL.createObjectURL(rec.blob);
+      var b = recBlob(rec);
+      if (!b) return null;
+      var u = URL.createObjectURL(b);
       urlCache[pid] = u;
       return u;
     }).catch(function(){ return null; });
@@ -513,8 +563,13 @@
           img.addEventListener('click', function(){ openViewer(n.id, pid); });
           row.appendChild(img);
           photoURL(pid).then(function(u){
-            if (u) { img.src = u; img.classList.remove('loading'); }
-            else { img.remove(); }
+            img.classList.remove('loading');
+            if (u) { img.src = u; return; }
+            img.classList.add('missing');
+            img.alt = 'الصورة مش موجودة';
+            img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86"><rect width="86" height="86" fill="#141210"/>' +
+              '<text x="43" y="53" font-size="24" fill="#8d8271" text-anchor="middle" font-family="sans-serif">؟</text></svg>');
           });
         });
         body.appendChild(row);
@@ -591,12 +646,21 @@
 
   /* ---------- تنظيف الصور اليتيمة (صورة من غير ملاحظة) ---------- */
   function cleanup(){
-    var notes = load();
+    var notes;
+    try { notes = JSON.parse(localStorage.getItem(KEY) || '[]'); }
+    catch(e){ return; }                 // القراية فشلت: منمسحش أي صورة
+    if (!Array.isArray(notes) || !notes.length) return;   // مفيش ملاحظات: منمسحش أي صورة
     var used = {};
     notes.forEach(function(n){ (n.photos || []).forEach(function(p){ used[p] = 1; }); });
+    var cutoff = Date.now() - 86400000;
     idbKeys().then(function(keys){
       keys.forEach(function(k){
-        if (!used[k]) idbDel(k).catch(function(){});
+        if (used[k]) return;
+        idbGet(k).then(function(rec){
+          if (!rec) return;
+          if ((rec.ts || 0) > cutoff) return;   // بنسيب الجديد في حالته
+          idbDel(k).catch(function(){});
+        }).catch(function(){});
       });
     }).catch(function(){});
   }
