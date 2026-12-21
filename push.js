@@ -90,7 +90,12 @@
     try {
       var reg = await registration();
       var sub = await reg.pushManager.getSubscription();
-      if (sub) paint('on'); else paint('off');
+      if (sub) { paint('on'); return; }
+      // كان مفعّل قبل كده وبقى من غير اشتراك (مثلاً بعد تحديث) — نرجّعه لوحده
+      var was = false;
+      try { was = localStorage.getItem('ia.push.was') === '1'; } catch (e) {}
+      if (was) { enable(); return; }
+      paint('off');
     } catch (e) { paint('off'); }
   }
 
@@ -118,6 +123,7 @@
         });
       }
       await send('/subscribe', { subscription: sub.toJSON() });
+      try { localStorage.setItem('ia.push.was', '1'); } catch (e) {}
       busy = false;
       paint('on');
     } catch (e) {
