@@ -1,4 +1,4 @@
-/* IA — التحديث التلقائي وزر «تحديث» */
+/* IA — التحديث التلقائي وزر «تحديث» والسحب لأسفل للتحديث */
 (function(){
   var refreshing = false;
   function reloadFresh(){
@@ -9,9 +9,8 @@
 
   var updBtn = document.getElementById('upd');
   function forceUpdate(){
-    if (!updBtn) return;
-    updBtn.disabled = true;
-    updBtn.textContent = 'بحدّث…';
+    if (refreshing) return;
+    if (updBtn) { updBtn.disabled = true; updBtn.textContent = 'بحدّث…'; }
     var go = function(){ setTimeout(reloadFresh, 450); };
     var work = [];
     if ('serviceWorker' in navigator) {
@@ -28,6 +27,56 @@
     Promise.all(work).then(function(){ clearTimeout(guard); go(); }, function(){ clearTimeout(guard); go(); });
   }
   if (updBtn) updBtn.addEventListener('click', forceUpdate);
+  window.iaForceUpdate = forceUpdate;
+
+  /* السحب لأسفل من أول الصفحة = تحديث */
+  var THRESH = 72, startY = null, dy = 0, pill = null;
+  function pillEl(){
+    if (pill) return pill;
+    pill = document.createElement('div');
+    pill.setAttribute('aria-hidden', 'true');
+    pill.style.cssText =
+      'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:99;pointer-events:none;' +
+      'transform:translate(-50%,-70px);opacity:0;transition:transform .18s ease,opacity .18s ease;' +
+      'background:rgba(27,42,56,.97);border:1px solid rgba(57,211,163,.42);color:#eaf2f8;' +
+      'border-radius:999px;padding:7px 16px;white-space:nowrap;' +
+      'font:700 12.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;' +
+      'box-shadow:0 10px 24px rgba(0,0,0,.42)';
+    document.body.appendChild(pill);
+    return pill;
+  }
+  function showPill(text, offset){
+    var p = pillEl();
+    p.textContent = text;
+    p.style.opacity = '1';
+    p.style.transform = 'translate(-50%,' + offset + 'px)';
+  }
+  function hidePill(){
+    if (!pill) return;
+    pill.style.opacity = '0';
+    pill.style.transform = 'translate(-50%,-70px)';
+  }
+  function atTop(){
+    return (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
+  }
+  document.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1 || !atTop()) { startY = null; return; }
+    startY = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', function(e){
+    if (startY === null) return;
+    dy = e.touches[0].clientY - startY;
+    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; hidePill(); return; }
+    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(dy * 0.4, 26));
+  }, { passive: true });
+  document.addEventListener('touchend', function(){
+    if (startY === null) return;
+    var go = dy >= THRESH && atTop();
+    startY = null;
+    if (go) { showPill('بحدّث…', 26); forceUpdate(); } else { hidePill(); }
+    dy = 0;
+  }, { passive: true });
+  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); }, { passive: true });
 
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller;
