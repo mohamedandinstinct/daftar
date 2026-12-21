@@ -1,7 +1,7 @@
 {
   "name": "IA",
   "short_name": "IA",
-  "description": "تطبيق أوفلاين",
+  "description": "Offline Application",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
