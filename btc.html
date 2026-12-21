@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>البيتكوين — IA</title>
-<meta name="theme-color" content="#0f1720">
+<meta name="theme-color" content="#030304">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,15 +15,15 @@
 <style>
 
   :root{
-    --bg:#0f1720; --bg2:#16222e; --card:#1b2a38; --card2:#22394a;
-    --ink:#eaf2f8; --muted:#93a8ba; --accent:#39d3a3; --accent2:#2bb3e0;
-    --danger:#ef6b6b; --radius:18px;
+    --bg:#0a0a0b; --bg2:#17140f; --card:#141210; --card2:#1e1a15;
+    --ink:#efe8d8; --muted:#a89c86; --accent:#d4af37; --accent2:#e2be60;
+    --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html{background:#0a1016; min-height:100%}
+  html{background:#030304; min-height:100%}
   html,body{height:100%}
   body{
-    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #0a1016 100%); background-color:#0a1016;
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
     color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
     display:flex; flex-direction:column; min-height:100vh;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
@@ -31,14 +31,14 @@
   }
   footer{
     position:fixed; inset-inline:0; bottom:0; padding:14px 20px calc(20px + env(safe-area-inset-bottom));
-    font-size:11.5px; color:#7d93a6; text-align:center; line-height:1.3;
-    background:linear-gradient(180deg,rgba(10,16,22,0),rgba(10,16,22,.92) 45%);
+    font-size:11.5px; color:#8d8271; text-align:center; line-height:1.3;
+    background:linear-gradient(180deg,rgba(3,3,4,0),rgba(3,3,4,.92) 45%);
     pointer-events:none;
   }
   footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
   .upd{
-    pointer-events:auto; background:rgba(57,211,163,.14); color:#c6ecdf;
-    border:1px solid rgba(57,211,163,.34); border-radius:10px;
+    pointer-events:auto; background:rgba(212,175,55,.14); color:#f0dfae;
+    border:1px solid rgba(212,175,55,.34); border-radius:10px;
     padding:5px 12px; font-size:12px; font-weight:700; line-height:1.25;
     transition:transform .12s ease, opacity .12s ease;
   }
@@ -47,7 +47,7 @@
   .page-head{display:flex;align-items:center;gap:12px;padding:16px 20px 6px;width:100%;max-width:560px;margin-inline:auto}
   .back{
     text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
-    background:var(--card);border:1px solid rgba(255,255,255,.07);
+    background:var(--card);border:1px solid rgba(226,190,96,.13);
     padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
   }
   .back:active{background:var(--card2)}
@@ -59,7 +59,7 @@
 
   .price-card{
     background:linear-gradient(180deg,var(--card2),var(--card));
-    border:1px solid rgba(255,255,255,.06); border-radius:var(--radius);
+    border:1px solid rgba(226,190,96,.11); border-radius:var(--radius);
     padding:16px 18px 14px; box-shadow:0 10px 26px rgba(0,0,0,.25);
   }
   .price-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -67,23 +67,23 @@
   .unit{font-size:13px;color:var(--muted);font-weight:600}
   .chg{
     margin-inline-start:auto;font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px;
-    font-variant-numeric:tabular-nums; background:rgba(57,211,163,.14); color:#5fe0b6;
+    font-variant-numeric:tabular-nums; background:rgba(212,175,55,.14); color:#f0d27a;
     direction:ltr;unicode-bidi:isolate;
   }
-  .chg.down{background:rgba(239,107,107,.14); color:#ff9b9b}
+  .chg.down{background:rgba(224,120,106,.14); color:#f0a49c}
   .periods{display:flex;gap:8px;margin-top:14px}
   .periods button{
     flex:1; font:inherit; font-size:12.5px; font-weight:700; padding:8px 0; border-radius:11px;
-    background:rgba(255,255,255,.05); color:#a9bfd0; border:1px solid rgba(255,255,255,.07); cursor:pointer;
+    background:rgba(226,190,96,.10); color:#bdb298; border:1px solid rgba(226,190,96,.13); cursor:pointer;
   }
-  .periods button.on{background:linear-gradient(135deg,rgba(57,211,163,.22),rgba(43,179,224,.22)); color:#d8f6ec; border-color:rgba(57,211,163,.45)}
+  .periods button.on{background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(226,190,96,.22)); color:#f6ecc9; border-color:rgba(212,175,55,.45)}
   .chart-wrap{margin-top:16px;position:relative}
   #chart{width:100%;height:190px;display:block;border-radius:14px}
   .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding:0 4px;direction:ltr}
-  .status{margin-top:12px;font-size:11.5px;color:#7d93a6;text-align:center;min-height:16px;line-height:1.5}
-  .status.err{color:#ffb4b4}
-  .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-inline-end:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(57,211,163,.15)}
-  .live.off{background:#7d93a6;box-shadow:none}
+  .status{margin-top:12px;font-size:11.5px;color:#8d8271;text-align:center;min-height:16px;line-height:1.5}
+  .status.err{color:#f2b3ab}
+  .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-inline-end:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(212,175,55,.15)}
+  .live.off{background:#8d8271;box-shadow:none}
 </style>
 </head>
 <body>
@@ -173,10 +173,10 @@
     function Y(p){ return padT + (h - padT - padB) * (1 - (p - min) / (max - min)); }
 
     var up = series[series.length - 1].p >= series[0].p;
-    var line = up ? '#39d3a3' : '#ef6b6b';
+    var line = up ? '#d4af37' : '#e0786a';
     var grad = ctx.createLinearGradient(0, padT, 0, h - padB);
-    grad.addColorStop(0, up ? 'rgba(57,211,163,.30)' : 'rgba(239,107,107,.28)');
-    grad.addColorStop(1, 'rgba(10,16,22,0)');
+    grad.addColorStop(0, up ? 'rgba(212,175,55,.30)' : 'rgba(224,120,106,.28)');
+    grad.addColorStop(1, 'rgba(3,3,4,0)');
 
     ctx.beginPath();
     ctx.moveTo(X(series[0].t), Y(series[0].p));
@@ -198,7 +198,7 @@
     var lx = X(t1), ly = Y(series[series.length - 1].p);
     ctx.beginPath();
     ctx.arc(lx, ly, 7, 0, Math.PI * 2);
-    ctx.fillStyle = up ? 'rgba(57,211,163,.18)' : 'rgba(239,107,107,.18)';
+    ctx.fillStyle = up ? 'rgba(212,175,55,.18)' : 'rgba(224,120,106,.18)';
     ctx.fill();
     ctx.beginPath();
     ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
@@ -206,7 +206,7 @@
     ctx.fill();
 
     ctx.font = '11px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-    ctx.fillStyle = '#93a8ba';
+    ctx.fillStyle = '#a89c86';
     ctx.textAlign = 'left';
     ctx.fillText(fmt(max), padL + 2, padT);
     ctx.fillText(fmt(min), padL + 2, h - padB - 2);

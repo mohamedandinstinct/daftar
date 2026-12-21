@@ -38,7 +38,7 @@
     pill.style.cssText =
       'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:99;pointer-events:none;' +
       'transform:translate(-50%,-70px);opacity:0;transition:transform .18s ease,opacity .18s ease;' +
-      'background:rgba(27,42,56,.97);border:1px solid rgba(57,211,163,.42);color:#eaf2f8;' +
+      'background:rgba(20,18,16,.97);border:1px solid rgba(212,175,55,.42);color:#efe8d8;' +
       'border-radius:999px;padding:7px 16px;white-space:nowrap;' +
       'font:700 12.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;' +
       'box-shadow:0 10px 24px rgba(0,0,0,.42)';
@@ -103,7 +103,7 @@
       el = document.createElement('div');
       el.id = 'iaBanner';
       el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:98;'
-        + 'background:rgba(27,42,56,.98);border:1px solid rgba(57,211,163,.4);border-radius:14px;color:#eaf2f8;'
+        + 'background:rgba(20,18,16,.98);border:1px solid rgba(212,175,55,.4);border-radius:14px;color:#efe8d8;'
         + 'padding:11px 14px;font:600 12.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif;'
         + 'box-shadow:0 12px 28px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;flex-wrap:wrap';
       document.body.appendChild(el);
@@ -117,7 +117,7 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = 'فعّل الإشعارات';
-      b.style.cssText = 'background:rgba(57,211,163,.16);color:#c6ecdf;border:1px solid rgba(57,211,163,.4);border-radius:10px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer';
+      b.style.cssText = 'background:rgba(212,175,55,.16);color:#f0dfae;border:1px solid rgba(212,175,55,.4);border-radius:10px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer';
       b.addEventListener('click', function(){
         try {
           var r = Notification.requestPermission();
@@ -128,7 +128,7 @@
     }
     var x = document.createElement('button');
     x.type = 'button'; x.textContent = '×';
-    x.style.cssText = 'background:transparent;border:0;color:#93a8ba;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer';
+    x.style.cssText = 'background:transparent;border:0;color:#a89c86;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer';
     x.addEventListener('click', function(){ el.remove(); });
     el.appendChild(x);
   }

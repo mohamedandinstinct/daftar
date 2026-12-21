@@ -198,13 +198,13 @@
 
     ctx.save();
     ctx.globalAlpha = air ? 0.07 : 0.16;
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = '#050506';
     ctx.beginPath();
     ctx.ellipse(x0 + dino.w * 0.5, GROUND + 4, dino.w * 0.42, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    ctx.fillStyle = '#39d3a3';
+    ctx.fillStyle = '#d4af37';
     ctx.beginPath();
     for (i = 0; i < DINO_BODY.length; i++) {
       p = DINO_BODY[i];
@@ -220,13 +220,13 @@
       ctx.fillRect(x0 + leg[0] * sx, top + 64 * sy, (leg[1] - leg[0]) * sx, (76 - lift - 64) * sy);
     }
 
-    ctx.fillStyle = '#0a1016';
+    ctx.fillStyle = '#030304';
     ctx.fillRect(x0 + 82 * sx, top + 6 * sy, 7 * sx, 7 * sy);
   }
 
   function drawCactus(o) {
     var yb = GROUND, w = o.w, h = o.h, x = o.x;
-    ctx.fillStyle = '#4f8f72';
+    ctx.fillStyle = '#ab8c2e';
     var tw = Math.max(7, Math.round(w * 0.5));
     var tx = x + (w - tw) / 2;
     var aw = Math.max(5, Math.round(tw * 0.68));
@@ -247,14 +247,14 @@
     ctx.clearRect(0, 0, W, H);
 
     // clouds
-    ctx.fillStyle = 'rgba(147,168,186,.20)';
+    ctx.fillStyle = 'rgba(168,156,134,.20)';
     for (var c = 0; c < clouds.length; c++) {
       var cl = clouds[c];
       roundRect(cl.x, cl.y, 26 * cl.s + 14, 8 * cl.s + 4, 5);
     }
 
     // ground
-    ctx.strokeStyle = 'rgba(147,168,186,.42)';
+    ctx.strokeStyle = 'rgba(168,156,134,.42)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, GROUND + 1);
@@ -262,7 +262,7 @@
     ctx.stroke();
 
     // moving pebbles
-    ctx.fillStyle = 'rgba(147,168,186,.28)';
+    ctx.fillStyle = 'rgba(168,156,134,.28)';
     var off = distance % 46;
     for (var p = -1; p < W / 46 + 2; p++) {
       var px = p * 46 - off;
