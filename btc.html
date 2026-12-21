@@ -120,15 +120,13 @@
 <script>
 (function(){
   var PERIODS = {
-    '1h':  { interval: '1m',  limit: 60,  cgDays: 1, span: 3600e3 },
-    '24h': { interval: '15m', limit: 96,  cgDays: 1, span: 86400e3 },
-    '7d':  { interval: '1h',  limit: 168, cgDays: 7, span: 604800e3 }
+    '1h':  { okx: '1m',  okxLimit: 60,  bsStep: 60,   bsLimit: 60,  cgDays: 1, span: 3600e3 },
+    '24h': { okx: '15m', okxLimit: 96,  bsStep: 900,  bsLimit: 96,  cgDays: 1, span: 86400e3 },
+    '7d':  { okx: '1H',  okxLimit: 168, bsStep: 3600, bsLimit: 168, cgDays: 7, span: 604800e3 }
   };
   var period = '24h';
-  var series = [];          // [{t, p}]
-  var timer = null, busy = false;
-  var preferred = null;     // 'binance' | 'cg' after the first answer
-  var lastChart = 0;
+  var series = [];
+  var timer = null, busy = false, preferred = null;
 
   var elPrice = document.getElementById('price');
   var elChg = document.getElementById('chg');
@@ -146,7 +144,7 @@
     var d = new Date(ts);
     var hh = String(d.getHours()).padStart(2, '0');
     var mm = String(d.getMinutes()).padStart(2, '0');
-    if (PERIODS[period].span >= 86400e3) return (d.getDate()) + '/' + (d.getMonth() + 1) + ' ' + hh + ':' + mm;
+    if (PERIODS[period].span >= 86400e3) return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hh + ':' + mm;
     return hh + ':' + mm;
   }
   function setStatus(text, isErr){
@@ -227,91 +225,77 @@
     draw();
   }
 
-  function fromBinance(cfg){
-    var url = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=' + cfg.interval + '&limit=' + cfg.limit;
+  function jget(url){
     return fetch(url, { cache: 'no-store' }).then(function(r){
-      if (!r.ok) throw new Error('binance ' + r.status);
+      if (!r.ok) throw new Error('http ' + r.status);
       return r.json();
-    }).then(function(rows){
-      if (!Array.isArray(rows) || !rows.length) throw new Error('empty');
-      var out = rows.map(function(k){ return { t: k[0], p: parseFloat(k[4]) }; })
-                    .filter(function(s){ return isFinite(s.p); });
-      if (out.length < 2) throw new Error('thin');
-      return out;
     });
   }
 
-  function chartFromCg(cfg){
-    var url = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=' + cfg.cgDays;
-    return fetch(url, { cache: 'no-store' }).then(function(r){
-      if (!r.ok) throw new Error('coingecko ' + r.status);
-      return r.json();
-    }).then(function(d){
-      var arr = (d && d.prices) || [];
-      var out = arr.map(function(row){ return { t: row[0], p: row[1] }; })
-                   .filter(function(s){ return isFinite(s.p); });
-      var cutoff = Date.now() - cfg.span;
-      var trimmed = out.filter(function(s){ return s.t >= cutoff; });
-      var use = trimmed.length > 2 ? trimmed : out;
-      if (use.length < 2) throw new Error('thin');
-      return use;
-    });
-  }
+  var SOURCES = [
+    { name: 'okx', get: function(cfg){
+        return jget('https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=' + cfg.okx + '&limit=' + cfg.okxLimit)
+          .then(function(d){
+            var rows = (d && d.data) || [];
+            var out = rows.map(function(k){ return { t: +k[0], p: parseFloat(k[4]) }; })
+                          .filter(function(s){ return isFinite(s.p) && s.t > 0; });
+            return out.reverse();   // OKX returns newest first
+          });
+      } },
+    { name: 'bitstamp', get: function(cfg){
+        return jget('https://www.bitstamp.net/api/v2/ohlc/btcusdt/?step=' + cfg.bsStep + '&limit=' + cfg.bsLimit)
+          .then(function(d){
+            var rows = (d && d.data && d.data.ohlc) || [];
+            return rows.map(function(o){ return { t: +o.timestamp * 1000, p: parseFloat(o.close) }; })
+                       .filter(function(s){ return isFinite(s.p) && s.t > 0; });
+          });
+      } },
+    { name: 'coingecko', get: function(cfg){
+        return jget('https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=' + cfg.cgDays)
+          .then(function(d){
+            var arr = (d && d.prices) || [];
+            var out = arr.map(function(row){ return { t: row[0], p: row[1] }; })
+                         .filter(function(s){ return isFinite(s.p); });
+            var cutoff = Date.now() - cfg.span;
+            var trimmed = out.filter(function(s){ return s.t >= cutoff; });
+            return trimmed.length > 2 ? trimmed : out;
+          });
+      } }
+  ];
 
-  function livePriceCg(){
-    var url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
-    return fetch(url, { cache: 'no-store' }).then(function(r){
-      if (!r.ok) throw new Error('coingecko price ' + r.status);
-      return r.json();
-    }).then(function(d){
-      var p = d && d.bitcoin && d.bitcoin.usd;
-      if (!isFinite(p)) throw new Error('no price');
-      return p;
-    });
-  }
-
-  function fromCg(cfg){
-    var needChart = series.length < 2 || (Date.now() - lastChart) > 60000;
-    var chartP = needChart ? chartFromCg(cfg).then(function(d){ series = d; lastChart = Date.now(); }) : Promise.resolve();
-    return Promise.all([chartP, livePriceCg()]).then(function(res){
-      var live = res[1];
-      var now = Date.now();
-      if (series.length) {
-        var last = series[series.length - 1];
-        if (now - last.t < 60000) series[series.length - 1] = { t: now, p: live };
-        else series.push({ t: now, p: live });
-        var cutoff = now - cfg.span;
-        var kept = series.filter(function(s){ return s.t >= cutoff; });
-        if (kept.length > 1) series = kept;
-      } else {
-        series = [{ t: now - 1000, p: live }, { t: now, p: live }];
-      }
-      return series;
-    });
+  function byName(n){
+    for (var i = 0; i < SOURCES.length; i++) if (SOURCES[i].name === n) return SOURCES[i];
+    return null;
   }
 
   function load(){
     if (busy) return;
     busy = true;
     var cfg = PERIODS[period];
-    var chain;
-    if (preferred === 'cg') {
-      chain = fromCg(cfg);
-    } else {
-      chain = fromBinance(cfg).then(function(d){
-        series = d; lastChart = Date.now(); preferred = 'binance';
-      }).catch(function(){
-        if (preferred === 'binance') { series = []; lastChart = 0; }
-        return fromCg(cfg).then(function(){ preferred = 'cg'; });
-      });
+    var order = [];
+    var first = preferred && byName(preferred);
+    if (first) order.push(first);
+    SOURCES.forEach(function(s){ if (!first || s.name !== first.name) order.push(s); });
+
+    var i = 0;
+    function next(){
+      if (i >= order.length) { fail(); return; }
+      var src = order[i++];
+      src.get(cfg).then(function(d){
+        if (!d || d.length < 2) throw new Error('thin');
+        series = d;
+        preferred = src.name;
+        render();
+        setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+        busy = false;
+      }).catch(function(){ next(); });
     }
-    chain.then(function(){
-      render();
-      setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
-    }).catch(function(){
+    function fail(){
       if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
       else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
-    }).then(function(){ busy = false; });
+      busy = false;
+    }
+    next();
   }
 
   function start(){ stop(); timer = setInterval(load, 10000); }
@@ -324,7 +308,7 @@
     if (!PERIODS[p] || p === period) return;
     period = p;
     [].forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
-    series = []; lastChart = 0;
+    series = [];
     elPrice.textContent = '—';
     elChg.textContent = '—';
     elT0.textContent = '—';

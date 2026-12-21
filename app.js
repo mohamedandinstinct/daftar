@@ -88,10 +88,78 @@
   }, { passive: true });
   document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); slide(0); }, { passive: true });
 
+  /* الشارة والإشعارات — كلها feature-detected */
+  var BADGE_KEY = 'ia.updates';
+  function readCount(){ try { return parseInt(localStorage.getItem(BADGE_KEY) || '0', 10) || 0; } catch(e){ return 0; } }
+  function writeCount(n){ try { localStorage.setItem(BADGE_KEY, String(n)); } catch(e){} }
+  function setBadge(n){
+    try {
+      if (navigator.setAppBadge) { var p = navigator.setAppBadge(n); if (p && p.catch) p.catch(function(){}); }
+    } catch(e){}
+  }
+  function banner(text, withButton){
+    var el = document.getElementById('iaBanner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'iaBanner';
+      el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:98;'
+        + 'background:rgba(27,42,56,.98);border:1px solid rgba(57,211,163,.4);border-radius:14px;color:#eaf2f8;'
+        + 'padding:11px 14px;font:600 12.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif;'
+        + 'box-shadow:0 12px 28px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '';
+    var t = document.createElement('span');
+    t.style.flex = '1';
+    t.textContent = text;
+    el.appendChild(t);
+    if (withButton && 'Notification' in window && Notification.permission === 'default') {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'فعّل الإشعارات';
+      b.style.cssText = 'background:rgba(57,211,163,.16);color:#c6ecdf;border:1px solid rgba(57,211,163,.4);border-radius:10px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer';
+      b.addEventListener('click', function(){
+        try {
+          var r = Notification.requestPermission();
+          if (r && r.then) r.then(function(p){ if (p === 'granted') b.remove(); });
+        } catch(e){}
+      });
+      el.appendChild(b);
+    }
+    var x = document.createElement('button');
+    x.type = 'button'; x.textContent = '×';
+    x.style.cssText = 'background:transparent;border:0;color:#93a8ba;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer';
+    x.addEventListener('click', function(){ el.remove(); });
+    el.appendChild(x);
+  }
+  function notifyUpdate(n){
+    var body = 'التطبيق اتحدّث' + (n > 1 ? ' — ' + n + ' تحديثات' : '') + '. افتح التطبيق تشوف الجديد.';
+    var shown = false;
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('IA', { body: body, icon: 'icons/icon-192.png', tag: 'ia-update' });
+        shown = true;
+      }
+    } catch(e){}
+    if (!shown) banner('التطبيق اتحدّث' + (n > 1 ? ' (' + n + ' تحديثات)' : '') + ' — الإشعارات بتوصلك لما تفتح التطبيق', true);
+  }
+  var pendingUpdates = readCount();
+  if (pendingUpdates > 0) {
+    setBadge(pendingUpdates);
+    banner('التطبيق اتحدّث' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' تحديثات' : '') + '. أنت على آخر نسخة دلوقتي.', false);
+    setTimeout(function(){ setBadge(0); writeCount(0); }, 4000);
+  } else {
+    setBadge(0);
+  }
+
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', function(){
       if (!hadController) return;
+      var n = readCount() + 1;
+      writeCount(n);
+      setBadge(n);
+      notifyUpdate(n);
       reloadFresh();
     });
     window.addEventListener('load', function(){
