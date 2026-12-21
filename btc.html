@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>البيتكوين — IA</title>
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IA">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+
+  :root{
+    --bg:#0f1720; --bg2:#16222e; --card:#1b2a38; --card2:#22394a;
+    --ink:#eaf2f8; --muted:#93a8ba; --accent:#39d3a3; --accent2:#2bb3e0;
+    --danger:#ef6b6b; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{background:#0a1016; min-height:100%}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #0a1016 100%); background-color:#0a1016;
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior-y:contain;
+  }
+  footer{
+    position:fixed; inset-inline:0; bottom:0; padding:14px 20px calc(20px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#7d93a6; text-align:center; line-height:1.3;
+    background:linear-gradient(180deg,rgba(10,16,22,0),rgba(10,16,22,.92) 45%);
+    pointer-events:none;
+  }
+  footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
+  .upd{
+    pointer-events:auto; background:rgba(57,211,163,.14); color:#c6ecdf;
+    border:1px solid rgba(57,211,163,.34); border-radius:10px;
+    padding:5px 12px; font-size:12px; font-weight:700; line-height:1.25;
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  .upd:active{transform:scale(.95)}
+  .upd:disabled{opacity:.6}
+  .page-head{display:flex;align-items:center;gap:12px;padding:16px 20px 6px;width:100%;max-width:560px;margin-inline:auto}
+  .back{
+    text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
+    background:var(--card);border:1px solid rgba(255,255,255,.07);
+    padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+  }
+  .back:active{background:var(--card2)}
+  .back i{font-style:normal;font-size:16px;color:var(--accent);line-height:1}
+  .page-head .pt{flex:1;min-width:0}
+  .page-head h1{font-size:18px;margin:0;font-weight:700}
+  .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+  main{flex:1;padding:6px 16px 110px;width:100%;max-width:560px;margin-inline:auto}
+
+  .price-card{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(255,255,255,.06); border-radius:var(--radius);
+    padding:16px 18px 14px; box-shadow:0 10px 26px rgba(0,0,0,.25);
+  }
+  .price-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .price{font-size:38px;font-weight:800;letter-spacing:-.6px;line-height:1.05;font-variant-numeric:tabular-nums}
+  .unit{font-size:13px;color:var(--muted);font-weight:600}
+  .chg{
+    margin-inline-start:auto;font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px;
+    font-variant-numeric:tabular-nums; background:rgba(57,211,163,.14); color:#5fe0b6;
+  }
+  .chg.down{background:rgba(239,107,107,.14); color:#ff9b9b}
+  .periods{display:flex;gap:8px;margin-top:14px}
+  .periods button{
+    flex:1; font:inherit; font-size:12.5px; font-weight:700; padding:8px 0; border-radius:11px;
+    background:rgba(255,255,255,.05); color:#a9bfd0; border:1px solid rgba(255,255,255,.07); cursor:pointer;
+  }
+  .periods button.on{background:linear-gradient(135deg,rgba(57,211,163,.22),rgba(43,179,224,.22)); color:#d8f6ec; border-color:rgba(57,211,163,.45)}
+  .chart-wrap{margin-top:16px;position:relative}
+  #chart{width:100%;height:190px;display:block;border-radius:14px}
+  .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding:0 4px}
+  .status{margin-top:12px;font-size:11.5px;color:#7d93a6;text-align:center;min-height:16px;line-height:1.5}
+  .status.err{color:#ffb4b4}
+  .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-inline-end:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(57,211,163,.15)}
+  .live.off{background:#7d93a6;box-shadow:none}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <a class="back" href="./"><i>›</i> IA</a>
+  <div class="pt">
+    <h1>البيتكوين</h1>
+    <p>BTC/USDT · بيتحدّث لوحده</p>
+  </div>
+</header>
+
+<main>
+  <section class="price-card">
+    <div class="price-top">
+      <span class="price" id="price">—</span>
+      <span class="unit">USDT</span>
+      <span class="chg" id="chg">—</span>
+    </div>
+    <div class="periods" id="periods">
+      <button type="button" data-p="1h">ساعة</button>
+      <button type="button" data-p="24h" class="on">24 ساعة</button>
+      <button type="button" data-p="7d">7 أيام</button>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div class="axis"><span id="t0">—</span><span id="t1">—</span></div>
+    </div>
+    <div class="status" id="status"><span class="live" id="dot"></span><span id="statusText">بجيب السعر…</span></div>
+  </section>
+</main>
+
+<footer><span class="foot"><span>IA · شغال أوفلاين</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
+
+<script>
+(function(){
+  var PERIODS = {
+    '1h':  { interval: '1m',  limit: 60,  cgDays: 1, span: 3600e3 },
+    '24h': { interval: '15m', limit: 96,  cgDays: 1, span: 86400e3 },
+    '7d':  { interval: '1h',  limit: 168, cgDays: 7, span: 604800e3 }
+  };
+  var period = '24h';
+  var series = [];          // [{t, p}]
+  var timer = null, busy = false;
+  var preferred = null;     // 'binance' | 'cg' after the first answer
+  var lastChart = 0;
+
+  var elPrice = document.getElementById('price');
+  var elChg = document.getElementById('chg');
+  var elStatus = document.getElementById('statusText');
+  var elStatusBox = document.getElementById('status');
+  var elDot = document.getElementById('dot');
+  var elT0 = document.getElementById('t0');
+  var elT1 = document.getElementById('t1');
+  var canvas = document.getElementById('chart');
+
+  function fmt(n){
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtTime(ts){
+    var d = new Date(ts);
+    if (PERIODS[period].span > 172800e3) return (d.getMonth() + 1) + '/' + d.getDate();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function setStatus(text, isErr){
+    elStatus.textContent = text;
+    elStatusBox.className = 'status' + (isErr ? ' err' : '');
+    elDot.className = 'live' + (isErr ? ' off' : '');
+  }
+
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || canvas.parentNode.clientWidth || 320;
+    var h = canvas.clientHeight || 190;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (series.length < 2) return;
+
+    var padL = 8, padR = 8, padT = 14, padB = 12;
+    var ys = series.map(function(s){ return s.p; });
+    var min = Math.min.apply(null, ys), max = Math.max.apply(null, ys);
+    if (max === min) { max += Math.abs(max || 1) * 0.001; min -= Math.abs(min || 1) * 0.001; }
+    var t0 = series[0].t, t1 = series[series.length - 1].t, span = (t1 - t0) || 1;
+    function X(t){ return padL + (w - padL - padR) * ((t - t0) / span); }
+    function Y(p){ return padT + (h - padT - padB) * (1 - (p - min) / (max - min)); }
+
+    var up = series[series.length - 1].p >= series[0].p;
+    var line = up ? '#39d3a3' : '#ef6b6b';
+    var grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+    grad.addColorStop(0, up ? 'rgba(57,211,163,.30)' : 'rgba(239,107,107,.28)');
+    grad.addColorStop(1, 'rgba(10,16,22,0)');
+
+    ctx.beginPath();
+    ctx.moveTo(X(series[0].t), Y(series[0].p));
+    for (var i = 1; i < series.length; i++) ctx.lineTo(X(series[i].t), Y(series[i].p));
+    ctx.lineTo(X(t1), h - padB);
+    ctx.lineTo(X(t0), h - padB);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(X(series[0].t), Y(series[0].p));
+    for (var j = 1; j < series.length; j++) ctx.lineTo(X(series[j].t), Y(series[j].p));
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    var lx = X(t1), ly = Y(series[series.length - 1].p);
+    ctx.beginPath();
+    ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+    ctx.fillStyle = up ? 'rgba(57,211,163,.18)' : 'rgba(239,107,107,.18)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = line;
+    ctx.fill();
+
+    ctx.font = '11px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.fillStyle = '#93a8ba';
+    ctx.textAlign = 'left';
+    ctx.fillText(fmt(max), padL + 2, padT);
+    ctx.fillText(fmt(min), padL + 2, h - padB - 2);
+
+    elT0.textContent = fmtTime(t0);
+    elT1.textContent = fmtTime(t1);
+  }
+
+  function render(){
+    if (!series.length) return;
+    var first = series[0].p, last = series[series.length - 1].p;
+    var pct = first ? ((last - first) / first) * 100 : 0;
+    elPrice.textContent = fmt(last);
+    elChg.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+    elChg.className = 'chg' + (pct < 0 ? ' down' : '');
+    draw();
+  }
+
+  function fromBinance(cfg){
+    var url = 'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=' + cfg.interval + '&limit=' + cfg.limit;
+    return fetch(url, { cache: 'no-store' }).then(function(r){
+      if (!r.ok) throw new Error('binance ' + r.status);
+      return r.json();
+    }).then(function(rows){
+      if (!Array.isArray(rows) || !rows.length) throw new Error('empty');
+      var out = rows.map(function(k){ return { t: k[0], p: parseFloat(k[4]) }; })
+                    .filter(function(s){ return isFinite(s.p); });
+      if (out.length < 2) throw new Error('thin');
+      return out;
+    });
+  }
+
+  function chartFromCg(cfg){
+    var url = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=' + cfg.cgDays;
+    return fetch(url, { cache: 'no-store' }).then(function(r){
+      if (!r.ok) throw new Error('coingecko ' + r.status);
+      return r.json();
+    }).then(function(d){
+      var arr = (d && d.prices) || [];
+      var out = arr.map(function(row){ return { t: row[0], p: row[1] }; })
+                   .filter(function(s){ return isFinite(s.p); });
+      var cutoff = Date.now() - cfg.span;
+      var trimmed = out.filter(function(s){ return s.t >= cutoff; });
+      var use = trimmed.length > 2 ? trimmed : out;
+      if (use.length < 2) throw new Error('thin');
+      return use;
+    });
+  }
+
+  function livePriceCg(){
+    var url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
+    return fetch(url, { cache: 'no-store' }).then(function(r){
+      if (!r.ok) throw new Error('coingecko price ' + r.status);
+      return r.json();
+    }).then(function(d){
+      var p = d && d.bitcoin && d.bitcoin.usd;
+      if (!isFinite(p)) throw new Error('no price');
+      return p;
+    });
+  }
+
+  function fromCg(cfg){
+    var needChart = series.length < 2 || (Date.now() - lastChart) > 60000;
+    var chartP = needChart ? chartFromCg(cfg).then(function(d){ series = d; lastChart = Date.now(); }) : Promise.resolve();
+    return Promise.all([chartP, livePriceCg()]).then(function(res){
+      var live = res[1];
+      var now = Date.now();
+      if (series.length) {
+        var last = series[series.length - 1];
+        if (now - last.t < 60000) series[series.length - 1] = { t: now, p: live };
+        else series.push({ t: now, p: live });
+        var cutoff = now - cfg.span;
+        var kept = series.filter(function(s){ return s.t >= cutoff; });
+        if (kept.length > 1) series = kept;
+      } else {
+        series = [{ t: now - 1000, p: live }, { t: now, p: live }];
+      }
+      return series;
+    });
+  }
+
+  function load(){
+    if (busy) return;
+    busy = true;
+    var cfg = PERIODS[period];
+    var chain;
+    if (preferred === 'cg') {
+      chain = fromCg(cfg);
+    } else {
+      chain = fromBinance(cfg).then(function(d){
+        series = d; lastChart = Date.now(); preferred = 'binance';
+      }).catch(function(){
+        if (preferred === 'binance') { series = []; lastChart = 0; }
+        return fromCg(cfg).then(function(){ preferred = 'cg'; });
+      });
+    }
+    chain.then(function(){
+      render();
+      setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+    }).catch(function(){
+      if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
+      else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
+    }).then(function(){ busy = false; });
+  }
+
+  function start(){ stop(); timer = setInterval(load, 10000); }
+  function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+
+  document.getElementById('periods').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-p]');
+    if (!b) return;
+    var p = b.getAttribute('data-p');
+    if (!PERIODS[p] || p === period) return;
+    period = p;
+    [].forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
+    series = []; lastChart = 0;
+    elPrice.textContent = '—';
+    elChg.textContent = '—';
+    elT0.textContent = '—';
+    elT1.textContent = '—';
+    setStatus('بجيب السعر…', false);
+    load();
+    if (document.visibilityState === 'visible') start();
+  });
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') { load(); start(); }
+    else { stop(); setStatus('واقف لحد ما ترجع للصفحة', false); }
+  });
+  window.addEventListener('online', function(){ load(); start(); });
+  window.addEventListener('offline', function(){ stop(); setStatus('النت واقف — آخر بيانات ظاهرة', true); });
+  window.addEventListener('resize', function(){ draw(); });
+
+  load();
+  start();
+})();
+</script>
+<script src="app.js"></script>
+</body>
+</html>
