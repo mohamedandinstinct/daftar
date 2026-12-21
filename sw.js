@@ -1,7 +1,7 @@
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v15';
+var CACHE = 'daftar-v16';
 var ASSETS = [
   './',
   'index.html',
@@ -14,7 +14,8 @@ var ASSETS = [
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
-  'icons/icon-512-maskable.png'
+  'icons/icon-512-maskable.png',
+  'icons/icon-1024.png'
 ];
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
