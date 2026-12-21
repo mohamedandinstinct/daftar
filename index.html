@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر</title>
+<meta name="theme-color" content="#0f1720">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="دفتر">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0f1720; --bg2:#16222e; --card:#1b2a38; --card2:#22394a;
+    --ink:#eaf2f8; --muted:#93a8ba; --accent:#39d3a3; --accent2:#2bb3e0;
+    --danger:#ef6b6b; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #0a1016 100%);
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior-y:contain;
+  }
+  header{
+    padding:18px 20px 10px; display:flex; align-items:center; gap:12px;
+  }
+  .logo{
+    width:38px;height:38px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;font-weight:800;font-size:19px;color:#08131a;
+    box-shadow:0 6px 18px rgba(43,179,224,.28);
+  }
+  h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.2px}
+  header p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+  main{flex:1;padding:6px 16px 120px}
+  .composer{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(255,255,255,.06); border-radius:var(--radius);
+    padding:14px; box-shadow:0 10px 26px rgba(0,0,0,.25);
+  }
+  textarea{
+    width:100%; min-height:78px; resize:none; border:0; outline:0; background:transparent;
+    color:var(--ink); font:inherit; font-size:16px; line-height:1.55;
+  }
+  textarea::placeholder{color:#7d92a4}
+  .row{display:flex; align-items:center; gap:10px; margin-top:8px}
+  .hint{font-size:12px;color:var(--muted); flex:1}
+  button{font:inherit; cursor:pointer; border:0}
+  .add{
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#06131a;
+    font-weight:700; padding:10px 20px; border-radius:12px; font-size:15px;
+    box-shadow:0 6px 16px rgba(57,211,163,.22); transition:transform .12s ease, opacity .12s ease;
+  }
+  .add:active{transform:scale(.96)}
+  .add:disabled{opacity:.45; box-shadow:none}
+  .section{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
+  .section span{font-size:13px;color:var(--muted)}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  li{
+    background:var(--card); border:1px solid rgba(255,255,255,.05); border-radius:14px;
+    padding:13px 14px; display:flex; gap:12px; align-items:flex-start;
+    animation:pop .18s ease-out;
+  }
+  @keyframes pop{from{opacity:0; transform:translateY(6px)}to{opacity:1;transform:none}}
+  .note-body{flex:1; min-width:0}
+  .note-text{font-size:15.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
+  .note-time{font-size:11.5px; color:var(--muted); margin-top:6px}
+  .del{
+    background:transparent; color:#7f93a5; font-size:20px; line-height:1; padding:2px 6px; border-radius:8px;
+  }
+  .del:active{color:var(--danger); background:rgba(239,107,107,.1)}
+  .empty{text-align:center; color:var(--muted); padding:44px 20px; font-size:14px; line-height:1.8}
+  .empty b{display:block; color:#b8cbd9; font-size:15px; margin-bottom:6px}
+  footer{
+    position:fixed; inset-inline:0; bottom:0; padding:10px 20px calc(10px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#6b8194; text-align:center;
+    background:linear-gradient(180deg,rgba(10,16,22,0),rgba(10,16,22,.92) 45%);
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">د</div>
+  <div>
+    <h1>دفتر</h1>
+    <p>مساحة سريعة لملاحظاتك — النسخة الأولى</p>
+  </div>
+</header>
+
+<main>
+  <section class="composer">
+    <textarea id="input" placeholder="اكتب ملاحظة…" enterkeyhint="done"></textarea>
+    <div class="row">
+      <span class="hint">بتتحفظ على تليفونك بس</span>
+      <button class="add" id="add" disabled>أضف</button>
+    </div>
+  </section>
+
+  <div class="section">
+    <span id="count">مفيش ملاحظات</span>
+    <span>الأحدث فوق</span>
+  </div>
+
+  <ul id="list"></ul>
+  <div class="empty" id="empty">
+    <b>لسه فاضي</b>
+    اكتب أول ملاحظة فوق واضغط «أضف»،<br>وهتلاقيها هنا كل مرة تفتح التطبيق.
+  </div>
+</main>
+
+<footer>دفتر · شغال أوفلاين</footer>
+
+<script>
+(function(){
+  var KEY = 'daftar.notes.v1';
+  var input = document.getElementById('input');
+  var addBtn = document.getElementById('add');
+  var list = document.getElementById('list');
+  var empty = document.getElementById('empty');
+  var count = document.getElementById('count');
+
+  function load(){
+    try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ return []; }
+  }
+  function save(notes){
+    try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch(e){}
+  }
+  function fmt(ts){
+    var d = new Date(ts);
+    var time = d.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
+    var today = new Date();
+    var sameDay = d.toDateString() === today.toDateString();
+    if (sameDay) return 'النهاردة ' + time;
+    var y = new Date(today.getTime() - 86400000);
+    if (d.toDateString() === y.toDateString()) return 'امبارح ' + time;
+    return d.toLocaleDateString('ar-EG', {day:'numeric', month:'long'}) + ' · ' + time;
+  }
+  function render(){
+    var notes = load();
+    list.innerHTML = '';
+    notes.forEach(function(n){
+      var li = document.createElement('li');
+      var body = document.createElement('div');
+      body.className = 'note-body';
+      var t = document.createElement('div');
+      t.className = 'note-text';
+      t.textContent = n.text;
+      var time = document.createElement('div');
+      time.className = 'note-time';
+      time.textContent = fmt(n.ts);
+      body.appendChild(t); body.appendChild(time);
+      var del = document.createElement('button');
+      del.className = 'del'; del.type = 'button'; del.textContent = '×';
+      del.setAttribute('aria-label', 'امسح الملاحظة');
+      del.addEventListener('click', function(){
+        var rest = load().filter(function(x){ return x.id !== n.id; });
+        save(rest); render();
+      });
+      li.appendChild(body); li.appendChild(del);
+      list.appendChild(li);
+    });
+    var n = notes.length;
+    count.textContent = n === 0 ? 'مفيش ملاحظات' : (n === 1 ? 'ملاحظة واحدة' : n + ' ملاحظات');
+    empty.style.display = n ? 'none' : 'block';
+  }
+  function add(){
+    var text = input.value.trim();
+    if (!text) return;
+    var notes = load();
+    notes.unshift({ id: String(Date.now()) + Math.random().toString(16).slice(2), text: text, ts: Date.now() });
+    save(notes);
+    input.value = '';
+    addBtn.disabled = true;
+    render();
+    input.focus();
+  }
+  input.addEventListener('input', function(){ addBtn.disabled = !input.value.trim(); });
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); }
+  });
+  addBtn.addEventListener('click', add);
+  render();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
