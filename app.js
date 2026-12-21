@@ -45,10 +45,10 @@
     document.body.appendChild(pill);
     return pill;
   }
-  function showPill(text, offset){
+  function showPill(text, offset, opacity){
     var p = pillEl();
     p.textContent = text;
-    p.style.opacity = '1';
+    p.style.opacity = String(opacity === undefined ? 1 : opacity);
     p.style.transform = 'translate(-50%,' + offset + 'px)';
   }
   function hidePill(){
@@ -75,15 +75,15 @@
     if (startY === null) return;
     dy = e.touches[0].clientY - startY;
     if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; hidePill(); slide(0); return; }
-    var off = Math.min(dy * 0.45, 56);
+    var off = Math.min(dy * 0.5, 56);
     slide(off);
-    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', off - 60);
+    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(0, off - 40), Math.min(1, off / 26));
   }, { passive: true });
   document.addEventListener('touchend', function(){
     if (startY === null) return;
     var go = dy >= THRESH && atTop();
     startY = null;
-    if (go) { slide(46); showPill('بحدّث…', 0); forceUpdate(); } else { hidePill(); slide(0); }
+    if (go) { slide(46); showPill('بحدّث…', 0, 1); forceUpdate(); } else { hidePill(); slide(0); }
     dy = 0;
   }, { passive: true });
   document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); slide(0); }, { passive: true });

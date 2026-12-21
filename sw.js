@@ -1,7 +1,7 @@
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v11';
+var CACHE = 'daftar-v12';
 var ASSETS = [
   './',
   'index.html',
