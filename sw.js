@@ -1,7 +1,7 @@
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v5';
+var CACHE = 'daftar-v6';
 var ASSETS = [
   './',
   'index.html',
@@ -16,7 +16,16 @@ var ASSETS = [
   'icons/icon-512-maskable.png'
 ];
 self.addEventListener('install', function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ASSETS); }).then(function(){ return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function(c){
+    return Promise.all(ASSETS.map(function(url){
+      // cache:'reload' bypasses the browser's HTTP cache so a fresh deploy is precached fresh
+      return fetch(new Request(url, { cache: 'reload' })).then(function(res){
+        if (res && res.ok) return c.put(url, res);
+      }).catch(function(){
+        return caches.match(url).then(function(hit){ if (hit) return c.put(url, hit); });
+      });
+    }));
+  }).then(function(){ return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function(e){
   e.waitUntil(caches.keys().then(function(keys){
