@@ -29,6 +29,7 @@
   }
   header{
     padding:18px 20px 10px; display:flex; align-items:center; gap:12px;
+    width:100%; max-width:560px; margin-inline:auto;
   }
   .logo{
     width:38px;height:38px;border-radius:12px;flex:0 0 auto;
@@ -38,7 +39,7 @@
   }
   h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.2px}
   header p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-  main{flex:1;padding:6px 16px 120px}
+  main{flex:1;padding:6px 16px 110px; width:100%; max-width:560px; margin-inline:auto}
   .composer{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(255,255,255,.06); border-radius:var(--radius);
@@ -72,14 +73,15 @@
   .note-text{font-size:15.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere}
   .note-time{font-size:11.5px; color:var(--muted); margin-top:6px}
   .del{
-    background:transparent; color:#7f93a5; font-size:20px; line-height:1; padding:2px 6px; border-radius:8px;
+    background:transparent; color:#8aa2b5; font-size:19px; line-height:1; padding:4px 8px; border-radius:9px;
+    flex:0 0 auto; margin-top:-2px;
   }
   .del:active{color:var(--danger); background:rgba(239,107,107,.1)}
   .empty{text-align:center; color:var(--muted); padding:44px 20px; font-size:14px; line-height:1.8}
   .empty b{display:block; color:#b8cbd9; font-size:15px; margin-bottom:6px}
   footer{
-    position:fixed; inset-inline:0; bottom:0; padding:10px 20px calc(10px + env(safe-area-inset-bottom));
-    font-size:11.5px; color:#6b8194; text-align:center;
+    position:fixed; inset-inline:0; bottom:0; padding:14px 20px calc(16px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#6b8194; text-align:center; line-height:1;
     background:linear-gradient(180deg,rgba(10,16,22,0),rgba(10,16,22,.92) 45%);
     pointer-events:none;
   }
@@ -134,13 +136,13 @@
   }
   function fmt(ts){
     var d = new Date(ts);
-    var time = d.toLocaleTimeString('ar-EG', {hour:'2-digit', minute:'2-digit'});
+    var time = d.toLocaleTimeString('ar-EG-u-nu-latn', {hour:'2-digit', minute:'2-digit'});
     var today = new Date();
     var sameDay = d.toDateString() === today.toDateString();
     if (sameDay) return 'النهاردة ' + time;
     var y = new Date(today.getTime() - 86400000);
     if (d.toDateString() === y.toDateString()) return 'امبارح ' + time;
-    return d.toLocaleDateString('ar-EG', {day:'numeric', month:'long'}) + ' · ' + time;
+    return d.toLocaleDateString('ar-EG-u-nu-latn', {day:'numeric', month:'long'}) + ' · ' + time;
   }
   function render(){
     var notes = load();
