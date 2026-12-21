@@ -98,7 +98,31 @@
     bell.classList.remove('has-dot');
   }
 
+  // لو الجهاز مفعّل إشعاراته، بنجيب معرّف اشتراكه مرة واحدة ونحفظه، وبكده السجل يفتح من أي صفحة
+  function ensureKey(){
+    var k = subKey();
+    if (k) return Promise.resolve(k);
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve('');
+    return navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription();
+    }).then(function(sub){
+      if (!sub) return '';
+      return fetch(API + '/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+      }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+        if (d && d.id) { try { localStorage.setItem(SUB_KEY, d.id); } catch(e){} return d.id; }
+        return '';
+      });
+    }).catch(function(){ return ''; });
+  }
+  window.iaEnsureKey = ensureKey;
+
   function fetchHistory(limit, cb){
+    ensureKey().then(function(){ fetchHistoryNow(limit, cb); });
+  }
+  function fetchHistoryNow(limit, cb){
     var done = false;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     var timer = setTimeout(function(){ if (ctrl) { try { ctrl.abort(); } catch(e){} } if (!done) { done = true; cb(new Error('timeout')); } }, 7000);

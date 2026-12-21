@@ -93,6 +93,7 @@
 
 <footer><span class="foot"><span>IA · سجل الإشعارات</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
 
+<script src="shell.js"></script>
 <script>
 (function(){
   var API = 'https://ia-push.mohamedandinstinct.workers.dev';
@@ -124,6 +125,11 @@
 
   function load(){
     if (loading) return;
+    if (typeof window.iaEnsureKey === 'function' && !window.iaKeyReady) {
+      loading = true;
+      window.iaEnsureKey().then(function(){ window.iaKeyReady = true; loading = false; load(); });
+      return;
+    }
     loading = true;
     if (upd) { upd.disabled = true; upd.textContent = 'بحدّث…'; }
     fetch(historyURL(50), { cache: 'no-store' })
@@ -171,6 +177,5 @@
   });
 })();
 </script>
-<script src="shell.js"></script>
 </body>
 </html>

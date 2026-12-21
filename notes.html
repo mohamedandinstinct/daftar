@@ -930,6 +930,9 @@
     } catch(e){}
   }
 
+  // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
+  window.iaNotes = { exportAll: exportAll, importData: importData, load: load };
+
   renderPending();
   syncAdd();
   render();
