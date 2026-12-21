@@ -182,6 +182,17 @@
     elStatusBox.className = 'status' + (isErr ? ' err' : '');
     elDot.className = 'live' + (isErr ? ' off' : '');
   }
+  // الحالة المعروضة لازم تطابق الواقع: socket شغال = مباشر، polling = REST،
+  // ومفيش اتصال = آخر تحديث. بتتنادى بعد كل تحميل، مش بس أول مرة.
+  function syncStatus(){
+    if (live) { setStatus('مباشر — السعر بيتحدّث مع كل صفقة', false); return; }
+    if (timer) { setStatus('مباشر عبر REST — كل ' + Math.round(BASE_MS / 1000) + ' ثواني', false); return; }
+    if (series.length) {
+      setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+      return;
+    }
+    setStatus('بجيب السعر…', false);
+  }
 
   function showSel(i){
     if (series.length < 2) return;
@@ -427,7 +438,7 @@
           series = d;
           preferred = src.name;
           render();
-          if (!live) setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+          syncStatus();
           done(true);
         }).catch(function(err){
           if (err && (err.status === 429 || err.status === 403)) throttled = true;
@@ -553,7 +564,12 @@
     elT0.textContent = '—';
     elT1.textContent = '—';
     setStatus('بجيب السعر…', false);
-    load();
+    load().then(function(ok){
+      // fail() بيسيب رسالة الخطأ في حالتها؛ غير كده الحالة لازم تتظبط على الواقع
+      if (!ok && !live && !series.length) return;
+      if (!live && !timer) wsStart();
+      syncStatus();
+    });
     chartLoop();
   });
 

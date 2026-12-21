@@ -82,6 +82,13 @@
     return res.json();
   }
 
+  // معرّف اشتراك الجهاز ده — الـWorker بيطلبه لفتح سجل الإشعارات
+  function keepKey(data) {
+    try {
+      if (data && data.id) localStorage.setItem('ia.sub.key', String(data.id));
+    } catch (e) {}
+  }
+
   async function refresh() {
     if (!supported()) { paint('unsupported'); return; }
     if (isIOS() && !isStandalone()) { paint('unsupported'); return; }
@@ -93,7 +100,7 @@
       if (sub) {
         paint('on');
         // نبلّغ السيرفر بالاشتراك الموجود كل مرة، عشان لو السيرفر ضاع منه يرجع
-        send('/subscribe', { subscription: sub.toJSON() }).catch(function(){});
+        send('/subscribe', { subscription: sub.toJSON() }).then(keepKey).catch(function(){});
         return;
       }
       // كان مفعّل قبل كده وبقى من غير اشتراك (مثلاً بعد تحديث) — نرجّعه لوحده
@@ -127,7 +134,7 @@
           applicationServerKey: b64ToBytes(VAPID)
         });
       }
-      await send('/subscribe', { subscription: sub.toJSON() });
+      keepKey(await send('/subscribe', { subscription: sub.toJSON() }));
       try { localStorage.setItem('ia.push.was', '1'); } catch (e) {}
       busy = false;
       paint('on');

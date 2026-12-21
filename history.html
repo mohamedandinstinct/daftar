@@ -48,8 +48,8 @@
     animation:pop .18s ease-out;
   }
   @keyframes pop{from{opacity:0; transform:translateY(6px)}to{opacity:1;transform:none}}
-  .h-title{font-size:15px;font-weight:800;color:var(--accent2);line-height:1.35;overflow-wrap:anywhere}
-  .h-body{font-size:14px;line-height:1.6;margin-top:5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+  .h-title{font-size:15px;font-weight:800;color:var(--accent2);line-height:1.35;overflow-wrap:break-word;word-break:normal}
+  .h-body{font-size:14px;line-height:1.6;margin-top:5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:break-word;word-break:normal}
   .h-time{font-size:11.5px;color:var(--muted);margin-top:8px;display:flex;align-items:center;gap:6px}
   .h-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.75}
   .state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;line-height:1.8}
@@ -96,6 +96,12 @@
 <script>
 (function(){
   var API = 'https://ia-push.mohamedandinstinct.workers.dev';
+  var SUB_KEY = 'ia.sub.key';
+  function subKey(){ try { return localStorage.getItem(SUB_KEY) || ''; } catch(e){ return ''; } }
+  function historyURL(limit){
+    var k = subKey();
+    return API + '/history?limit=' + limit + (k ? '&k=' + encodeURIComponent(k) : '');
+  }
   var list = document.getElementById('list');
   var state = document.getElementById('state');
   var upd = document.getElementById('upd');
@@ -120,8 +126,8 @@
     if (loading) return;
     loading = true;
     if (upd) { upd.disabled = true; upd.textContent = 'بحدّث…'; }
-    fetch(API + '/history?limit=50', { cache: 'no-store' })
-      .then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    fetch(historyURL(50), { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; } return r.json(); })
       .then(function(data){
         var items = (data && data.items) || [];
         list.innerHTML = '';
@@ -144,8 +150,12 @@
           });
         }
       })
-      .catch(function(){
+      .catch(function(err){
         list.innerHTML = '';
+        if (err && (err.status === 401 || err.status === 403)) {
+          showState('<b>السجل متاح من الأجهزة اللي فعّلت الإشعارات</b>افتح الصفحة الرئيسية وفعّل الإشعارات مرة واحدة، وبعدها السجل يفتح هنا.');
+          return;
+        }
         showState('<b>مش قادر أجيب سجل الإشعارات دلوقتي</b>يمكن النت واقف. السجل مش بيتمسح، جرّب تاني.<br><button class="retry" type="button">جرّب تاني</button>');
       })
       .then(function(){

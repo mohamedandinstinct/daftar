@@ -5,6 +5,14 @@
 
   var API = 'https://ia-push.mohamedandinstinct.workers.dev';
   var SEEN_KEY = 'ia.notif.seen';
+  var SUB_KEY = 'ia.sub.key';
+
+  // السجل على الـWorker محمي: بيتبعت معاه معرّف اشتراك الجهاز ده (push.js بيحفظه)
+  function subKey(){ try { return localStorage.getItem(SUB_KEY) || ''; } catch(e){ return ''; } }
+  function historyURL(limit){
+    var k = subKey();
+    return API + '/history?limit=' + limit + (k ? '&k=' + encodeURIComponent(k) : '');
+  }
 
   /* ---------- استايل ---------- */
   var css = ''
@@ -33,10 +41,12 @@
     + '#iaPanel .ia-x{background:rgba(212,175,55,.14);color:#f0dfae;border:1px solid rgba(212,175,55,.36);'
     + 'border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:700}'
     + '#iaPanel ul{list-style:none;margin:0;padding:0 14px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}'
-    + '#iaPanel li{background:#141210;border:1px solid rgba(226,190,96,.1);border-radius:14px;'
+    + '#iaPanel li{display:block;background:#141210;border:1px solid rgba(226,190,96,.1);border-radius:14px;'
     + 'padding:12px 13px;margin-bottom:10px}'
-    + '#iaPanel .ia-t{font-size:14px;font-weight:800;color:#e2be60;line-height:1.35;overflow-wrap:anywhere}'
-    + '#iaPanel .ia-b{font-size:13px;color:#ded3bb;line-height:1.6;margin-top:5px;overflow-wrap:anywhere}'
+    + '#iaPanel .ia-t{display:block;font-size:14px;font-weight:800;color:#e2be60;line-height:1.35;'
+    + 'overflow-wrap:break-word;word-break:normal;min-width:0}'
+    + '#iaPanel .ia-b{display:block;font-size:13px;color:#ded3bb;line-height:1.6;margin-top:5px;'
+    + 'overflow-wrap:break-word;word-break:normal;min-width:0}'
     + '#iaPanel .ia-m{font-size:11px;color:#8d8271;margin-top:7px;display:flex;align-items:center;gap:6px}'
     + '#iaPanel .ia-m i{width:6px;height:6px;border-radius:50%;background:#d4af37;opacity:.75;font-style:normal;display:block}'
     + '#iaPanel .ia-state{color:#a89c86;font-size:13px;line-height:1.7;padding:18px 16px;text-align:center}'
@@ -92,8 +102,8 @@
     var done = false;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     var timer = setTimeout(function(){ if (ctrl) { try { ctrl.abort(); } catch(e){} } if (!done) { done = true; cb(new Error('timeout')); } }, 7000);
-    fetch(API + '/history?limit=' + limit, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-      .then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    fetch(historyURL(limit), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+      .then(function(r){ if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; } return r.json(); })
       .then(function(data){ if (done) return; done = true; clearTimeout(timer); cb(null, (data && data.items) || []); })
       .catch(function(err){ if (done) return; done = true; clearTimeout(timer); cb(err); });
   }
@@ -132,6 +142,14 @@
     fetchHistory(50, function(err, items){
       loading = false;
       if (err) {
+        if (err.status === 401 || err.status === 403) {
+          list.innerHTML = '<div class="ia-state"><b>السجل متاح من الأجهزة اللي فعّلت الإشعارات</b>فعّل الإشعارات من الصفحة الرئيسية مرة واحدة، وبعدها السجل يفتح هنا.</div>';
+          var go = document.createElement('a');
+          go.href = './'; go.className = 'ia-retry'; go.textContent = 'الصفحة الرئيسية';
+          go.style.display = 'inline-block'; go.style.textDecoration = 'none';
+          list.querySelector('.ia-state').appendChild(go);
+          return;
+        }
         list.innerHTML = '<div class="ia-state"><b>مش قادر أجيب الإشعارات دلوقتي</b>يمكن النت واقف. السجل مش بيتمسح، جرّب تاني.</div>';
         var btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'ia-retry'; btn.textContent = 'جرّب تاني';

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مفيش نت — IA</title>
+<meta name="theme-color" content="#030304">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IA">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{ --bg:#0a0a0b; --bg2:#17140f; --card:#141210; --ink:#efe8d8; --muted:#a89c86; --accent:#d4af37; --accent2:#e2be60 }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
+    color:var(--ink); text-align:center; padding:32px 24px calc(32px + env(safe-area-inset-bottom));
+    font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
+  }
+  .ic{
+    width:64px;height:64px;border-radius:20px;display:grid;place-items:center;margin-bottom:18px;
+    background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(226,190,96,.22));
+    border:1px solid rgba(212,175,55,.3);
+  }
+  .ic svg{width:32px;height:32px;display:block}
+  h1{font-size:20px;margin:0 0 10px;font-weight:800;color:var(--accent2)}
+  p{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 22px;max-width:320px}
+  a{
+    color:#100d07; background:linear-gradient(135deg,var(--accent),var(--accent2)); text-decoration:none;
+    font-weight:800; font-size:15px; padding:12px 22px; border-radius:13px;
+    box-shadow:0 6px 16px rgba(212,175,55,.22);
+  }
+  a:active{transform:scale(.97)}
+  button{
+    margin-top:12px; background:transparent; color:var(--accent2); border:1px solid rgba(212,175,55,.4);
+    border-radius:11px; padding:9px 18px; font:inherit; font-size:13px; font-weight:700;
+  }
+</style>
+</head>
+<body>
+  <div class="ic" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#d4af37" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 8.5a16 16 0 0 1 19 0"/>
+      <path d="M5.5 12a11.5 11.5 0 0 1 13 0"/>
+      <path d="M8.6 15.4a7 7 0 0 1 6.8 0"/>
+      <path d="M12 19.2h.01"/>
+      <path d="M3 3l18 18" stroke="#e0786a"/>
+    </svg>
+  </div>
+  <h1>مفيش نت</h1>
+  <p>الصفحة دي مش متخزنة على الجهاز، والاتصال واقف.<br>الصفحات اللي فتحتها قبل كده بتشتغل أوفلاين عادي.</p>
+  <a href="./">افتح التطبيق</a>
+  <button type="button" onclick="location.reload()">جرّب تاني</button>
+</body>
+</html>

@@ -42,7 +42,54 @@ self.addEventListener('notificationclick', function(e){
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v27';
+
+/* الاشتراك بيتجدد لوحده (مثلاً بعد ما المتصفح يغيّر الـendpoint):
+   من غير المعالج ده الإشعارات بتقف بصمت والجهاز مش بيعرف. */
+var PUSH_API = 'https://ia-push.mohamedandinstinct.workers.dev';
+var VAPID = 'BJPaGlWPbi2lzr3F9pruXm0E0SLwUl67W65S0P7mMAY0Jx45Z89Ts5U0SoiwLJNDDATLeSNc-xLUXR7uUU-6c_s';
+
+function vapidBytes(s){
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  var bin = atob(s);
+  var out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+self.addEventListener('pushsubscriptionchange', function(e){
+  e.waitUntil((function(){
+    var get = (e.newSubscription ? Promise.resolve(e.newSubscription) : self.registration.pushManager.getSubscription())
+      .then(function(sub){
+        if (sub) return sub;
+        return self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidBytes(VAPID)
+        });
+      });
+    return get.then(function(sub){
+      return fetch(PUSH_API + '/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+      });
+    });
+  })().catch(function(){}));
+});
+var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
+ + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+ + '<meta name="theme-color" content="#030304"><title>مفيش نت — IA</title><style>'
+ + 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#030304;color:#efe8d8;'
+ + 'font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;'
+ + 'text-align:center;padding:28px}h1{font-size:20px;margin:0 0 10px;color:#e2be60}'
+ + 'p{color:#a89c86;font-size:14px;line-height:1.8;margin:0 0 20px}'
+ + 'a{color:#100d07;background:linear-gradient(135deg,#d4af37,#e2be60);text-decoration:none;'
+ + 'font-weight:800;padding:11px 20px;border-radius:12px;display:inline-block}'
+ + '</style></head><body><div><h1>مفيش نت</h1>'
+ + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
+ + '<a href="./">افتح التطبيق</a></div></body></html>';
+
+var CACHE = 'daftar-v28';
 var ASSETS = [
   './',
   'index.html',
@@ -50,6 +97,7 @@ var ASSETS = [
   'game.html',
   'btc.html',
   'history.html',
+  'offline.html',
   'game.js',
   'app.js',
   'shell.js',
@@ -93,7 +141,18 @@ self.addEventListener('fetch', function(e){
           caches.open(CACHE).then(function(c){ c.put(e.request, copy); });
         }
         return res;
-      }).catch(function(){ return caches.match('index.html'); });
+      }).catch(function(){
+        // مفيش نت: الصفحة المطلوبة لو متخزنة، وإلا صفحة «مفيش نت» — مش الرئيسية بالغلط
+        return caches.match(e.request, { ignoreSearch: true }).then(function(hit){
+          if (hit) return hit;
+          if (e.request.mode === 'navigate') {
+            return caches.match('offline.html').then(function(off){
+              return off || new Response(OFFLINE_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+            });
+          }
+          return new Response('', { status: 504, statusText: 'offline' });
+        });
+      });
     })
   );
 });

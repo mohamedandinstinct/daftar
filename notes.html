@@ -183,6 +183,32 @@
   .vbtn:active{transform:scale(.96)}
   .toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 84px); transform:translate(-50%,14px); z-index:300; max-width:88%; text-align:center; background:rgba(20,18,16,.98); color:#f4e6c3; border:1px solid rgba(212,175,55,.4); border-radius:14px; padding:11px 16px; font-size:13px; font-weight:600; line-height:1.5; box-shadow:0 14px 34px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease}
   .toast.show{opacity:1; transform:translate(-50%,0)}
+
+  /* ── أدوات النسخة الاحتياطية + تعديل الملاحظة ── */
+  .tools{display:flex; gap:9px; margin-top:12px}
+  .tool{
+    flex:1; background:transparent; color:#cbbd9c; border:1px solid rgba(212,175,55,.28);
+    border-radius:12px; padding:9px 10px; font:inherit; font-size:12.5px; font-weight:700;
+    transition:transform .12s ease, background .12s ease;
+  }
+  .tool:active{transform:scale(.97); background:rgba(212,175,55,.1)}
+  .acts{display:flex; flex-direction:column; gap:6px; flex:0 0 auto; margin-top:-2px}
+  .edit{
+    background:transparent; color:#9a9081; font-size:16px; line-height:1; padding:4px 8px; border-radius:9px;
+  }
+  .edit:active{color:var(--accent2); background:rgba(212,175,55,.1)}
+  .editing-bar{
+    display:none; align-items:center; gap:10px; margin-top:10px; padding:9px 12px;
+    background:rgba(212,175,55,.1); border:1px solid rgba(212,175,55,.3); border-radius:12px;
+    font-size:12.5px; color:#f0dfae; font-weight:700;
+  }
+  .editing-bar.on{display:flex}
+  .editing-bar span{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .editing-bar button{
+    background:transparent; color:#e2be60; border:1px solid rgba(212,175,55,.4);
+    border-radius:9px; padding:5px 10px; font:inherit; font-size:12px; font-weight:700;
+  }
+  .pthumb.missing{display:grid; place-items:center; color:#8d8271; font-size:16px}
 </style>
 </head>
 <body>
@@ -207,9 +233,15 @@
       <span class="spacer"></span>
       <button class="add" id="add" disabled>أضف</button>
     </div>
+    <div class="editing-bar" id="editBar"><span id="editWhat"></span><button type="button" id="editCancel">إلغاء</button></div>
+    <div class="tools">
+      <button class="tool" id="expBtn" type="button">تصدير نسخة</button>
+      <button class="tool" id="impBtn" type="button">استرجاع نسخة</button>
+    </div>
     <div class="hintline">بتتحفظ على تليفونك بس</div>
     <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden-input">
     <input type="file" id="libInput" accept="image/*" multiple class="hidden-input">
+    <input type="file" id="impInput" accept="application/json,.json" class="hidden-input">
   </section>
 
   <div class="section">
@@ -257,6 +289,12 @@
   var vclose = document.getElementById('vclose');
   var vdel = document.getElementById('vdel');
   var toastEl = document.getElementById('toast');
+  var editBar = document.getElementById('editBar');
+  var editWhat = document.getElementById('editWhat');
+  var editCancel = document.getElementById('editCancel');
+  var expBtn = document.getElementById('expBtn');
+  var impBtn = document.getElementById('impBtn');
+  var impInput = document.getElementById('impInput');
 
   var toastTimer = null;
   function toast(msg){
@@ -416,20 +454,11 @@
     } catch(e){}
     return null;
   }
-  // نسخة احتياطية من نفس الصورة في localStorage: نفس المكان اللي الملاحظات بتتحفظ فيه،
-  // وده اللي بيثبت على أجهزة كتير إنه بيعيش أطول من IndexedDB.
+  // الصور بقت في IndexedDB بس — مفيش نسخة base64 في localStorage (كانت بتضاعف مساحة كل صورة).
+  // الدوال دي باقية للقراية والتنضيف بس: صور النسخ القديمة بتتنقل مرة واحدة في migrateLSPhotos().
   var LSK = 'daftar.photo.';
-  function lsPut(id, val){ try { localStorage.setItem(LSK + id, val); return true; } catch(e){ return false; } }
   function lsGet(id){ try { return localStorage.getItem(LSK + id); } catch(e){ return null; } }
   function lsDel(id){ try { localStorage.removeItem(LSK + id); } catch(e){} }
-  function bufToDataUrl(buf){
-    return new Promise(function(res, rej){
-      var fr = new FileReader();
-      fr.onload = function(){ res(fr.result); };
-      fr.onerror = function(){ rej(fr.error); };
-      fr.readAsDataURL(new Blob([buf], { type: 'image/jpeg' }));
-    });
-  }
 
   // بنطلب من النظام إنه مايمسحش البيانات بتاعتنا لو التخزين ضغط
   var askedPersist = false;
@@ -443,21 +472,31 @@
 
   /* ---------- صور معلّقة قبل الحفظ ---------- */
   var pending = [];
+  function missingThumb(){
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66"><rect width="66" height="66" fill="#141210"/>' +
+      '<text x="33" y="41" font-size="18" fill="#8d8271" text-anchor="middle" font-family="sans-serif">؟</text></svg>');
+  }
   function renderPending(){
     pendingBox.innerHTML = '';
     pending.forEach(function(p){
       var d = document.createElement('div');
       d.className = 'pthumb';
       var img = document.createElement('img');
-      img.src = p.url;
       img.alt = '';
+      if (p.url) img.src = p.url;
+      else if (p.existing) {
+        img.src = missingThumb();
+        photoURL(p.id).then(function(u){ if (u) img.src = u; });
+      }
       var x = document.createElement('button');
       x.type = 'button';
       x.textContent = '×';
       x.setAttribute('aria-label', 'شيل الصورة');
       x.addEventListener('click', function(){
         pending = pending.filter(function(q){ return q.id !== p.id; });
-        URL.revokeObjectURL(p.url);
+        // صور الملاحظة المحفوظة بتشيلها من الملاحظة وقت الحفظ، مش من التخزين على طول
+        if (p.url && !p.existing) URL.revokeObjectURL(p.url);
         renderPending(); syncAdd();
       });
       d.appendChild(img); d.appendChild(x);
@@ -494,12 +533,14 @@
   function add(){
     var text = input.value.trim();
     if (!text && !pending.length) return;
-    var id = uid();
+    var editId = editing;
     var photos = pending.slice();
-    var note = { id: id, text: text, ts: Date.now(), photos: photos.map(function(p){ return p.id; }) };
+    var fresh = photos.filter(function(p){ return !p.existing; });
+    var keep = photos.map(function(p){ return p.id; });
+    if (addBtn.disabled) return;
 
-    var jobs = photos.map(function(p){
-      var rec = { buf: p.buf, type: 'image/jpeg', bytes: p.size, w: p.w, h: p.h, ts: Date.now(), noteId: id, v: 2 };
+    var jobs = fresh.map(function(p){
+      var rec = { buf: p.buf, type: 'image/jpeg', bytes: p.size, w: p.w, h: p.h, ts: Date.now(), noteId: editId || '', v: 2 };
       return idbPut(p.id, rec).then(function(){
         // لازم نتأكد إن البايتات اتكتبت فعلًا قبل ما نكتب الملاحظة
         return idbGet(p.id).then(function(back){
@@ -510,32 +551,36 @@
       });
     });
 
-    var backupFailed = false;
     Promise.all(jobs).then(function(){
-      // نسخة احتياطية لكل صورة قبل ما الملاحظة تتكتب
-      return Promise.all(photos.map(function(p){
-        return bufToDataUrl(p.buf).then(function(dataUrl){
-          if (!lsPut(p.id, dataUrl)) backupFailed = true;
-        }, function(){ backupFailed = true; });
-      }));
-    }).then(function(){
       var notes = load();
-      notes.unshift(note);
-      if (!save(notes)) {
-        photos.forEach(function(p){ idbDel(p.id).catch(function(){}); });
-        toast(QUOTA_MSG);
-        return;
+      if (editId) {
+        var target = null;
+        notes.forEach(function(n){ if (n.id === editId) target = n; });
+        if (!target) { toast('الملاحظة دي مش موجودة'); resetComposer(); render(); return; }
+        (target.photos || []).forEach(function(pid){
+          if (keep.indexOf(pid) < 0) { idbDel(pid).catch(function(){}); lsDel(pid); dropURL(pid); }
+        });
+        target.text = text;
+        target.photos = keep;
+        target.edited = Date.now();
+        if (!save(notes)) { toast(QUOTA_MSG); return; }
+      } else {
+        var note = { id: uid(), text: text, ts: Date.now(), photos: keep };
+        notes.unshift(note);
+        if (!save(notes)) {
+          fresh.forEach(function(p){ idbDel(p.id).catch(function(){}); });
+          toast(QUOTA_MSG);
+          return;
+        }
       }
-      photos.forEach(function(p){ URL.revokeObjectURL(p.url); });
-      pending = [];
-      renderPending();
-      input.value = '';
-      addBtn.disabled = true;
+      var wasEdit = !!editId;
+      photos.forEach(function(p){ if (p.url && !p.existing) URL.revokeObjectURL(p.url); });
+      resetComposer();
       render();
       input.focus();
-      if (backupFailed) toast('الصور اتحفظت، بس مساحة النسخة الاحتياطية خلصت. امسح كام صورة قديمة.');
+      if (wasEdit) toast('الملاحظة اتعدّلت');
     }).catch(function(err){
-      photos.forEach(function(p){ idbDel(p.id).catch(function(){}); });
+      fresh.forEach(function(p){ idbDel(p.id).catch(function(){}); });
       toast(isQuota(err) ? QUOTA_MSG : 'الصورة متحفظتش، جرب تاني');
     });
   }
@@ -608,6 +653,15 @@
       time.textContent = fmt(n.ts) + (pids.length ? ' · ' + (pids.length === 1 ? 'صورة واحدة' : pids.length + ' صور') : '');
       body.appendChild(time);
 
+      var acts = document.createElement('div');
+      acts.className = 'acts';
+
+      var edit = document.createElement('button');
+      edit.className = 'edit'; edit.type = 'button'; edit.textContent = '✎';
+      edit.setAttribute('aria-label', 'عدّل الملاحظة');
+      edit.addEventListener('click', function(){ startEdit(n); });
+      acts.appendChild(edit);
+
       var del = document.createElement('button');
       del.className = 'del'; del.type = 'button'; del.textContent = '×';
       del.setAttribute('aria-label', 'امسح الملاحظة');
@@ -621,7 +675,8 @@
         render();
       });
 
-      li.appendChild(body); li.appendChild(del);
+      acts.appendChild(del);
+      li.appendChild(body); li.appendChild(acts);
       list.appendChild(li);
     });
 
@@ -673,6 +728,181 @@
     if (e.key === 'Escape' && viewing) closeViewer();
   });
 
+
+  /* ---------- تعديل ملاحظة محفوظة (REQ-05) ---------- */
+  var editing = null;   // id الملاحظة اللي بنعدّلها، أو null
+
+  function startEdit(n){
+    if (editing === n.id) { resetComposer(); return; }
+    editing = n.id;
+    input.value = n.text || '';
+    pending = (n.photos || []).map(function(pid){ return { id: pid, existing: true, url: null }; });
+    renderPending();
+    syncAdd();
+    editWhat.textContent = 'بتعدّل ملاحظة من ' + fmt(n.ts);
+    editBar.classList.add('on');
+    addBtn.textContent = 'حفظ التعديل';
+    try { input.focus({ preventScroll: true }); } catch(e){ input.focus(); }
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e){ window.scrollTo(0, 0); }
+  }
+  function resetComposer(){
+    editing = null;
+    pending.forEach(function(p){ if (p.url && !p.existing) URL.revokeObjectURL(p.url); });
+    pending = [];
+    input.value = '';
+    renderPending();
+    editBar.classList.remove('on');
+    addBtn.textContent = 'أضف';
+    syncAdd();
+  }
+  editCancel.addEventListener('click', function(){ resetComposer(); });
+
+  /* ---------- تصدير واسترجاع نسخة (REQ-06) ---------- */
+  function blobToDataUrl(blob){
+    return new Promise(function(res, rej){
+      var fr = new FileReader();
+      fr.onload = function(){ res(fr.result); };
+      fr.onerror = function(){ rej(fr.error); };
+      fr.readAsDataURL(blob);
+    });
+  }
+  function stamp(){
+    var d = new Date();
+    function p2(x){ return String(x).length < 2 ? '0' + x : String(x); }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes());
+  }
+
+  function exportAll(){
+    var notes = load();
+    var ids = [];
+    notes.forEach(function(n){
+      (n.photos || []).forEach(function(pid){ if (ids.indexOf(pid) < 0) ids.push(pid); });
+    });
+    if (!notes.length) { toast('مفيش حاجة تتصدّر لسه'); return; }
+    expBtn.disabled = true; expBtn.textContent = 'بجهّز…';
+    var photos = {};
+    var chain = Promise.resolve();
+    ids.forEach(function(pid){
+      chain = chain.then(function(){
+        return idbGet(pid).then(function(rec){
+          var b = recBlob(rec);
+          if (!b) { var du = lsGet(pid); if (du) photos[pid] = du; return; }
+          return blobToDataUrl(b).then(function(du){ photos[pid] = du; });
+        }).catch(function(){});
+      });
+    });
+    chain.then(function(){
+      var payload = { app: 'daftar', v: 1, exportedAt: new Date().toISOString(), notes: notes, photos: photos };
+      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var name = 'daftar-' + stamp() + '.json';
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+      var got = Object.keys(photos).length;
+      toast('نزلت النسخة: ' + notes.length + ' ملاحظة و' + got + ' صورة');
+      expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
+    }).catch(function(){
+      expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
+      toast('مش قادر أجهّز النسخة، جرب تاني');
+    });
+  }
+
+  function importData(data){
+    if (!data || data.app !== 'daftar' || !Array.isArray(data.notes)) {
+      toast('الملف ده مش نسخة من الدفتر');
+      return;
+    }
+    var notes = load();
+    var have = {};
+    notes.forEach(function(n){ have[n.id] = 1; });
+    var added = 0, skipped = 0;
+    var jobs = [];
+    data.notes.forEach(function(n){
+      if (!n || !n.id) return;
+      if (have[n.id]) { skipped++; return; }
+      var keep = [];
+      (n.photos || []).forEach(function(pid){
+        keep.push(pid);
+        var du = data.photos && data.photos[pid];
+        if (!du) return;
+        jobs.push(function(){
+          return idbGet(pid).then(function(exist){
+            if (exist && exist.buf && exist.buf.byteLength) return true;
+            return fetch(du).then(function(r){ return r.arrayBuffer(); }).then(function(buf){
+              return idbPut(pid, { buf: buf, type: 'image/jpeg', bytes: buf.byteLength, ts: Date.now(), noteId: n.id, v: 2 });
+            });
+          });
+        });
+      });
+      notes.unshift({ id: n.id, text: n.text || '', ts: n.ts || Date.now(), photos: keep, edited: n.edited });
+      have[n.id] = 1;
+      added++;
+    });
+    var chain = Promise.resolve();
+    jobs.forEach(function(job){ chain = chain.then(function(){ return job().catch(function(){}); }); });
+    chain.then(function(){
+      if (added) save(notes);
+      render();
+      if (added) toast('اتضافت ' + added + ' ملاحظة' + (skipped ? '، و' + skipped + ' كانت موجودة' : ''));
+      else toast('مفيش حاجة جديدة — كل الملاحظات موجودة');
+    });
+  }
+
+  function importFile(file){
+    if (!file) return;
+    if (file.size > 80 * 1024 * 1024) { toast('الملف كبير أوي'); return; }
+    var fr = new FileReader();
+    fr.onload = function(){
+      var data = null;
+      try { data = JSON.parse(fr.result); } catch(e){ toast('الملف مش مقروء'); return; }
+      importData(data);
+    };
+    fr.onerror = function(){ toast('مش قادر أقرا الملف'); };
+    fr.readAsText(file);
+  }
+
+  expBtn.addEventListener('click', exportAll);
+  impBtn.addEventListener('click', function(){ impInput.click(); });
+  impInput.addEventListener('change', function(){
+    var f = impInput.files && impInput.files[0];
+    impInput.value = '';
+    importFile(f);
+  });
+
+  /* ---------- ترحيل صور النسخ القديمة من localStorage لـ IndexedDB مرة واحدة ---------- */
+  function migrateLSPhotos(){
+    var notes = load();
+    var ids = [];
+    notes.forEach(function(n){
+      (n.photos || []).forEach(function(pid){ if (ids.indexOf(pid) < 0) ids.push(pid); });
+    });
+    if (!ids.length) return;
+    var moved = 0;
+    var chain = Promise.resolve();
+    ids.forEach(function(pid){
+      chain = chain.then(function(){
+        var du = lsGet(pid);
+        if (!du) return;
+        return idbGet(pid).then(function(exist){
+          if (exist && exist.buf && exist.buf.byteLength) { lsDel(pid); return; }
+          return fetch(du).then(function(r){ return r.arrayBuffer(); }).then(function(buf){
+            return idbPut(pid, { buf: buf, type: 'image/jpeg', bytes: buf.byteLength, ts: Date.now(), noteId: '', v: 2 })
+              .then(function(){ lsDel(pid); moved++; });
+          });
+        }).catch(function(){});
+      });
+    });
+    chain.then(function(){
+      if (moved) toast('نقلت ' + moved + ' صورة للتخزين الصح — مساحة الدفتر بقت أكبر');
+    });
+  }
+
   /* ---------- تنظيف الصور اليتيمة (صورة من غير ملاحظة) ---------- */
   function cleanup(){
     var notes;
@@ -704,6 +934,7 @@
   syncAdd();
   render();
   cleanup();
+  migrateLSPhotos();
 })();
 </script>
 <script src="app.js"></script>
