@@ -190,7 +190,7 @@
 
   function drawDino() {
     var x0 = dino.x;
-    var top = GROUND - dino.y - dino.h;
+    var top = GROUND + dino.y - dino.h;   // dino.y is negative while jumping (up)
     var sx = dino.w / 100, sy = dino.h / 76;
     var air = !dino.onGround;
     var frame = Math.floor(dino.step) % 2;
