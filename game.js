@@ -185,20 +185,19 @@
     ctx.fill();
   }
 
-  var DINO_BODY = [[0,20],[16,32],[26,36],[62,36],[66,18],[70,0],[92,0],[99,8],[99,16],[88,16],[88,24],[80,26],[76,40],[74,64],[30,64],[18,48],[8,34]];
-  var DINO_ARM = [[74,44],[84,48],[84,51],[74,50]];
-  var DINO_LEGS = [[62,74],[38,50]];
+  var DINO_BODY = [[0,16],[12,26],[24,30],[64,30],[68,14],[73,1],[94,1],[100,9],[100,18],[90,18],[90,26],[82,28],[78,44],[76,64],[24,64],[12,44],[3,28]];
+  var DINO_LEGS = [[62,74],[36,48]];
 
   function drawDino() {
     var x0 = dino.x;
     var top = GROUND - dino.y - dino.h;
-    var sx = dino.w / 99, sy = dino.h / 76;
+    var sx = dino.w / 100, sy = dino.h / 76;
     var air = !dino.onGround;
     var frame = Math.floor(dino.step) % 2;
     var i, p;
 
     ctx.save();
-    ctx.globalAlpha = air ? 0.08 : 0.18;
+    ctx.globalAlpha = air ? 0.07 : 0.16;
     ctx.fillStyle = '#000';
     ctx.beginPath();
     ctx.ellipse(x0 + dino.w * 0.5, GROUND + 4, dino.w * 0.42, 4, 0, 0, Math.PI * 2);
@@ -213,12 +212,6 @@
       else ctx.lineTo(x0 + p[0] * sx, top + p[1] * sy);
     }
     ctx.closePath();
-    for (i = 0; i < DINO_ARM.length; i++) {
-      p = DINO_ARM[i];
-      if (i === 0) ctx.moveTo(x0 + p[0] * sx, top + p[1] * sy);
-      else ctx.lineTo(x0 + p[0] * sx, top + p[1] * sy);
-    }
-    ctx.closePath();
     ctx.fill();
 
     for (i = 0; i < 2; i++) {
@@ -228,7 +221,7 @@
     }
 
     ctx.fillStyle = '#0a1016';
-    ctx.fillRect(x0 + 80 * sx, top + 5 * sy, 7 * sx, 7 * sy);
+    ctx.fillRect(x0 + 82 * sx, top + 6 * sy, 7 * sx, 7 * sy);
   }
 
   function drawCactus(o) {
