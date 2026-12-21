@@ -19,7 +19,7 @@
   var W = 0, H = 0, dpr = 1;
 
   var GROUND = 0;          // y of the ground line
-  var dino = { x: 0, y: 0, w: 34, h: 42, vy: 0, onGround: true, step: 0 };
+  var dino = { x: 0, y: 0, w: 46, h: 35, vy: 0, onGround: true, step: 0 };
   var GRAVITY = 2100;
   var JUMP_V = 620;
   var BASE_SPEED = 230;
@@ -185,58 +185,68 @@
     ctx.fill();
   }
 
-  function drawDino() {
-    var yb = GROUND - dino.y;          // bottom of the dino
-    var s = dino.h / 42;
-    var x = dino.x;
-    var air = !dino.onGround;
-    var legA = air ? 3 : (Math.floor(dino.step) % 2 === 0 ? 0 : 3);
-    var legB = air ? 0 : (Math.floor(dino.step) % 2 === 0 ? 3 : 0);
+  var DINO_BODY = [[0,20],[16,32],[26,36],[62,36],[66,18],[70,0],[92,0],[99,8],[99,16],[88,16],[88,24],[80,26],[76,40],[74,64],[30,64],[18,48],[8,34]];
+  var DINO_ARM = [[74,44],[84,48],[84,51],[74,50]];
+  var DINO_LEGS = [[62,74],[38,50]];
 
-    // shadow
+  function drawDino() {
+    var x0 = dino.x;
+    var top = GROUND - dino.y - dino.h;
+    var sx = dino.w / 99, sy = dino.h / 76;
+    var air = !dino.onGround;
+    var frame = Math.floor(dino.step) % 2;
+    var i, p;
+
     ctx.save();
-    ctx.globalAlpha = air ? 0.10 : 0.20;
+    ctx.globalAlpha = air ? 0.08 : 0.18;
     ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.ellipse(x + dino.w / 2, GROUND + 4, dino.w * 0.55, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x0 + dino.w * 0.5, GROUND + 4, dino.w * 0.42, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     ctx.fillStyle = '#39d3a3';
+    ctx.beginPath();
+    for (i = 0; i < DINO_BODY.length; i++) {
+      p = DINO_BODY[i];
+      if (i === 0) ctx.moveTo(x0 + p[0] * sx, top + p[1] * sy);
+      else ctx.lineTo(x0 + p[0] * sx, top + p[1] * sy);
+    }
+    ctx.closePath();
+    for (i = 0; i < DINO_ARM.length; i++) {
+      p = DINO_ARM[i];
+      if (i === 0) ctx.moveTo(x0 + p[0] * sx, top + p[1] * sy);
+      else ctx.lineTo(x0 + p[0] * sx, top + p[1] * sy);
+    }
+    ctx.closePath();
+    ctx.fill();
 
-    // tail
-    ctx.fillRect(x - 7 * s, yb - 27 * s, 9 * s, 6 * s);
-    ctx.fillRect(x - 3 * s, yb - 33 * s, 6 * s, 7 * s);
-    // body
-    ctx.fillRect(x, yb - 34 * s, 19 * s, 20 * s);
-    // neck + head
-    ctx.fillRect(x + 12 * s, yb - 44 * s, 17 * s, 14 * s);
-    ctx.fillRect(x + 25 * s, yb - 38 * s, 7 * s, 8 * s);
-    // jaw
-    ctx.fillRect(x + 16 * s, yb - 32 * s, 12 * s, 4 * s);
-    // arm
-    ctx.fillRect(x + 13 * s, yb - 22 * s, 7 * s, 4 * s);
-    // legs
-    ctx.fillRect(x + 3 * s, yb - 14 * s + legA * s, 6 * s, (14 - legA) * s);
-    ctx.fillRect(x + 12 * s, yb - 14 * s + legB * s, 6 * s, (14 - legB) * s);
-    // eye
+    for (i = 0; i < 2; i++) {
+      var leg = DINO_LEGS[i];
+      var lift = air ? 5 : (frame === i ? 3 : 0);
+      ctx.fillRect(x0 + leg[0] * sx, top + 64 * sy, (leg[1] - leg[0]) * sx, (76 - lift - 64) * sy);
+    }
+
     ctx.fillStyle = '#0a1016';
-    ctx.fillRect(x + 23 * s, yb - 41 * s, 3.5 * s, 3.5 * s);
+    ctx.fillRect(x0 + 80 * sx, top + 5 * sy, 7 * sx, 7 * sy);
   }
 
   function drawCactus(o) {
-    var yb = GROUND;
-    var w = o.w, h = o.h;
+    var yb = GROUND, w = o.w, h = o.h, x = o.x;
     ctx.fillStyle = '#4f8f72';
-    var tw = Math.max(6, w * 0.42);
-    roundRect(o.x + (w - tw) / 2, yb - h, tw, h, tw * 0.32);
+    var tw = Math.max(7, Math.round(w * 0.5));
+    var tx = x + (w - tw) / 2;
+    var aw = Math.max(5, Math.round(tw * 0.68));
+    roundRect(tx, yb - h, tw, h, tw * 0.28);
+
+    var ay1 = yb - h * 0.70;
+    roundRect(tx - aw - 1, ay1, aw, h * 0.26, aw * 0.35);
+    ctx.fillRect(tx - aw - 1, ay1 + h * 0.26 - aw * 0.9, aw + tw + 2, aw * 0.9);
+
     if (o.arms) {
-      var aw = Math.max(4, tw * 0.62);
-      var ay = yb - h * 0.62;
-      roundRect(o.x + (w - tw) / 2 - aw - 1, ay, aw, h * 0.34, aw * 0.4);
-      roundRect(o.x + (w + tw) / 2 + 1, yb - h * 0.52, aw, h * 0.28, aw * 0.4);
-      ctx.fillRect(o.x + (w - tw) / 2 - aw - 1, ay, aw + tw + 2, aw * 0.8);
-      ctx.fillRect(o.x + (w - tw) / 2, yb - h * 0.52, tw + aw + 2, aw * 0.8);
+      var ay2 = yb - h * 0.46;
+      roundRect(tx + tw + 1, ay2, aw, h * 0.22, aw * 0.35);
+      ctx.fillRect(tx - 1, ay2 + h * 0.22 - aw * 0.9, tw + aw + 2, aw * 0.9);
     }
   }
 
