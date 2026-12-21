@@ -1,12 +1,14 @@
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v4';
+var CACHE = 'daftar-v5';
 var ASSETS = [
   './',
   'index.html',
+  'notes.html',
   'game.html',
   'game.js',
+  'app.js',
   'manifest.webmanifest',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
