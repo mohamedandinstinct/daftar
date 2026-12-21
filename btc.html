@@ -127,6 +127,9 @@
   var period = '24h';
   var series = [];
   var timer = null, busy = false, preferred = null;
+  var BASE_MS = 3000;    // بيتحدّث كل 3 ثواني
+  var MAX_MS = 60000;    // لو المصدر بيرفض الطلبات، نبعد شوية بدل ما نزن عليه
+  var delay = BASE_MS;
 
   var elPrice = document.getElementById('price');
   var elChg = document.getElementById('chg');
@@ -227,7 +230,7 @@
 
   function jget(url){
     return fetch(url, { cache: 'no-store' }).then(function(r){
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (!r.ok) { var err = new Error('http ' + r.status); err.status = r.status; throw err; }
       return r.json();
     });
   }
@@ -271,6 +274,7 @@
   function load(){
     if (busy) return;
     busy = true;
+    var throttled = false;
     var cfg = PERIODS[period];
     var order = [];
     var first = preferred && byName(preferred);
@@ -288,18 +292,32 @@
         render();
         setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
         busy = false;
-      }).catch(function(){ next(); });
+        delay = BASE_MS;
+        schedule();
+      }).catch(function(err){
+        if (err && (err.status === 429 || err.status === 403)) throttled = true;
+        next();
+      });
     }
     function fail(){
-      if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
+      delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
+      if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
+      else if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
       else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
       busy = false;
+      schedule();
     }
     next();
   }
 
-  function start(){ stop(); timer = setInterval(load, 10000); }
-  function stop(){ if (timer) { clearInterval(timer); timer = null; } }
+  function start(){ delay = BASE_MS; schedule(); }
+  function schedule(){
+    stop();
+    if (document.visibilityState !== 'visible') return;   // في الخلفية منسألش خالص
+    if (navigator.onLine === false) return;
+    timer = setTimeout(load, delay);
+  }
+  function stop(){ if (timer) { clearTimeout(timer); timer = null; } }
 
   document.getElementById('periods').addEventListener('click', function(e){
     var b = e.target.closest('button[data-p]');
