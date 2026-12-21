@@ -150,6 +150,15 @@
   .tile-ic svg{width:32px;height:32px;display:block}
   .tile-name{font-size:17px;font-weight:800;line-height:1.25}
   .tile-name small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:3px}
+  .push-row{margin:14px 4px 0;display:flex;flex-direction:column;gap:7px;align-items:center}
+  .push-btn{display:inline-flex;align-items:center;gap:8px;background:rgba(43,179,224,.12);color:#cfeaf7;border:1px solid rgba(43,179,224,.34);border-radius:999px;padding:9px 16px;font-family:inherit;font-size:13px;font-weight:700;line-height:1.2;transition:transform .12s ease,opacity .12s ease}
+  .push-btn:active{transform:scale(.97)}
+  .push-btn.on{background:rgba(57,211,163,.2);border-color:rgba(57,211,163,.5);color:#d7f5ea}
+  .push-btn.off{background:rgba(43,179,224,.12);border-color:rgba(43,179,224,.34);color:#cfeaf7}
+  .push-btn.warn{background:rgba(239,107,107,.12);border-color:rgba(239,107,107,.34);color:#f6d3d3}
+  .push-btn:disabled{opacity:.85}
+  .push-dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.85;flex:0 0 auto}
+  .push-note{margin:0;font-size:11.5px;color:#7d93a6;text-align:center;line-height:1.5;padding:0 12px}
 </style>
 </head>
 <body>
@@ -196,11 +205,15 @@
       <span class="tile-name">البيتكوين<small>سعر BTC/USDT بيتحدّث لحظة بلحظة</small></span>
     </a>
   </section>
-  <p class="upd-note">الإشعارات بتوصلك لما تفتح التطبيق</p>
+  <section class="push-row">
+    <button class="push-btn off" id="pushBtn" type="button"><span class="push-dot" aria-hidden="true"></span><span id="pushLabel">فعّل الإشعارات</span></button>
+    <p class="push-note" id="pushNote">اضغط هنا عشان يوصلك إشعار أول ما التطبيق يتحدّث</p>
+  </section>
 </main>
 
 <footer><span class="foot"><span>IA · شغال أوفلاين</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
 
+<script src="push.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
