@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لعبة الديناصور — دفتر</title>
+<meta name="theme-color" content="#0f1720">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="دفتر">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0f1720; --bg2:#16222e; --card:#1b2a38; --card2:#22394a;
+    --ink:#eaf2f8; --muted:#93a8ba; --accent:#39d3a3; --accent2:#2bb3e0;
+    --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%; margin:0}
+  body{
+    background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #0a1016 100%);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; height:100%;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior:none; overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  header{
+    padding:12px 16px 4px; display:flex; align-items:center; gap:12px;
+    width:100%; max-width:560px; margin-inline:auto; flex:0 0 auto;
+  }
+  .back{
+    text-decoration:none; color:var(--ink); font-size:13.5px; font-weight:600;
+    background:var(--card); border:1px solid rgba(255,255,255,.07);
+    padding:8px 13px; border-radius:11px; display:inline-flex; align-items:center; gap:5px;
+  }
+  .back:active{background:var(--card2)}
+  .back i{font-style:normal; font-size:16px; color:var(--accent); line-height:1}
+  header .title{flex:1; min-width:0}
+  header h1{font-size:17px; margin:0; font-weight:700; letter-spacing:-.2px}
+  header p{margin:2px 0 0; font-size:11.5px; color:var(--muted)}
+  .scores{
+    display:flex; gap:10px; justify-content:space-between;
+    width:100%; max-width:560px; margin:6px auto 0; padding:0 16px; flex:0 0 auto;
+  }
+  .chip{
+    background:var(--card); border:1px solid rgba(255,255,255,.06); border-radius:13px;
+    padding:7px 14px; min-width:98px; text-align:center;
+  }
+  .chip span{display:block; font-size:10.5px; color:var(--muted)}
+  .chip b{font-size:19px; font-weight:800; font-variant-numeric:tabular-nums}
+  .chip.score b{color:var(--accent)}
+  #stage{
+    position:relative; flex:1 1 auto; margin:10px 12px 14px;
+    border-radius:var(--radius); overflow:hidden;
+    background:linear-gradient(180deg, rgba(34,57,74,.55), rgba(15,23,32,.85));
+    border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 8px 22px rgba(0,0,0,.22);
+    touch-action:none; cursor:pointer;
+  }
+  #game{display:block; width:100%; height:100%}
+  .overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:9px; text-align:center;
+    padding:22px; background:rgba(10,16,22,.74);
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+  }
+  .overlay.hide{display:none}
+  .overlay h2{margin:0; font-size:20px; font-weight:800}
+  .overlay p{margin:0; font-size:13.5px; color:#b8cbd9; line-height:1.75; max-width:270px}
+  .overlay .big{
+    font-size:40px; font-weight:800; color:var(--accent);
+    font-variant-numeric:tabular-nums; line-height:1.05; margin:2px 0 0;
+  }
+  .overlay .sub{font-size:12px; color:var(--muted)}
+  .btn{
+    margin-top:8px; font:inherit; font-size:15px; font-weight:700; border:0; cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#06131a;
+    padding:12px 26px; border-radius:13px; box-shadow:0 8px 20px rgba(57,211,163,.24);
+  }
+  .btn:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="./"><i>›</i> دفتر</a>
+  <div class="title">
+    <h1>لعبة الديناصور</h1>
+    <p>اقفز فوق الصبار — كل ما تكمل، الجري يسرّع</p>
+  </div>
+</header>
+
+<div class="scores">
+  <div class="chip score"><span>النقاط</span><b id="score">0</b></div>
+  <div class="chip"><span>أعلى نقاط</span><b id="best">0</b></div>
+</div>
+
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div class="overlay" id="overlay">
+    <h2 id="ovTitle">يلا نلعب</h2>
+    <p id="ovText">دوس في أي مكان عشان تبدأ. الديناصور بيجري لوحده، وإنت بس بتنط فوق الصبار.</p>
+    <div class="big" id="ovScore" style="display:none">0</div>
+    <div class="sub" id="ovSub" style="display:none"></div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

@@ -85,6 +85,23 @@
     background:linear-gradient(180deg,rgba(10,16,22,0),rgba(10,16,22,.92) 45%);
     pointer-events:none;
   }
+  .apps{display:flex;gap:12px;margin:4px 0 18px}
+  .app-tile{
+    display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(255,255,255,.06);border-radius:16px;
+    padding:11px 14px;box-shadow:0 8px 20px rgba(0,0,0,.2);
+    transition:transform .12s ease;
+  }
+  .app-tile:active{transform:scale(.975)}
+  .app-ic{
+    width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;
+    background:linear-gradient(135deg,rgba(57,211,163,.22),rgba(43,179,224,.22));
+    border:1px solid rgba(57,211,163,.28);
+  }
+  .app-ic svg{width:25px;height:25px;display:block}
+  .app-name{font-size:14.5px;font-weight:700;line-height:1.25}
+  .app-name small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:3px}
 </style>
 </head>
 <body>
@@ -97,6 +114,23 @@
 </header>
 
 <main>
+  <section class="apps">
+    <a class="app-tile" href="game.html">
+      <span class="app-ic" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="#39d3a3">
+          <rect x="1" y="12" width="4" height="3"/>
+          <rect x="3" y="8" width="10" height="7"/>
+          <rect x="10" y="3" width="8" height="6"/>
+          <rect x="17" y="6" width="3" height="3"/>
+          <rect x="4" y="15" width="2" height="5"/>
+          <rect x="9" y="15" width="2" height="5"/>
+          <rect x="12" y="11" width="3" height="2"/>
+          <rect x="15" y="4" width="1.6" height="1.6" fill="#0a1016"/>
+        </svg>
+      </span>
+      <span class="app-name">لعبة الديناصور<small>اقفز فوق الصبار — العب في أي وقت</small></span>
+    </a>
+  </section>
   <section class="composer">
     <textarea id="input" placeholder="اكتب ملاحظة…" enterkeyhint="done"></textarea>
     <div class="row">

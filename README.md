@@ -7,3 +7,4 @@
 - واجهة عربية RTL، وضع standalone بدون شريط المتصفح
 
 الملفات: `index.html` · `manifest.webmanifest` · `sw.js` · `icons/`
+- `game.html` + `game.js`: لعبة الديناصور (زي لعبة أوفلاين كروم) — أيقونتها في الصفحة الرئيسية
