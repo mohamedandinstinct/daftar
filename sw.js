@@ -12,6 +12,15 @@ self.addEventListener('push', function(e){
   e.waitUntil(
     self.registration.showNotification(title, full).catch(function(){
       return self.registration.showNotification(title, minimal);
+    }).then(function(){
+      // شارة على أيقونة التطبيق بعدد الإشعارات اللي في التلاتة
+      try {
+        if (self.navigator && self.navigator.setAppBadge) {
+          return self.registration.getNotifications().then(function(list){
+            return self.navigator.setAppBadge(list.length);
+          }).catch(function(){});
+        }
+      } catch (err) {}
     })
   );
 });
@@ -33,7 +42,7 @@ self.addEventListener('notificationclick', function(e){
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v17';
+var CACHE = 'daftar-v18';
 var ASSETS = [
   './',
   'index.html',

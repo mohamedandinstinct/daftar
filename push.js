@@ -90,7 +90,12 @@
     try {
       var reg = await registration();
       var sub = await reg.pushManager.getSubscription();
-      if (sub) { paint('on'); return; }
+      if (sub) {
+        paint('on');
+        // نبلّغ السيرفر بالاشتراك الموجود كل مرة، عشان لو السيرفر ضاع منه يرجع
+        send('/subscribe', { subscription: sub.toJSON() }).catch(function(){});
+        return;
+      }
       // كان مفعّل قبل كده وبقى من غير اشتراك (مثلاً بعد تحديث) — نرجّعه لوحده
       var was = false;
       try { was = localStorage.getItem('ia.push.was') === '1'; } catch (e) {}
