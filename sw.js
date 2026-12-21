@@ -42,7 +42,7 @@ self.addEventListener('notificationclick', function(e){
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v24';
+var CACHE = 'daftar-v25';
 var ASSETS = [
   './',
   'index.html',

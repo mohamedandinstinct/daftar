@@ -416,6 +416,21 @@
     } catch(e){}
     return null;
   }
+  // نسخة احتياطية من نفس الصورة في localStorage: نفس المكان اللي الملاحظات بتتحفظ فيه،
+  // وده اللي بيثبت على أجهزة كتير إنه بيعيش أطول من IndexedDB.
+  var LSK = 'daftar.photo.';
+  function lsPut(id, val){ try { localStorage.setItem(LSK + id, val); return true; } catch(e){ return false; } }
+  function lsGet(id){ try { return localStorage.getItem(LSK + id); } catch(e){ return null; } }
+  function lsDel(id){ try { localStorage.removeItem(LSK + id); } catch(e){} }
+  function bufToDataUrl(buf){
+    return new Promise(function(res, rej){
+      var fr = new FileReader();
+      fr.onload = function(){ res(fr.result); };
+      fr.onerror = function(){ rej(fr.error); };
+      fr.readAsDataURL(new Blob([buf], { type: 'image/jpeg' }));
+    });
+  }
+
   // بنطلب من النظام إنه مايمسحش البيانات بتاعتنا لو التخزين ضغط
   var askedPersist = false;
   function askPersist(){
@@ -495,7 +510,15 @@
       });
     });
 
+    var backupFailed = false;
     Promise.all(jobs).then(function(){
+      // نسخة احتياطية لكل صورة قبل ما الملاحظة تتكتب
+      return Promise.all(photos.map(function(p){
+        return bufToDataUrl(p.buf).then(function(dataUrl){
+          if (!lsPut(p.id, dataUrl)) backupFailed = true;
+        }, function(){ backupFailed = true; });
+      }));
+    }).then(function(){
       var notes = load();
       notes.unshift(note);
       if (!save(notes)) {
@@ -510,6 +533,7 @@
       addBtn.disabled = true;
       render();
       input.focus();
+      if (backupFailed) toast('الصور اتحفظت، بس مساحة النسخة الاحتياطية خلصت. امسح كام صورة قديمة.');
     }).catch(function(err){
       photos.forEach(function(p){ idbDel(p.id).catch(function(){}); });
       toast(isQuota(err) ? QUOTA_MSG : 'الصورة متحفظتش، جرب تاني');
@@ -527,11 +551,15 @@
     if (urlCache[pid]) return Promise.resolve(urlCache[pid]);
     return idbGet(pid).then(function(rec){
       var b = recBlob(rec);
-      if (!b) return null;
-      var u = URL.createObjectURL(b);
-      urlCache[pid] = u;
-      return u;
-    }).catch(function(){ return null; });
+      if (b) { var u = URL.createObjectURL(b); urlCache[pid] = u; return u; }
+      var du = lsGet(pid);
+      if (du) { urlCache[pid] = du; return du; }
+      return null;
+    }).catch(function(){
+      var du = lsGet(pid);
+      if (du) { urlCache[pid] = du; return du; }
+      return null;
+    });
   }
   function dropURL(pid){
     if (urlCache[pid]) { URL.revokeObjectURL(urlCache[pid]); delete urlCache[pid]; }
@@ -587,7 +615,7 @@
         var all = load();
         var target = all.filter(function(x){ return x.id === n.id; })[0];
         if (target && target.photos) {
-          target.photos.forEach(function(pid){ idbDel(pid).catch(function(){}); dropURL(pid); });
+          target.photos.forEach(function(pid){ idbDel(pid).catch(function(){}); lsDel(pid); dropURL(pid); });
         }
         save(all.filter(function(x){ return x.id !== n.id; }));
         render();
@@ -624,6 +652,7 @@
     if (!viewing) return;
     var pid = viewing.pid, noteId = viewing.noteId;
     idbDel(pid).catch(function(){});
+    lsDel(pid);
     dropURL(pid);
     var all = load();
     var note = all.filter(function(x){ return x.id === noteId; })[0];
@@ -663,6 +692,12 @@
         }).catch(function(){});
       });
     }).catch(function(){});
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var key = localStorage.key(i);
+        if (key && key.indexOf(LSK) === 0 && !used[key.slice(LSK.length)]) localStorage.removeItem(key);
+      }
+    } catch(e){}
   }
 
   renderPending();
