@@ -4,16 +4,16 @@ self.addEventListener('push', function(e){
     try { data = { body: e.data ? e.data.text() : '' }; } catch (e2) { data = {}; }
   }
   var title = data.title || 'IA';
-  var opts = {
-    body: data.body || 'التطبيق اتحدّث. افتح تشوف الجديد.',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
-    tag: data.tag || 'ia-update',
-    dir: 'rtl',
-    lang: 'ar',
-    data: { url: data.url || './' }
-  };
-  e.waitUntil(self.registration.showNotification(title, opts));
+  var body = data.body || 'التطبيق اتحدّث. افتح تشوف الجديد.';
+  var url = data.url || './';
+  var tag = data.tag || 'ia-update';
+  var full = { body: body, tag: tag, data: { url: url }, icon: 'icons/icon-192.png', dir: 'rtl', lang: 'ar' };
+  var minimal = { body: body, data: { url: url } };
+  e.waitUntil(
+    self.registration.showNotification(title, full).catch(function(){
+      return self.registration.showNotification(title, minimal);
+    })
+  );
 });
 
 self.addEventListener('notificationclick', function(e){
@@ -33,7 +33,7 @@ self.addEventListener('notificationclick', function(e){
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
 });
-var CACHE = 'daftar-v20';
+var CACHE = 'daftar-v17';
 var ASSETS = [
   './',
   'index.html',
