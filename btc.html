@@ -78,7 +78,15 @@
   }
   .periods button.on{background:linear-gradient(135deg,rgba(212,175,55,.22),rgba(226,190,96,.22)); color:#f6ecc9; border-color:rgba(212,175,55,.45)}
   .chart-wrap{margin-top:16px;position:relative}
-  #chart{width:100%;height:190px;display:block;border-radius:14px}
+  #chart{width:100%;height:190px;display:block;border-radius:14px;touch-action:pan-y}
+  #tip{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translate(-50%,-100%) scale(.96);
+    transition:opacity .12s ease, transform .12s ease;background:rgba(20,18,16,.96);border:1px solid rgba(212,175,55,.5);
+    border-radius:11px;padding:6px 9px;box-shadow:0 8px 20px rgba(0,0,0,.5);direction:ltr;white-space:nowrap;
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  #tip.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+  #tip .tp{font-size:13.5px;font-weight:800;color:#e2be60;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+  #tip .tt{font-size:10.5px;color:#a89c86;margin-top:2px;font-variant-numeric:tabular-nums}
+  #tip .tu{font-size:9.5px;color:#8d8271;margin-inline-start:3px;font-weight:600}
   .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;padding:0 4px;direction:ltr}
   .status{margin-top:12px;font-size:11.5px;color:#8d8271;text-align:center;min-height:16px;line-height:1.5}
   .status.err{color:#f2b3ab}
@@ -109,6 +117,7 @@
     </div>
     <div class="chart-wrap">
       <canvas id="chart"></canvas>
+      <div id="tip"><div class="tp"><span id="tipP">—</span><span class="tu">USDT</span></div><div class="tt" id="tipT">—</div></div>
       <div class="axis"><span id="t0">—</span><span id="t1">—</span></div>
     </div>
     <div class="status" id="status"><span class="live" id="dot"></span><span id="statusText">بجيب السعر…</span></div>
@@ -155,6 +164,8 @@
   var elT0 = document.getElementById('t0');
   var elT1 = document.getElementById('t1');
   var canvas = document.getElementById('chart');
+  var sel = -1, selTimer = null, scrubbing = false, ptr = null;
+  var tip = document.getElementById('tip'), tipP = document.getElementById('tipP'), tipT = document.getElementById('tipT');
 
   function fmt(n){
     return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -172,24 +183,95 @@
     elDot.className = 'live' + (isErr ? ' off' : '');
   }
 
-  function draw(){
-    var dpr = window.devicePixelRatio || 1;
+  function showSel(i){
+    if (series.length < 2) return;
+    if (i < 0) i = 0;
+    if (i > series.length - 1) i = series.length - 1;
+    sel = i;
+    draw();
+    var g = geo();
+    var x = g.X(series[i].t), y = g.Y(series[i].p);
+    tipP.textContent = fmt(series[i].p);
+    tipT.textContent = fmtTime(series[i].t);
+    tip.style.left = Math.max(54, Math.min(g.w - 54, x)) + 'px';
+    tip.style.top = Math.max(36, y - 10) + 'px';
+    tip.classList.add('on');
+  }
+  function clearSel(){
+    if (selTimer) { clearTimeout(selTimer); selTimer = null; }
+    sel = -1;
+    if (tip) tip.classList.remove('on');
+    draw();
+  }
+  function holdSel(){
+    if (selTimer) clearTimeout(selTimer);
+    selTimer = setTimeout(function(){ selTimer = null; sel = -1; if (tip) tip.classList.remove('on'); draw(); }, 3200);
+  }
+  function nearest(clientX){
+    var r = canvas.getBoundingClientRect();
+    var g = geo();
+    var x = clientX - r.left;
+    var best = 0, bd = Infinity;
+    for (var i = 0; i < series.length; i++){
+      var d = Math.abs(g.X(series[i].t) - x);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  if (canvas) {
+    canvas.addEventListener('pointerdown', function(e){
+      if (series.length < 2) return;
+      if (selTimer) { clearTimeout(selTimer); selTimer = null; }
+      scrubbing = true; ptr = e.pointerId;
+      try { canvas.setPointerCapture(e.pointerId); } catch(err){}
+      showSel(nearest(e.clientX));
+    });
+    canvas.addEventListener('pointermove', function(e){
+      if (!scrubbing || e.pointerId !== ptr) return;
+      showSel(nearest(e.clientX));
+    });
+    canvas.addEventListener('pointerup', function(e){
+      if (!scrubbing) return;
+      scrubbing = false; ptr = null;
+      showSel(nearest(e.clientX));
+      holdSel();
+    });
+    canvas.addEventListener('pointercancel', function(){
+      scrubbing = false; ptr = null;
+      clearSel();
+    });
+  }
+
+  function geo(){
     var w = canvas.clientWidth || canvas.parentNode.clientWidth || 320;
     var h = canvas.clientHeight || 190;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    var ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    if (series.length < 2) return;
-
     var padL = 8, padR = 8, padT = 14, padB = 12;
     var ys = series.map(function(s){ return s.p; });
     var min = Math.min.apply(null, ys), max = Math.max.apply(null, ys);
     if (max === min) { max += Math.abs(max || 1) * 0.001; min -= Math.abs(min || 1) * 0.001; }
     var t0 = series[0].t, t1 = series[series.length - 1].t, span = (t1 - t0) || 1;
-    function X(t){ return padL + (w - padL - padR) * ((t - t0) / span); }
-    function Y(p){ return padT + (h - padT - padB) * (1 - (p - min) / (max - min)); }
+    return {
+      w: w, h: h, padL: padL, padR: padR, padT: padT, padB: padB, min: min, max: max, t0: t0, t1: t1,
+      X: function(t){ return padL + (w - padL - padR) * ((t - t0) / span); },
+      Y: function(p){ return padT + (h - padT - padB) * (1 - (p - min) / (max - min)); }
+    };
+  }
+
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var g = series.length >= 2 ? geo() : null;
+    var w = g ? g.w : (canvas.clientWidth || 320);
+    var h = g ? g.h : (canvas.clientHeight || 190);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!g) return;
+
+    var padL = g.padL, padR = g.padR, padT = g.padT, padB = g.padB;
+    var min = g.min, max = g.max, t0 = g.t0, t1 = g.t1;
+    var X = g.X, Y = g.Y;
 
     var up = series[series.length - 1].p >= series[0].p;
     var line = up ? '#d4af37' : '#e0786a';
@@ -223,6 +305,31 @@
     ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
     ctx.fillStyle = line;
     ctx.fill();
+
+    if (sel >= 0 && sel < series.length) {
+      var sx2 = X(series[sel].t), sy2 = Y(series[sel].p);
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.strokeStyle = 'rgba(226,190,96,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx2, padT - 6);
+      ctx.lineTo(sx2, h - padB);
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(sx2, sy2, 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(212,175,55,.18)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx2, sy2, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f6ecc9';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(sx2, sy2, 2, 0, Math.PI * 2);
+      ctx.fillStyle = '#0a0a0b';
+      ctx.fill();
+    }
 
     ctx.font = '11px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
     ctx.fillStyle = '#a89c86';
@@ -438,6 +545,7 @@
     var p = b.getAttribute('data-p');
     if (!PERIODS[p] || p === period) return;
     period = p;
+    clearSel();
     [].forEach.call(this.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); });
     series = [];
     elPrice.textContent = '—';
