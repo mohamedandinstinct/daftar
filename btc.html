@@ -127,9 +127,25 @@
   var period = '24h';
   var series = [];
   var timer = null, busy = false, preferred = null;
-  var BASE_MS = 3000;    // بيتحدّث كل 3 ثواني
-  var MAX_MS = 60000;    // لو المصدر بيرفض الطلبات، نبعد شوية بدل ما نزن عليه
+  var BASE_MS = 3000;     // لو الـsocket وقع، بنسأل REST كل 3 ثواني
+  var MAX_MS = 60000;     // ولو المصدر بيرفض، نبعد شوية بدل ما نزن عليه
   var delay = BASE_MS;
+  var CHART_MS = 20000;   // الشموع تتحدّث كل 20 ثانية — السعر نفسه لحظي
+  var REPAINT_MS = 250;   // مش أكتر من 4 رسمات في الثانية للشاشة
+  var WS_URLS = [
+    'wss://stream.binance.com:9443/ws/btcusdt@trade',
+    'wss://data-stream.binance.vision/ws/btcusdt@trade'
+  ];
+  var TICKERS = [
+    { url: 'https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT',
+      pick: function(d){ return parseFloat(d && d.price); } },
+    { url: 'https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT',
+      pick: function(d){ return parseFloat(d && d.data && d.data[0] && d.data[0].last); } },
+    { url: 'https://www.bitstamp.net/api/v2/ticker/btcusdt/',
+      pick: function(d){ return parseFloat(d && d.last); } }
+  ];
+  var livePrice = null, live = false;
+  var ws = null, wsIdx = 0, wsTries = 0, wsTimer = null, repaintTimer = null, chartTimer = null;
 
   var elPrice = document.getElementById('price');
   var elChg = document.getElementById('chg');
@@ -219,13 +235,25 @@
   }
 
   function render(){
-    if (!series.length) return;
-    var first = series[0].p, last = series[series.length - 1].p;
+    var first = series.length ? series[0].p : null;
+    var last = livePrice != null ? livePrice : (series.length ? series[series.length - 1].p : null);
+    if (last == null) return;
     var pct = first ? ((last - first) / first) * 100 : 0;
     elPrice.textContent = fmt(last);
     elChg.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
     elChg.className = 'chg' + (pct < 0 ? ' down' : '');
     draw();
+  }
+
+  function paint(){
+    if (livePrice == null) return;
+    if (series.length) series[series.length - 1].p = livePrice;   // آخر شمعة تتحرك مع السعر
+    render();
+  }
+
+  function scheduleRepaint(){
+    if (repaintTimer) return;   // بنجمّع كل الصفقات اللي بين الرسمة واللي بعدها
+    repaintTimer = setTimeout(function(){ repaintTimer = null; paint(); }, REPAINT_MS);
   }
 
   function jget(url){
@@ -272,7 +300,7 @@
   }
 
   function load(){
-    if (busy) return;
+    if (busy) return Promise.resolve(false);
     busy = true;
     var throttled = false;
     var cfg = PERIODS[period];
@@ -281,43 +309,128 @@
     if (first) order.push(first);
     SOURCES.forEach(function(s){ if (!first || s.name !== first.name) order.push(s); });
 
-    var i = 0;
-    function next(){
-      if (i >= order.length) { fail(); return; }
-      var src = order[i++];
-      src.get(cfg).then(function(d){
-        if (!d || d.length < 2) throw new Error('thin');
-        series = d;
-        preferred = src.name;
-        render();
-        setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
-        busy = false;
-        delay = BASE_MS;
-        schedule();
-      }).catch(function(err){
-        if (err && (err.status === 429 || err.status === 403)) throttled = true;
-        next();
-      });
-    }
-    function fail(){
-      delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
-      if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
-      else if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
-      else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
-      busy = false;
-      schedule();
-    }
-    next();
+    return new Promise(function(resolve){
+      var i = 0;
+      function done(ok){ busy = false; resolve(ok); }
+      function next(){
+        if (i >= order.length) { fail(); return; }
+        var src = order[i++];
+        src.get(cfg).then(function(d){
+          if (!d || d.length < 2) throw new Error('thin');
+          series = d;
+          preferred = src.name;
+          render();
+          if (!live) setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+          done(true);
+        }).catch(function(err){
+          if (err && (err.status === 429 || err.status === 403)) throttled = true;
+          next();
+        });
+      }
+      function fail(){
+        delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
+        if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
+        else if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
+        else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
+        done(false);
+      }
+      next();
+    });
   }
 
-  function start(){ delay = BASE_MS; schedule(); }
-  function schedule(){
-    stop();
-    if (document.visibilityState !== 'visible') return;   // في الخلفية منسألش خالص
-    if (navigator.onLine === false) return;
-    timer = setTimeout(load, delay);
+  /* السعر اللحظي من Binance: REST للسؤال الأول ولما الـsocket يقع */
+  function ticker(){
+    var i = 0;
+    function next(){
+      if (i >= TICKERS.length) return Promise.reject(new Error('no ticker'));
+      var src = TICKERS[i++];
+      return fetch(src.url, { cache: 'no-store' }).then(function(r){
+        if (!r.ok) { var err = new Error('http ' + r.status); err.status = r.status; throw err; }
+        return r.json();
+      }).then(function(d){
+        var p = src.pick(d);
+        if (!isFinite(p) || p <= 0) throw new Error('bad ticker');
+        livePrice = p;
+        paint();
+        return p;
+      }).catch(function(err){
+        if (i < TICKERS.length) return next();
+        throw err;
+      });
+    }
+    return next();
   }
-  function stop(){ if (timer) { clearTimeout(timer); timer = null; } }
+
+  /* WebSocket: كل صفقة بتوصل السعر فورًا */
+  function wsStop(){
+    if (wsTimer) { clearTimeout(wsTimer); wsTimer = null; }
+    if (ws) { try { ws.onclose = null; ws.close(); } catch(e){} ws = null; }
+    live = false;
+  }
+
+  function wsStart(){
+    if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
+    wsStop();
+    if (!('WebSocket' in window)) { startPolling(); return; }
+    var opened = false;
+    try { ws = new WebSocket(WS_URLS[wsIdx % WS_URLS.length]); }
+    catch(e){ ws = null; wsIdx++; startPolling(); wsTimer = setTimeout(wsStart, 60000); return; }
+
+    ws.onopen = function(){
+      opened = true;
+      wsTries = 0;
+      live = true;
+      stopPolling();
+      setStatus('مباشر — السعر بيتحدّث مع كل صفقة', false);
+    };
+    ws.onmessage = function(ev){
+      var d;
+      try { d = JSON.parse(ev.data); } catch(e){ return; }
+      var p = parseFloat(d && d.p);
+      if (isFinite(p) && p > 0) { livePrice = p; scheduleRepaint(); }
+    };
+    ws.onclose = function(){
+      ws = null;
+      live = false;
+      if (document.visibilityState !== 'visible') return;
+      wsTries++;
+      if (!opened) wsIdx++;                                // العنوان ده مش شغال — نجرب التاني
+      var wait = Math.min(1000 * Math.pow(2, wsTries), 30000);
+      if (wsTries >= 3) { startPolling(); wait = 60000; }   // الـsocket مش قادر يقف — نسأل REST ونجرب تاني كل دقيقة
+      wsTimer = setTimeout(wsStart, wait);
+    };
+  }
+
+  /* الاحتياطي: سؤال REST كل 3 ثواني، بتباطؤ لو المصدر بيرفض */
+  function startPolling(){
+    if (timer || live) return;
+    timer = setTimeout(pollOnce, 0);
+  }
+  function stopPolling(){ if (timer) { clearTimeout(timer); timer = null; } }
+  function pollOnce(){
+    timer = null;
+    if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
+    ticker().then(function(){
+      delay = BASE_MS;
+      setStatus('مباشر عبر REST — كل ' + Math.round(BASE_MS / 1000) + ' ثواني', false);
+      timer = setTimeout(pollOnce, delay);
+    }).catch(function(err){
+      delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
+      var throttled = err && (err.status === 429 || err.status === 403);
+      if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
+      else setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
+      timer = setTimeout(pollOnce, delay);
+    });
+  }
+
+  /* الشموع (الرسمة) بتتحدّث كل شوية، مش مع كل صفقة */
+  function chartLoop(){
+    if (chartTimer) { clearTimeout(chartTimer); chartTimer = null; }
+    if (document.visibilityState !== 'visible') return;
+    chartTimer = setTimeout(function(){
+      load().then(chartLoop, chartLoop);
+    }, CHART_MS);
+  }
 
   document.getElementById('periods').addEventListener('click', function(e){
     var b = e.target.closest('button[data-p]');
@@ -333,19 +446,30 @@
     elT1.textContent = '—';
     setStatus('بجيب السعر…', false);
     load();
-    if (document.visibilityState === 'visible') start();
+    chartLoop();
   });
 
   document.addEventListener('visibilitychange', function(){
-    if (document.visibilityState === 'visible') { load(); start(); }
-    else { stop(); setStatus('واقف لحد ما ترجع للصفحة', false); }
+    if (document.visibilityState === 'visible') {
+      load();
+      chartLoop();
+      wsStart();
+      if (livePrice == null) ticker().catch(function(){});
+    } else {
+      wsStop();          // الـsocket يتقفل في الخلفية
+      stopPolling();
+      if (chartTimer) { clearTimeout(chartTimer); chartTimer = null; }
+      setStatus('واقف لحد ما ترجع للصفحة', false);
+    }
   });
-  window.addEventListener('online', function(){ load(); start(); });
-  window.addEventListener('offline', function(){ stop(); setStatus('النت واقف — آخر بيانات ظاهرة', true); });
+  window.addEventListener('online', function(){ load(); chartLoop(); wsStart(); });
+  window.addEventListener('offline', function(){ wsStop(); stopPolling(); setStatus('النت واقف — آخر بيانات ظاهرة', true); });
   window.addEventListener('resize', function(){ draw(); });
 
   load();
-  start();
+  ticker().catch(function(){});
+  wsStart();
+  chartLoop();
 })();
 </script>
 <script src="app.js"></script>
