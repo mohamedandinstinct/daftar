@@ -1,0 +1,24 @@
+name: IA push notify
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send push for this update
+        env:
+          IA_PUSH_TOKEN: ${{ secrets.IA_PUSH_TOKEN }}
+        run: |
+          set -e
+          TITLE="IA — تحديث جديد"
+          MSG=$(jq -r '.head_commit.message // "تحديث في التطبيق"' "$GITHUB_EVENT_PATH" | head -n 1 | cut -c1-120)
+          if [ -z "$MSG" ] || [ "$MSG" = "null" ]; then MSG="تحديث في التطبيق"; fi
+          BODY="$MSG"
+          jq -n --arg t "$TITLE" --arg b "$BODY" '{title:$t, body:$b, url:"https://mohamedandinstinct.github.io/daftar/", tag:"ia-update"}' > payload.json
+          curl -sS -X POST "https://ia-push.mohamedandinstinct.workers.dev/notify" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer $IA_PUSH_TOKEN" \
+            --data @payload.json

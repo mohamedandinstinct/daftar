@@ -49,6 +49,7 @@ var ASSETS = [
   'notes.html',
   'game.html',
   'btc.html',
+  'history.html',
   'game.js',
   'app.js',
   'push.js',

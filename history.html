@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الإشعارات — IA</title>
+<meta name="theme-color" content="#030304">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IA">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0a0a0b; --bg2:#17140f; --card:#141210; --card2:#1e1a15;
+    --ink:#efe8d8; --muted:#a89c86; --accent:#d4af37; --accent2:#e2be60;
+    --danger:#e0786a; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{background:#030304; min-height:100%}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior-y:contain;
+  }
+  .page-head{display:flex;align-items:center;gap:12px;padding:16px 20px 6px;width:100%;max-width:560px;margin-inline:auto}
+  .back{
+    text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
+    background:var(--card);border:1px solid rgba(255,255,255,.07);
+    padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+  }
+  .back:active{background:var(--card2)}
+  .back i{font-style:normal;font-size:16px;color:var(--accent);line-height:1}
+  .page-head .pt{flex:1;min-width:0}
+  .page-head h1{font-size:18px;margin:0;font-weight:700}
+  .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+  main{flex:1 1 auto; padding:6px 16px calc(96px + env(safe-area-inset-bottom)); width:100%; max-width:560px; margin-inline:auto}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  li{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(212,175,55,.16); border-radius:16px;
+    padding:13px 15px; box-shadow:0 8px 20px rgba(0,0,0,.25);
+    animation:pop .18s ease-out;
+  }
+  @keyframes pop{from{opacity:0; transform:translateY(6px)}to{opacity:1;transform:none}}
+  .h-title{font-size:15px;font-weight:800;color:var(--accent2);line-height:1.35;overflow-wrap:anywhere}
+  .h-body{font-size:14px;line-height:1.6;margin-top:5px;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+  .h-time{font-size:11.5px;color:var(--muted);margin-top:8px;display:flex;align-items:center;gap:6px}
+  .h-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.75}
+  .state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;line-height:1.8}
+  .state b{display:block;color:#e8dcc0;font-size:15px;margin-bottom:6px}
+  .retry{
+    margin-top:14px;background:rgba(212,175,55,.14);color:#f0dfae;
+    border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:9px 18px;
+    font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+  }
+  .retry:active{transform:scale(.97)}
+  footer{
+    position:fixed; inset-inline:0; bottom:0; padding:14px 20px calc(20px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#8d8271; text-align:center; line-height:1.3;
+    background:linear-gradient(180deg,rgba(3,3,4,0),rgba(3,3,4,.92) 45%);
+    pointer-events:none;
+  }
+  footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
+  .upd{
+    pointer-events:auto; background:rgba(212,175,55,.14); color:#f0dfae;
+    border:1px solid rgba(212,175,55,.34); border-radius:10px;
+    padding:5px 12px; font-size:12px; font-weight:700; line-height:1.25;
+  }
+  .upd:active{transform:scale(.95)}
+  .upd:disabled{opacity:.6}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <a class="back" href="index.html"><i>›</i> رجوع</a>
+  <div class="pt">
+    <h1>الإشعارات</h1>
+    <p>كل الإشعارات اللي اتبعتت للتطبيق</p>
+  </div>
+</header>
+
+<main>
+  <ul id="list"></ul>
+  <div class="state" id="state" hidden></div>
+</main>
+
+<footer><span class="foot"><span>IA · سجل الإشعارات</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
+
+<script>
+(function(){
+  var API = 'https://ia-push.mohamedandinstinct.workers.dev';
+  var list = document.getElementById('list');
+  var state = document.getElementById('state');
+  var upd = document.getElementById('upd');
+  var loading = false;
+
+  function fmt(ts){
+    try {
+      var d = new Date(ts);
+      return d.toLocaleString('ar-EG', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+    } catch(e){ return ts; }
+  }
+
+  function showState(html){
+    state.hidden = false;
+    state.innerHTML = html;
+    var b = state.querySelector('button');
+    if (b) b.addEventListener('click', load);
+  }
+  function hideState(){ state.hidden = true; state.innerHTML = ''; }
+
+  function load(){
+    if (loading) return;
+    loading = true;
+    if (upd) { upd.disabled = true; upd.textContent = 'بحدّث…'; }
+    fetch(API + '/history?limit=50', { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function(data){
+        var items = (data && data.items) || [];
+        list.innerHTML = '';
+        if (!items.length) {
+          showState('<b>مفيش إشعارات لسه</b>أول إشعار هيوصلك هيتسجل هنا.');
+        } else {
+          hideState();
+          items.forEach(function(it){
+            var li = document.createElement('li');
+            var t = document.createElement('div'); t.className = 'h-title'; t.textContent = it.title || 'IA';
+            var b = document.createElement('div'); b.className = 'h-body'; b.textContent = it.body || '';
+            var m = document.createElement('div'); m.className = 'h-time';
+            var dot = document.createElement('span'); dot.className = 'h-dot';
+            var when = document.createElement('span'); when.textContent = fmt(it.ts);
+            m.appendChild(dot); m.appendChild(when);
+            li.appendChild(t);
+            if (it.body) li.appendChild(b);
+            li.appendChild(m);
+            list.appendChild(li);
+          });
+        }
+      })
+      .catch(function(){
+        list.innerHTML = '';
+        showState('<b>مش قادر أجيب سجل الإشعارات دلوقتي</b>يمكن النت واقف. السجل مش بيتمسح، جرّب تاني.<br><button class="retry" type="button">جرّب تاني</button>');
+      })
+      .then(function(){
+        loading = false;
+        if (upd) { upd.disabled = false; upd.textContent = 'تحديث'; }
+      });
+  }
+
+  if (upd) upd.addEventListener('click', load);
+  load();
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') load();
+  });
+})();
+</script>
+</body>
+</html>
