@@ -284,10 +284,19 @@ test('P1-2: الشريط السفلي معتم ومش بيغطي نص الصفح
   }
 });
 
+test('P1-2: شريط التحديث العائم فوق الشريط السفلي مش عليه', () => {
+  const app = read('app.js');
+  const m = app.match(/bottom:calc\((\d+)px \+ env\(safe-area-inset-bottom\)\);z-index:98/);
+  assert.ok(m, 'مفيش شريط تحديث عائم');
+  assert.ok(Number(m[1]) >= 80, 'شريط التحديث العائم لسه بينزل على الشريط السفلي');
+  const toast = rule(read('notes.html'), '.toast');
+  assert.match(toast, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 84px\)/);
+});
+
 test('P1: نسخة الكاش اتغيّرت والملفات الجديدة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v30'/);
-  assert.doesNotMatch(sw, /daftar-v29/);
+  assert.match(sw, /var CACHE = 'daftar-v31'/);
+  assert.doesNotMatch(sw, /daftar-v30/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
   }

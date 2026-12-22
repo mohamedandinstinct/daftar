@@ -102,7 +102,7 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'iaBanner';
-      el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:98;'
+      el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:98;'
         + 'background:rgba(20,18,16,.98);border:1px solid rgba(212,175,55,.4);border-radius:14px;color:#efe8d8;'
         + 'padding:11px 14px;font:600 12.5px/1.5 -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif;'
         + 'box-shadow:0 12px 28px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;flex-wrap:wrap';
