@@ -264,3 +264,13 @@ test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
   assert.equal(C.sideOf(0, 0.3), 1);
   assert.equal(C.sideOf(0, 0.005), 0);
 });
+
+test('الميل شغال = الأسهم بتختفي، ومقفول = بتظهر، والخيار جوه الكالبريت', () => {
+  assert.match(html, /id="btnTiltToggle"/);
+  assert.match(html, /id="ctlRow"/);
+  assert.match(js, /var useTilt = tiltEnabled && tiltOn;/);
+  assert.match(js, /ctlRow\.hidden = useTilt/);
+  assert.match(js, /TILT_ON_KEY/);
+  assert.match(js, /if \(!tiltEnabled\) return;/, 'الميل المقفول لسه بيحرّك الدراجة');
+  assert.match(js, /if \(tiltEnabled && !tiltOn\) askTilt\(\);/, 'مفيش طريقة ترجّع الميل لو قفله');
+});

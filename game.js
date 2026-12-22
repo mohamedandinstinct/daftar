@@ -33,6 +33,8 @@
   var btnPunchR = document.getElementById('btnPunchR');
   var ovExit = document.getElementById('ovExit');
   var btnCal = document.getElementById('btnCal');
+  var btnTiltToggle = document.getElementById('btnTiltToggle');
+  var ctlRow = document.getElementById('ctlRow');
   var btnPerm = document.getElementById('btnPerm');
   var tiltTrack = document.getElementById('tiltTrack');
   var toastEl = document.getElementById('toast');
@@ -52,6 +54,7 @@
   var BEST_KEY = 'ia.moto.best.v1';
   var PERM_KEY = 'ia.moto.perm.v1';
   var CAL_KEY = 'ia.moto.cal.v1';
+  var TILT_ON_KEY = 'ia.moto.tiltenabled.v1';
   var CAR_COLORS = ['#6d3b34', '#3f4a63', '#4a4a46', '#5c4a2e', '#3c4f49'];
 
   /* ---------- حالة ---------- */
@@ -975,6 +978,7 @@
     if (ax.invert) v = -v;
     tiltSeen = true;
     tiltRaw = v;
+    if (!tiltEnabled) return;      // الميل مقفول: بنسجّل الزاوية للكالبريت بس
     var key = String(screenAngle());
     var neutral = typeof neutralByAngle[key] === 'number' ? neutralByAngle[key] : 0;
     tiltSteer = C.tiltToSteer({ tilt: v, neutral: neutral, dead: 2.5, max: 18 });
@@ -986,6 +990,19 @@
   var permSaved = '';
   try { permSaved = localStorage.getItem(PERM_KEY) || ''; } catch (e) { permSaved = ''; }
   var listenerOn = false, tiltAsking = false;
+  /* اختيار المستخدم: يلعب بالميل ولا بالأسهم. الميل شغال = الأسهم بتختفي. */
+  var tiltEnabled = true;
+  try { tiltEnabled = localStorage.getItem(TILT_ON_KEY) !== '0'; } catch (e) { tiltEnabled = true; }
+  function applyTiltMode() {
+    var useTilt = tiltEnabled && tiltOn;
+    if (ctlRow) ctlRow.hidden = useTilt;
+    if (btnTiltToggle) {
+      btnTiltToggle.hidden = false;
+      btnTiltToggle.textContent = tiltEnabled ? 'Tilt: on' : 'Tilt: off';
+      btnTiltToggle.classList.toggle('on', tiltEnabled);
+    }
+    if (!tiltEnabled) { tiltSteer = 0; touchSteer = 0; }
+  }
 
   function attachOrient() {
     if (listenerOn) return;
@@ -1020,6 +1037,7 @@
     permBtn.hidden = true;
     permNote.hidden = true;
     syncTiltUI();
+    applyTiltMode();
     attachOrient();
     if (!silent) toast('Tilt is on - lean your phone', 1400);
     setTimeout(function () {
@@ -1034,6 +1052,7 @@
     syncTiltUI();
     permBtn.hidden = false;
     btnPerm.hidden = false;
+    applyTiltMode();
     if (state === 'ready' || state === 'over' || state === 'paused') {
       permNote.hidden = false;
       permNote.textContent = msg;
@@ -1173,6 +1192,15 @@
   /* ---------- الأحداث ---------- */
   bindHold(btnLeft, -1);
   bindHold(btnRight, 1);
+  if (btnTiltToggle) btnTiltToggle.addEventListener('click', function (e) {
+    e.preventDefault();
+    tiltEnabled = !tiltEnabled;
+    try { localStorage.setItem(TILT_ON_KEY, tiltEnabled ? '1' : '0'); } catch (err) {}
+    if (tiltEnabled && !tiltOn) askTilt();     // الضغطة نفسها بترجّع الإذن
+    applyTiltMode();
+    syncTiltUI();
+    toast(tiltEnabled ? 'Tilt on - arrows hidden' : 'Tilt off - use the arrows', 1700);
+  });
   if (btnPause) btnPause.addEventListener('click', function (e) {
     e.preventDefault();
     if (state === 'playing' || state === 'crash') pause();
@@ -1307,6 +1335,7 @@
   readyScreen();
   draw(0);
   syncTiltUI();
+  applyTiltMode();
   if (!needsPerm()) enableTilt(true);
   /* لو الإذن متسجل قبل كده: أول لمسة بترجّعه من غير أي كلام */
   setInterval(gesturesOff, 400);
