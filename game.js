@@ -360,7 +360,10 @@
 
     ctx.fillStyle = groundGrad;
     ctx.fillRect(0, horizon, W, H - horizon);
+    /* سلسلة جبال بعيدة ورا التلال — بتدي عمق من غير أي تكلفة تقريبًا */
+    drawHills(distance * 0.22, 46, horizon + 1, 'rgba(126,148,166,.45)');
     drawHills(distance * 0.55, 30, horizon + 2, '#7d9a80');
+    drawHills(distance * 0.85, 22, horizon + 2.5, '#68876c');
     drawHills(distance * 1.15, 17, horizon + 3, '#4f7350');
     ctx.fillStyle = 'rgba(255,255,255,.45)';
     ctx.fillRect(0, horizon - 1, W, 1.5);
@@ -421,6 +424,36 @@
         ctx.fillStyle = 'rgba(206,58,44,.95)';
         ctx.fillRect(px - pw, a.y - ph, pw * 2, Math.max(1, ph * 0.18));
       }
+      /* شجيرات على الكتف — كل 17 متر، بالتبادل يمين وشمال */
+      var bi = Math.floor(wpos / 17);
+      if (wpos / 17 - bi < 0.5 && a.d < 118) {
+        var bside = (bi % 2 === 0) ? -1 : 1;
+        var bx = a.x + bside * a.w * (1.26 + (bi % 3) * 0.09);
+        var bh = Math.min(Math.max(2, a.s * 1.15), Math.max(5, H * 0.05));
+        ctx.fillStyle = 'rgba(32,60,36,.92)';
+        ctx.beginPath();
+        ctx.ellipse(bx, a.y - bh * 0.42, bh * 0.9, bh * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(20,40,24,.9)';
+        ctx.beginPath();
+        ctx.ellipse(bx - bh * 0.35, a.y - bh * 0.30, bh * 0.45, bh * 0.32, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /* لوحة على جنب الطريق — كل 53 متر */
+      var si = Math.floor(wpos / 53);
+      if (wpos / 53 - si < 0.09 && a.d < 150) {
+        var sside = (si % 2 === 0) ? -1 : 1;
+        var sx = a.x + sside * a.w * 1.52;
+        var sh = Math.min(Math.max(7, a.s * 2.4), Math.max(8, H * 0.075));
+        ctx.fillStyle = '#5b5a52';
+        ctx.fillRect(sx - Math.max(0.7, sh * 0.035), a.y - sh, Math.max(1.3, sh * 0.07), sh);
+        ctx.fillStyle = (si % 3 === 0) ? '#2f6b45' : '#8a3a2e';
+        ctx.fillRect(sx - sh * 0.36, a.y - sh, sh * 0.72, sh * 0.44);
+        ctx.fillStyle = 'rgba(240,236,222,.9)';
+        ctx.fillRect(sx - sh * 0.25, a.y - sh * 0.86, sh * 0.5, Math.max(1, sh * 0.08));
+      }
+
       var ti = Math.floor(wpos / 29);
       var tf = wpos / 29 - ti;
       if (tf < 0.5 && a.d < 130 && ti % 2 === 0) {

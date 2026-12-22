@@ -47,9 +47,9 @@ test('نسخة: السيرفر مختلف عن الشغال = فيه New', () =>
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v86'/);
-  assert.match(app, /var BUILD = 'daftar-v86'/);
-  assert.equal(version.cache, 'daftar-v86');
+  assert.match(sw, /var CACHE = 'daftar-v87'/);
+  assert.match(app, /var BUILD = 'daftar-v87'/);
+  assert.equal(version.cache, 'daftar-v87');
 });
 
 /* الفحص القوي: التلاتة متساويين، والنسخة مش أقدم من اللي السيرفر بيقدّمها.
