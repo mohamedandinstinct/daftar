@@ -95,6 +95,7 @@
     .composer{padding:8px 12px}
     .searchwrap{margin:8px 0 0}
     .nores{padding:12px 10px}
+    body.searching .composer{display:none}
   }
 
   .empty{text-align:center; color:var(--muted); padding:44px 20px; font-size:14px; line-height:1.8}
@@ -1091,6 +1092,7 @@
   var qClear = document.getElementById('qClear');
   function setQuery(v){
     query = String(v || '');
+    document.body.classList.toggle('searching', !!query.trim());
     if (qEl.value !== query) qEl.value = query;
     qClear.hidden = !query;
     render();
