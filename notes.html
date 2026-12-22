@@ -954,6 +954,19 @@
     });
   }
 
+  // الملف والجهاز الاتنين مرتبين من الأحدث للأقدم.
+  // الدمج بيحافظ على ترتيب كل واحد فيهم، فلو الاستيراد على جهاز فاضي الترتيب بيطلع زي ما كان بالحرف.
+  function mergeNewestFirst(have, incoming){
+    var out = [], i = 0, j = 0;
+    while (i < have.length && j < incoming.length) {
+      if ((incoming[j].ts || 0) > (have[i].ts || 0)) out.push(incoming[j++]);
+      else out.push(have[i++]);
+    }
+    while (i < have.length) out.push(have[i++]);
+    while (j < incoming.length) out.push(incoming[j++]);
+    return out;
+  }
+
   function importData(data){
     if (!data || data.app !== 'daftar' || !Array.isArray(data.notes)) {
       toast('That file is not a Notes backup');
@@ -964,6 +977,7 @@
     notes.forEach(function(n){ have[n.id] = 1; });
     var added = 0, skipped = 0;
     var jobs = [];
+    var incoming = [];
     data.notes.forEach(function(n){
       if (!n || !n.id) return;
       if (have[n.id]) { skipped++; return; }
@@ -981,10 +995,11 @@
           });
         });
       });
-      notes.unshift({ id: n.id, text: n.text || '', ts: n.ts || Date.now(), photos: keep, edited: n.edited });
+      incoming.push({ id: n.id, text: n.text || '', ts: n.ts || Date.now(), photos: keep, edited: n.edited });
       have[n.id] = 1;
       added++;
     });
+    notes = mergeNewestFirst(notes, incoming);
     var chain = Promise.resolve();
     jobs.forEach(function(job){ chain = chain.then(function(){ return job().catch(function(){}); }); });
     chain.then(function(){

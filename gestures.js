@@ -1,6 +1,6 @@
 /* IA — قرار الإيماءة الأفقية (سحب يمين/شمال) كدالة صافية.
    shell.js بيستخدمها، والاختبارات بتجرّبها لوحدها من غير DOM.
-   RTL: السحب يمين = رجوع/اقفل، والسحب شمال = اختيارات (أو الإشعارات من الرئيسية). */
+   السحب من اليمين للشمال = رجوع/اقفل، والسحب من الشمال لليمين = يفتح الدرج. */
 (function(){
   if (globalThis.iaGestures) return;
 
@@ -18,17 +18,16 @@
     if (Math.abs(dx) < Math.abs(dy) * SLOPE) return 'none';
     if (ms > MAX_MS) return 'none';
 
-    if (dx > 0) {                                  // سحب يمين
+    if (dx < 0) {                                  // من اليمين للشمال = رجوع/اقفل
       if (i.sheetOpen) return 'close-sheet';
       if (i.panelOpen) return 'close-panel';
       if (i.viewerOpen) return 'close-viewer';
       if (i.isHome) return 'none';
       return 'back';
     }
-    // سحب شمال
+    // من الشمال لليمين = يفتح الدرج في أي صفحة
     if (i.sheetOpen || i.panelOpen) return 'none';
-    if (i.isHome) return 'open-panel';
-    return 'open-sheet';
+    return 'open-panel';
   }
 
   globalThis.iaGestures = { decide: decide, MIN: MIN, SLOPE: SLOPE, MAX_MS: MAX_MS };

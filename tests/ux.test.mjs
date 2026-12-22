@@ -16,26 +16,28 @@ const swipe = (over) => decide(Object.assign({ dx: 0, dy: 0, ms: 200, panelOpen:
 
 /* ---------------- الإيماءات ---------------- */
 
-test('إيماءة: السحب يمين بيقفل درج Notifications', () => {
-  assert.equal(swipe({ dx: 120, panelOpen: true }), 'close-panel');
+test('إيماءة: من الشمال لليمين بيفتح الدرج في أي صفحة', () => {
+  assert.equal(swipe({ dx: 120, isHome: true }), 'open-panel');
+  assert.equal(swipe({ dx: 120, isHome: false }), 'open-panel');
 });
 
-test('إيماءة: السحب شمال بيفتح الدرج من Home', () => {
-  assert.equal(swipe({ dx: -120, isHome: true }), 'open-panel');
+test('إيماءة: من اليمين للشمال = Back جوه أي ميزة، ومفيش حاجة من Home', () => {
+  assert.equal(swipe({ dx: -120, isHome: false }), 'back');
+  assert.equal(swipe({ dx: -120, isHome: true }), 'none');
 });
 
-test('إيماءة: السحب شمال جوه ميزة بيعرض اختيارات مش الدرج', () => {
-  assert.equal(swipe({ dx: -120, isHome: false }), 'open-sheet');
+test('إيماءة: من اليمين للشمال بيقفل الدرج', () => {
+  assert.equal(swipe({ dx: -120, panelOpen: true }), 'close-panel');
 });
 
-test('إيماءة: السحب يمين جوه ميزة = Back، ومن Home مفيش حاجة', () => {
-  assert.equal(swipe({ dx: 120, isHome: false }), 'back');
-  assert.equal(swipe({ dx: 120, isHome: true }), 'none');
+test('إيماءة: من اليمين للشمال بيقفل لوحة الاختيارات الأول', () => {
+  assert.equal(swipe({ dx: -120, sheetOpen: true }), 'close-sheet');
+  assert.equal(swipe({ dx: -120, sheetOpen: true, panelOpen: true }), 'close-sheet');
 });
 
-test('إيماءة: السحب يمين بيقفل لوحة الاختيارات الأول', () => {
-  assert.equal(swipe({ dx: 120, sheetOpen: true }), 'close-sheet');
-  assert.equal(swipe({ dx: 120, sheetOpen: true, panelOpen: true }), 'close-sheet');
+test('إيماءة: من الشمال لليمين والدرج مفتوح مبيعملش حاجة', () => {
+  assert.equal(swipe({ dx: 120, panelOpen: true }), 'none');
+  assert.equal(swipe({ dx: 120, sheetOpen: true }), 'none');
 });
 
 test('إيماءة: مش إيماءة لو قصيرة أو رأسية أو بطيئة', () => {
@@ -44,8 +46,20 @@ test('إيماءة: مش إيماءة لو قصيرة أو رأسية أو بط�
   assert.equal(swipe({ dx: 120, ms: MAX_MS + 1, panelOpen: true }), 'none');
 });
 
-test('إيماءة: لو الدرج مفتوح، السحب شمال مبيعملش حاجة', () => {
-  assert.equal(swipe({ dx: -120, panelOpen: true }), 'none');
+test('درج: مساحة فوق للنوتش، والقائمة بتبدأ من الأول، و«Go to» جوه الدرج', () => {
+  const shell = read('shell.js');
+  assert.match(shell, /max\(env\(safe-area-inset-top\), 52px\)/, 'الدرج لسه بيعتمد على env لوحده');
+  assert.match(shell, /list\.scrollTop = 0/, 'القائمة مش بترجع لأولها لما الدرج يفتح');
+  assert.match(shell, /data-goto/, 'مفيش طريق للوحة الاختيارات بعد ما الإيماءة اتغيّرت');
+});
+
+test('أفقي: التايلز مربعات جنب بعض في جريد على أي عرض', () => {
+  const index = read('index.html');
+  const rule = index.slice(index.indexOf('@media (orientation: landscape){'));
+  assert.ok(rule.length > 0, 'مفيش قاعدة للأفقي');
+  const block = rule.slice(0, 600);
+  assert.match(block, /\.tiles\{display:grid;grid-template-columns:repeat\(3/, 'التايلز مش جريد 3 أعمدة');
+  assert.match(block, /\.tile\{aspect-ratio:1/, 'التايلز مش مربعات');
 });
 
 /* ---------------- shell.js: السحب بيوصل للدرج واللوحة ---------------- */
@@ -154,7 +168,7 @@ test('العرض: مدى أوسع متاح في العرض', () => {
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v61'/);
+  assert.match(sw, /var CACHE = 'daftar-v62'/);
   assert.match(sw, /'gestures\.js'/);
 });
 
@@ -181,4 +195,41 @@ test('مؤشر السحب: صفحة السجل بتUndo وعد عشان المؤ
   const h = read('history.html');
   assert.match(h, /function load\(\)\{\n    if \(loading\) return Promise\.resolve\(false\);/);
   assert.match(h, /return fetch\(historyURL\(50\)/);
+});
+
+test('درج: السحب ناحية الشمال جواه بيرجع القرار لإيماءة الصفحة (رجوع/اقفل)', () => {
+  const shell = read('shell.js');
+  const end = shell.slice(shell.indexOf("panel.addEventListener('touchend'"));
+  assert.match(end.slice(0, 700), /dragDx < 0/, 'سحب الدرج شمال مش متعامل معاه');
+  assert.match(end.slice(0, 700), /dragHandled = false/, 'القرار مش راجع لإيماءة الصفحة');
+});
+
+/* ---------------- لغة التواريخ والوقت ---------------- */
+
+test('كل تاريخ/وقت في الواجهة بلوكيل إنجليزي ثابت، مهما كان لوكيل الجهاز', () => {
+  const files = ['app.js', 'shell.js', 'notes.html', 'btc.html', 'history.html', 'index.html',
+                 'recorder.js', 'backup.js', 'refresh.js', 'push.js', 'net.js', 'undo.js'];
+  for (const f of files) {
+    const src = read(f);
+    assert.doesNotMatch(src, /'ar-EG'|"ar-EG"|'ar'|"ar"/, f + ': لسه فيه لوكيل عربي في تنسيق');
+    const calls = src.match(/toLocale[A-Za-z]*\([^)]*\)/g) || [];
+    for (const c of calls) {
+      assert.match(c, /^toLocale[A-Za-z]*\(\s*'en-(GB|US)'/, f + ': تنسيق من غير لوكيل إنجليزي ثابت: ' + c);
+    }
+  }
+  const out = new Date(Date.UTC(2026, 11, 22, 21, 26))
+    .toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  assert.doesNotMatch(out, /[\u0600-\u06FF]/, 'التاريخ طلع فيه حروف عربي: ' + out);
+  assert.match(out, /December/, 'التاريخ مش إنجليزي: ' + out);
+});
+
+/* ---------------- ترتيب الملاحظات بعد الاستيراد ---------------- */
+
+test('الاستيراد بيرجّع الملاحظات بنفس ترتيبها، مش مقلوب', () => {
+  const notes = read('notes.html');
+  assert.match(notes, /function mergeNewestFirst\(/, 'مفيش دمج بيحافظ على الترتيب');
+  const imp = notes.slice(notes.indexOf('function importData('), notes.indexOf('function importFile('));
+  assert.doesNotMatch(imp, /notes\.unshift\(/, 'الاستيراد لسه بيقلب الترتيب بـ unshift');
+  assert.match(imp, /incoming\.push\(/, 'الملاحظات المستوردة مش بتتجمع في ترتيبها');
+  assert.match(imp, /mergeNewestFirst\(notes, incoming\)/, 'الدمج مش بيستخدم الترتيب المحفوظ');
 });

@@ -34,7 +34,7 @@
     + 'background:linear-gradient(180deg,#1e1a15,#141210);border-left:1px solid rgba(212,175,55,.22);'
     + 'box-shadow:-14px 0 40px rgba(0,0,0,.55);display:flex;flex-direction:column;'
     + 'transform:translateX(100%);transition:transform .22s cubic-bezier(.22,.61,.36,1);'
-    + 'padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px)}'
+    + 'padding:calc(max(env(safe-area-inset-top), 52px) + 8px) 0 calc(env(safe-area-inset-bottom) + 12px)}'
     + '#iaPanel.in .ia-card{transform:none}'
     + '#iaPanel .ia-head{display:flex;align-items:center;gap:10px;padding:4px 16px 12px}'
     + '#iaPanel .ia-head b{flex:1;font-size:16px;font-weight:800;color:#efe8d8}'
@@ -88,7 +88,7 @@
     + '#iaSheet.open .ia-sbd{opacity:1}'
     + '#iaSheet .ia-scard{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(180deg,#1e1a15,#141210);'
     + 'border-top:1px solid rgba(212,175,55,.24);border-radius:18px 18px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.55);'
-    + 'padding:14px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .2s ease}'
+    + 'max-height:calc(100% - max(env(safe-area-inset-top), 52px) - 8px);overflow-y:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .2s ease}'
     + '#iaSheet.in .ia-scard{transform:none}'
     + '#iaSheet .ia-st{display:block;font-size:13px;font-weight:800;color:#e2be60;margin:0 4px 10px}'
     + '#iaSheet .ia-slist{display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}'
@@ -131,6 +131,7 @@
     + '</div>'
     + '<span class="ia-rec-s" role="status">Not recording</span></div>'
     + '<div class="ia-foot"><a href="history.html">Full log</a>'
+    + '<button class="ia-refresh" type="button" data-goto="1">Go to</button>'
     + '<button class="ia-refresh" type="button" data-refresh="1">Check for updates</button></div>'
     + '</div>';
   document.body.appendChild(panel);
@@ -273,7 +274,7 @@
   function fmt(ts){
     try {
       var d = new Date(ts);
-      return d.toLocaleString('ar-EG', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+      return d.toLocaleString('en-GB', { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
     } catch(e){ return ''; }
   }
   function getSeen(){
@@ -400,6 +401,7 @@
     panel.classList.add('in');
     panel.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
+    if (list) list.scrollTop = 0;      // أول اختيار فوق يبان دايمًا
     load();
   }
   function closePanel(){
@@ -458,6 +460,12 @@
     if (dragDir !== 'h') { dragDir = null; return; }
     var ms = Math.max(1, Date.now() - dragT);
     var v = dragDx / ms;                                   // بكسل في المللي
+    // سحب الدرج ناحية الشمال = رجوع/اقفل: بنسيب القرار لإيماءة الصفحة نفسها
+    if (dragDx < 0) {
+      dragDir = null; dragHandled = false;
+      setCardX(0, true);
+      return;
+    }
     var shouldClose = dragDx > Math.max(60, cardW * 0.3) || v > 0.5;
     dragDir = null; dragHandled = true;
     if (shouldClose) {
@@ -471,6 +479,7 @@
   panel.addEventListener('click', function(e){
     var t = e.target;
     if (t && t.closest && t.closest('[data-close]')) { closePanel(); return; }
+    if (t && t.closest && t.closest('[data-goto]')) { closePanel(); openSheet(); return; }
     if (t && t.closest && t.closest('[data-refresh]')) { runRefresh(); }
   });
   bell.addEventListener('click', function(){ panelOpen() ? closePanel() : openPanel(); });
@@ -488,7 +497,7 @@
     });
   }
 
-  /* ---------- الإيماءات: يمين = اقفل/رجوع، شمال = اختيارات (أو الإشعارات من الرئيسية) ---------- */
+  /* ---------- الإيماءات: يمين→شمال = رجوع/اقفل، شمال→يمين = يفتح الدرج ---------- */
   var G = window.iaGestures || { decide: function(){ return 'none'; }, MIN: 64, SLOPE: 1.6, MAX_MS: 900 };
   var sx = 0, sy = 0, startedAt = 0, lock = null, active = false;
 
