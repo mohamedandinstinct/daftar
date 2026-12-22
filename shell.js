@@ -16,11 +16,13 @@
 
   /* ---------- استايل ---------- */
   var css = ''
-    + '#iaBell{position:fixed;z-index:120;top:calc(env(safe-area-inset-top) + 10px);left:12px;'
-    + 'width:44px;height:44px;border-radius:12px;display:grid;place-items:center;padding:0;'
+    + '#iaBell{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;padding:0;'
+    + 'flex:0 0 auto;margin-inline-start:auto;pointer-events:auto;'
     + 'background:rgba(20,18,16,.82);border:1px solid rgba(212,175,55,.34);color:#e2be60;'
     + '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);'
     + 'box-shadow:0 6px 16px rgba(0,0,0,.32);transition:transform .12s ease}'
+    + '#iaBell.ia-bell-brand{position:absolute;right:12px;top:10px;margin:0}'
+    + '#iaBell.ia-bell-fixed{position:fixed;z-index:120;top:calc(env(safe-area-inset-top) + 10px);left:12px}'
     + '#iaBell:active{transform:scale(.94)}'
     + '#iaBell svg{width:19px;height:19px;display:block}'
     + '#iaBell .ia-dot{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;'
@@ -113,7 +115,20 @@
   bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M12 3.2a5.2 5.2 0 0 0-5.2 5.2c0 3.4-1.3 4.6-2 5.4h14.4c-.7-.8-2-2-2-5.4A5.2 5.2 0 0 0 12 3.2z"/>'
     + '<path d="M10.1 17.3a2 2 0 0 0 3.8 0"/></svg><span class="ia-dot" aria-hidden="true"></span>';
-  document.body.appendChild(bell);
+  // الجرس جوه هيدر الصفحة: بيقعد في صف العنوان فمش بيغطي أي محتوى
+  mountBell();
+
+  function mountBell(){
+    var head = document.querySelector('header.page-head') ||
+               document.querySelector('header.brand') ||
+               document.querySelector('header');
+    if (!head) { bell.classList.add('ia-bell-fixed'); document.body.appendChild(bell); return; }
+    if (head.classList.contains('brand')) {
+      bell.classList.add('ia-bell-brand');
+      if (window.getComputedStyle && window.getComputedStyle(head).position === 'static') head.style.position = 'relative';
+    }
+    head.appendChild(bell);
+  }
 
   /* ---------- اللوحة ---------- */
   var panel = document.createElement('div');

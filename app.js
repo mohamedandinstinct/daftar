@@ -256,25 +256,29 @@
   window.iaRefreshNow = refresh;
   window.iaForceUpdate = forceUpdate;
 
-  var AUTO_KEY = 'ia.autocheck';
   function pullRefresh(){
-    // الشد لتحت فحص تلقائي: مرة واحدة في الجلسة، وصامت
-    var seen = '';
-    try { seen = sessionStorage.getItem(AUTO_KEY) || ''; } catch(e){}
-    if (seen === '1') { resetPull(); return; }
-    try { sessionStorage.setItem(AUTO_KEY, '1'); } catch(e){}
+    // الشد لتحت بقى إجراء من المستخدم (مش فحص تلقائي)، فبيشتغل كل مرة وبيبان على الشاشة
     resetPull();
-    refresh({ quiet: true });
+    refresh();
   }
 
-  /* ---------- السحب لأسفل من أول الصفحة ---------- */
-  var startY = null, dy = 0, pulling = false;
+  /* ---------- السحب لتحت: لوحة الإشعارات، ولو طوّلت أو فضلت ماسك → فحص التحديث ---------- */
+  var OPEN_THRESH = 56;        // مسافة فتح لوحة الإشعارات
+  var REFRESH_THRESH = 150;    // مسافة الفحص — أكبر بكتير عشان الإيماءتين مايتلخبطوش
+  var HOLD_MS = 500;           // أو تفضل ماسك نص ثانية بعد أول مسافة
+  var startY = null, dy = 0, pulling = false, holdTimer = null, wantRefresh = false;
 
   function atTop(){
     var y = window.scrollY;
     if (typeof y !== 'number' || isNaN(y)) y = document.documentElement.scrollTop || 0;
     return y <= 1;   // iOS بيرجّع كسور أو أرقام سالبة بعد النطة، فـ0 بالظبط مش شرط
   }
+  // الصفحة اللي مالهاش سكرول: السحب لتحت فيها في أي حتة يبقى إيماءة
+  function pageScrolls(){
+    var d = document.scrollingElement || document.documentElement;
+    return !!d && (d.scrollHeight - d.clientHeight) > 4;
+  }
+  function canPull(){ return atTop() || !pageScrolls(); }
   // لو اللمسة بدأت جوه حاجة بتسكرول (درج، صور، قايمة) مش بناخد الإيماءة منها
   function inScroller(el){
     var node = el;
@@ -291,50 +295,72 @@
     return !!el.closest('canvas, #game, #chart, .chart-wrap, input, textarea, select, .viewer');
   }
 
+  function clearHold(){ if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+  function pullOffset(){ return Math.min(dy * 0.5, 56); }
+  function paintPull(hot){
+    var off = pullOffset();
+    paint(hot ? 'Release to check for updates' : 'Release to open notifications',
+      Math.min(0, off - 40), Math.min(1, off / 26));
+  }
+  // تفضل ماسك بعد أول مسافة = نية فحص، مش نية فتح
+  function armHold(){
+    if (holdTimer) return;
+    holdTimer = setTimeout(function(){
+      holdTimer = null;
+      if (!pulling || dy < OPEN_THRESH) return;
+      wantRefresh = true;
+      paintPull(true);
+    }, HOLD_MS);
+  }
+  function openPanelFromPull(){
+    var fn = window.iaShell && window.iaShell.openPanel;
+    if (typeof fn === 'function') { fn(); return true; }
+    return false;
+  }
+
   document.addEventListener('touchstart', function(e){
     if (window.iaGameNoGestures) { startY = null; pulling = false; return; }
-    if (e.touches.length !== 1 || skipTarget(e.target) || !atTop() || inScroller(e.target)) {
+    if (e.touches.length !== 1 || skipTarget(e.target) || !canPull() || inScroller(e.target)) {
       startY = null; pulling = false; return;
     }
     if (!refreshing && state !== 'idle') resetPull();
-    startY = e.touches[0].clientY; dy = 0; pulling = false;
+    startY = e.touches[0].clientY; dy = 0; pulling = false; wantRefresh = false; clearHold();
   }, { passive: true });
 
   // passive:false مقصود: لازم نلغي سحب iOS ونative pull-to-refresh،
   // وإلا النظام بيسحب الإيماءة مننا وبيبعت touchcancel قبل ما نسيب
   document.addEventListener('touchmove', function(e){
     if (startY === null) return;
-    if (e.touches.length !== 1) { startY = null; pulling = false; resetPull(); return; }
+    if (e.touches.length !== 1) { startY = null; pulling = false; clearHold(); resetPull(); return; }
     dy = e.touches[0].clientY - startY;
-    var verdict = R.pull({ dy: dy, atTop: atTop(), inScroller: inScroller(e.target), threshold: THRESH });
-    if (verdict === 'none' || verdict === 'ignore') {
-      if (dy < -8) startY = null;
-      if (pulling) { pulling = false; resetPull(); }
+    if (dy < -8) { startY = null; pulling = false; clearHold(); resetPull(); return; }
+    if (dy < OPEN_THRESH) {
+      if (pulling) { pulling = false; clearHold(); resetPull(); }
       return;
     }
     if (e.cancelable) e.preventDefault();
     pulling = true;
-    var off = Math.min(dy * 0.5, 56);
-    slide(off);
-    paint(verdict === 'ready' ? 'Release to check' : 'Pull to check', Math.min(0, off - 40), Math.min(1, off / 26));
+    slide(pullOffset());
+    var hot = wantRefresh || dy >= REFRESH_THRESH;
+    paintPull(hot);
+    if (!hot) armHold();
   }, { passive: false });
 
   document.addEventListener('touchend', function(){
     if (startY === null) return;
-    var go = pulling && dy >= THRESH && atTop();
-    startY = null; pulling = false; dy = 0;
-    if (go) {
-      armPullWatchdog();
-      pullRefresh();
-    } else {
-      resetPull();
-    }
+    clearHold();
+    var d = dy, hot = wantRefresh || d >= REFRESH_THRESH, open = !hot && d >= OPEN_THRESH;
+    startY = null; pulling = false; dy = 0; wantRefresh = false;
+    if (hot) { armPullWatchdog(); pullRefresh(); return; }
+    resetPull();
+    if (open) openPanelFromPull();
   }, { passive: true });
 
   document.addEventListener('touchcancel', function(){
-    var go = pulling && dy >= THRESH;
-    startY = null; pulling = false; dy = 0;
-    if (go) { armPullWatchdog(); pullRefresh(); } else { resetPull(); }
+    clearHold();
+    var d = dy, hot = wantRefresh || d >= REFRESH_THRESH;
+    startY = null; pulling = false; dy = 0; wantRefresh = false;
+    if (hot) { armPullWatchdog(); pullRefresh(); } else { resetPull(); }
   }, { passive: true });
 
   /* «إنت على آخر نسخة» مرة واحدة بعد إعادة التحميل اللي عملناها إحنا */

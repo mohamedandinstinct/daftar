@@ -16,28 +16,22 @@ const swipe = (over) => decide(Object.assign({ dx: 0, dy: 0, ms: 200, panelOpen:
 
 /* ---------------- الإيماءات ---------------- */
 
-test('إيماءة: من الشمال لليمين بيفتح الدرج في أي صفحة', () => {
-  assert.equal(swipe({ dx: 120, isHome: true }), 'open-panel');
-  assert.equal(swipe({ dx: 120, isHome: false }), 'open-panel');
+test('إيماءة: من الشمال لليمين = Back جوه أي ميزة، ومفيش حاجة من Home', () => {
+  assert.equal(swipe({ dx: 120, isHome: false }), 'back');
+  assert.equal(swipe({ dx: 120, isHome: true }), 'none');
 });
 
-test('إيماءة: من اليمين للشمال = Back جوه أي ميزة، ومفيش حاجة من Home', () => {
-  assert.equal(swipe({ dx: -120, isHome: false }), 'back');
+test('إيماءة: من الشمال لليمين بيقفل الدرج ولوحة الاختيارات', () => {
+  assert.equal(swipe({ dx: 120, panelOpen: true }), 'close-panel');
+  assert.equal(swipe({ dx: 120, sheetOpen: true }), 'close-sheet');
+  assert.equal(swipe({ dx: 120, sheetOpen: true, panelOpen: true }), 'close-sheet');
+});
+
+test('إيماءة: من اليمين للشمال فاضي دلوقتي (مش بياخد أي قرار)', () => {
+  assert.equal(swipe({ dx: -120 }), 'none');
   assert.equal(swipe({ dx: -120, isHome: true }), 'none');
-});
-
-test('إيماءة: من اليمين للشمال بيقفل الدرج', () => {
-  assert.equal(swipe({ dx: -120, panelOpen: true }), 'close-panel');
-});
-
-test('إيماءة: من اليمين للشمال بيقفل لوحة الاختيارات الأول', () => {
-  assert.equal(swipe({ dx: -120, sheetOpen: true }), 'close-sheet');
-  assert.equal(swipe({ dx: -120, sheetOpen: true, panelOpen: true }), 'close-sheet');
-});
-
-test('إيماءة: من الشمال لليمين والدرج مفتوح مبيعملش حاجة', () => {
-  assert.equal(swipe({ dx: 120, panelOpen: true }), 'none');
-  assert.equal(swipe({ dx: 120, sheetOpen: true }), 'none');
+  assert.equal(swipe({ dx: -120, panelOpen: true }), 'none');
+  assert.equal(swipe({ dx: -120, sheetOpen: true }), 'none');
 });
 
 test('إيماءة: مش إيماءة لو قصيرة أو رأسية أو بطيئة', () => {
@@ -183,7 +177,7 @@ test('مؤشر السحب: بيرجع لوضعه لو التحديث فشل أو
   assert.match(end.slice(0, 500), /armPullWatchdog\(\)/, 'مفيش سقف أمان بعد ما يسيب');
   assert.match(end.slice(0, 500), /resetPull\(\)/, 'لما يسيب قبل الحد لازم يرجع');
   const cancel = app.slice(app.indexOf("addEventListener('touchcancel'"));
-  assert.match(cancel.slice(0, 200), /resetPull\(\)/, 'touchcancel مش بيUndo المؤشر');
+  assert.match(cancel.slice(0, 400), /resetPull\(\)/, 'touchcancel مش بيUndo المؤشر');
   // المؤشر بيتشال (أو يعلن «آخر نسخة») لما وعد الصفحة يخلص
   assert.match(app, /p\.then\(settle, settled\)/);
   assert.match(app, /var settled = function\(\)\{ refreshing = false; resetPull\(\); \}/);
@@ -232,4 +226,33 @@ test('الاستيراد بيرجّع الملاحظات بنفس ترتيبها
   assert.doesNotMatch(imp, /notes\.unshift\(/, 'الاستيراد لسه بيقلب الترتيب بـ unshift');
   assert.match(imp, /incoming\.push\(/, 'الملاحظات المستوردة مش بتتجمع في ترتيبها');
   assert.match(imp, /mergeNewestFirst\(notes, incoming\)/, 'الدمج مش بيستخدم الترتيب المحفوظ');
+});
+
+/* ---------------- السحب لتحت: لوحة الإشعارات ولا فحص ---------------- */
+
+test('سحب لتحت: مسافة صغيرة تفتح الإشعارات، والأكبر أو المسك بيعمل فحص', () => {
+  const app = read('app.js');
+  const open = Number((app.match(/var OPEN_THRESH = (\d+)/) || [])[1]);
+  const ref = Number((app.match(/var REFRESH_THRESH = (\d+)/) || [])[1]);
+  assert.ok(open > 20, 'حد الفتح مش موجود');
+  assert.ok(ref >= open * 2, 'الفرق بين الفتح والفحص صغير فممكن يتلخبطوا');
+  assert.match(app, /var HOLD_MS = \d+/, 'مفيش تمييز بالمدة');
+  assert.match(app, /function armHold\(/, 'المسك مش بيتحسب');
+  const end = app.slice(app.indexOf("addEventListener('touchend'"));
+  assert.match(end.slice(0, 600), /openPanelFromPull\(\)/, 'السحب لتحت مش بيفتح لوحة الإشعارات');
+  assert.match(end.slice(0, 600), /wantRefresh \|\| d >= REFRESH_THRESH/, 'الفحص مش متمايز');
+  assert.match(app, /function openPanelFromPull\(\)/, 'مفيش طريق للوحة من السحب');
+});
+
+/* ---------------- مكان الجرس ---------------- */
+
+test('الجرس جوه هيدر الصفحة، مش طاير فوق المحتوى', () => {
+  const shell = read('shell.js');
+  assert.match(shell, /function mountBell\(/, 'الجرس مش بيركب في الهيدر');
+  assert.match(shell, /header\.page-head/, 'مش بيدوّر على هيدر الصفحة');
+  assert.match(shell, /header\.brand/, 'مش بيدوّر على هيدر الرئيسية');
+  const base = shell.slice(shell.indexOf("'#iaBell{"), shell.indexOf("'#iaBell.ia-bell-brand{"));
+  assert.ok(base.length > 0, 'ستايل الجرس مش موجود');
+  assert.doesNotMatch(base, /position:fixed/, 'الجرس لسه ثابت فوق المحتوى');
+  assert.match(base, /margin-inline-start:auto/, 'الجرس مش متدفع لآخر صف الهيدر');
 });

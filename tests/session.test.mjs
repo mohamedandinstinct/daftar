@@ -116,11 +116,14 @@ test('مؤشر التسجيل بيختفي مع السكرول أو لما ال�
   assert.match(read('shell.js'), /dispatchEvent\(new Event\('ia:panel'\)\)/);
 });
 
-test('الفحص التلقائي صامت ومرة واحدة في الجلسة', () => {
+test('التحديث: فحص تلقائي عند الرجوع للتطبيق، والشد لتحت فحص من المستخدم', () => {
   const app = read('app.js');
   assert.match(app, /function refresh\(opts\)/);
-  assert.match(app, /refresh\(\{ quiet: true \}\)/);
-  assert.match(app, /var AUTO_KEY = 'ia\.autocheck'/);
+  assert.match(app, /var checkUpdate = function\(\)/, 'مفيش فحص تلقائي');
+  assert.match(app, /visibilityState === 'visible'\) checkUpdate\(\)/, 'الرجوع للتطبيق مش بيفحص');
+  const pull = app.slice(app.indexOf('function pullRefresh('), app.indexOf('function pullRefresh(') + 320);
+  assert.match(pull, /refresh\(\)/, 'الشد لتحت مش بيعمل فحص');
+  assert.doesNotMatch(pull, /quiet: true/, 'الشد لتحت بيسكت فالمستخدم مش شايف إن فيه فحص');
 });
 
 test('اللعبة اسمها «Road Beast» في الدرج ولوحة الاختيارات', () => {
