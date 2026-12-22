@@ -41,54 +41,57 @@
     return out;
   }
 
-  function roundLot(coins){ return Math.floor(coins / LOT) * LOT; }
-
-  /* المحاكاة: target[i] هو التعرّض المطلوب اللي بيتنفّذ على افتتاح i+1 */
+  /* المحاكاة: الوحدات بتتخزن كعدد صحيح من قطع 0.00001 BTC — مش كسر عشري.
+     target[i] هو التعرّض المطلوب اللي بيتنفّذ على افتتاح i+1. */
   function simulate(bars, target, opts){
     var o = opts || {};
     var fee = o.fee == null ? FEE : o.fee;
     var start = o.start || START;
     var minOrder = o.minOrder == null ? MIN_ORDER : o.minOrder;
-    var cash = start, coins = 0, fees = 0, lastWant = null;
+    var cash = start, units = 0, fees = 0, lastWant = null;
     var values = [], trades = [], peak = start, maxDD = 0;
 
     for (var i = 0; i < bars.length; i++){
       var px = bars[i].o;
-      if (i > 0 && px > 0){
+      var up = px * LOT;                       // قيمة القطعة الواحدة بالدولار
+
+      if (i > 0 && px > 0 && up > 0){
         var want = target[i - 1];
         // بنتداول بس لما التعرّض المطلوب يتغيّر — مش بنعيد الموازنة كل يوم
-        if (want === lastWant) {
-          var vv = cash + coins * px;
-          values.push({ t: bars[i].t, v: vv });
-          if (vv > peak) peak = vv;
-          var dd0 = peak > 0 ? (vv - peak) / peak : 0;
-          if (dd0 < maxDD) maxDD = dd0;
-          continue;
-        }
-        lastWant = want;
-        var equity = cash + coins * px;
-        var desiredCoins = roundLot((equity * want) / px);
-        var delta = roundLot(desiredCoins - coins);
-        if (delta > 0) {
-          // مش بنصرف أكتر من الكاش المتاح بعد العمولة
-          var afford = roundLot(cash / (px * (1 + fee)));
-          if (delta > afford) delta = afford;
-        }
-        var notional = Math.abs(delta) * px;
-        if (notional >= minOrder) {
-          var f = notional * fee;
-          if (delta > 0) { cash -= delta * px + f; coins += delta; }
-          else { cash += (-delta) * px - f; coins += delta; }
-          if (cash < 1e-9 && cash > -0.01) cash = 0;
-          fees += f;
-          trades.push({
-            t: bars[i].t, side: delta > 0 ? 'buy' : 'sell', price: px,
-            btc: Math.abs(delta), usd: notional, fee: f,
-            v: cash + coins * px
-          });
+        if (want !== lastWant) {
+          lastWant = want;
+          var wantUnits = Math.floor((cash + units * up) * want / up);
+          var delta = wantUnits - units;
+          var q = 0, notional = 0, f = 0;
+          if (delta > 0) {
+            q = Math.min(delta, Math.floor(cash / (up * (1 + fee))));
+            notional = q * up;
+            if (q > 0 && notional >= minOrder) {
+              f = notional * fee;
+              cash -= notional + f;
+              units += q;
+            } else { q = 0; }
+          } else if (delta < 0) {
+            q = Math.min(-delta, units);
+            notional = q * up;
+            if (q > 0 && notional >= minOrder) {
+              f = notional * fee;
+              cash += notional - f;
+              units -= q;
+            } else { q = 0; }
+          }
+          if (q > 0) {
+            fees += f;
+            trades.push({
+              t: bars[i].t, side: delta > 0 ? 'buy' : 'sell', price: px,
+              btc: q * LOT, usd: notional, fee: f, lots: q,
+              v: cash + units * up
+            });
+          }
         }
       }
-      var v = cash + coins * px;      // القيمة عند افتتاح اليوم (بعد التنفيذ)
+
+      var v = cash + units * up;               // القيمة عند افتتاح اليوم (بعد التنفيذ)
       values.push({ t: bars[i].t, v: v });
       if (v > peak) peak = v;
       var dd = peak > 0 ? (v - peak) / peak : 0;
@@ -98,8 +101,19 @@
     var last = values.length ? values[values.length - 1].v : start;
     return {
       curve: values, trades: trades, start: start, final: last,
-      pct: (last / start - 1) * 100, maxDD: maxDD * 100, fees: fees
+      pct: (last / start - 1) * 100, maxDD: maxDD * 100, fees: fees,
+      units: units
     };
+  }
+
+  function runRule(allBars, fromT, toT, opts){
+    return sliceRun(allBars, windowIdx(allBars, fromT, toT), ruleTargets(allBars), opts);
+  }
+  function runHold(allBars, fromT, toT, opts){
+    return sliceRun(allBars, windowIdx(allBars, fromT, toT), holdTargets(allBars), opts);
+  }
+  function runModel(allBars, positions, fromT, toT, opts){
+    return sliceRun(allBars, windowIdx(allBars, fromT, toT), positions, opts);
   }
 
   // نافذة المحاكاة: المؤشرات بتتحسب على كل الشموع (عشان الـwarm-up)، والتنفيذ على شموع النافذة بس

@@ -79,10 +79,11 @@ test('أقصى هبوط: نازل 50% من القمة = -50%', () => {
   assert.ok(Math.abs(r.maxDD + 50) < 1.5, 'الهبوط ' + r.maxDD);
 });
 
-test('أرقام المرجع من مهمة البحث: تدريب 2022-2024 واختبار 2025', () => {
+test('أرقام المرجع من مهمة البحث: مطابقة بالقرش على 3 سلاسل و365 يوم', () => {
   const fx = JSON.parse(read('tests/fixtures/btcusdt_1d.json'));
   const bank = JSON.parse(read('model-bank.json'));
   const from = Date.UTC(2025, 0, 1), to = Date.UTC(2025, 11, 31);
+  const iso = t => new Date(t).toISOString().slice(0, 10);
 
   const hold = B.runHold(fx.bars, from, to);
   const rule = B.runRule(fx.bars, from, to);
@@ -91,22 +92,40 @@ test('أرقام المرجع من مهمة البحث: تدريب 2022-2024 و�
   bank.meta.dates.forEach((d, i) => { idx[d] = i; });
   const m = bank.models['model_2024-12-31'];
   const pos = fx.bars.map(b => {
-    const k = new Date(b.t).toISOString().slice(0, 10);
+    const k = iso(b.t);
     return idx[k] == null ? 0 : m.positions[idx[k]];
   });
   const model = B.runModel(fx.bars, pos, from, to);
 
-  // الأرقام المرجعية: 934.08 / 958.14 / 769.31
-  assert.ok(Math.abs(hold.final - 934.08) < 0.02, 'شراء واحتفاظ: ' + hold.final.toFixed(2) + ' بدل 934.08');
-  assert.ok(Math.abs(rule.final - 958.14) < 0.40, 'القاعدة: ' + rule.final.toFixed(2) + ' بدل 958.14');
-  assert.ok(Math.abs(model.final - 769.31) < 0.15, 'الموديل: ' + model.final.toFixed(2) + ' بدل 769.31');
+  // الأرقام المرجعية بالقرش
+  assert.equal(hold.final.toFixed(2), '934.08', 'شراء واحتفاظ');
+  assert.equal(rule.final.toFixed(2), '958.14', 'القاعدة');
+  assert.equal(model.final.toFixed(2), '769.31', 'الموديل');
 
   assert.equal(hold.trades.length, 1);
-  assert.equal(rule.trades.length, 59, 'عدد صفقات القاعدة');
-  assert.equal(model.trades.length, 53, 'عدد صفقات الموديل');
-  assert.ok(Math.abs(rule.fees - 30.97) < 0.05, 'عمولات القاعدة: ' + rule.fees.toFixed(2));
-  assert.ok(Math.abs(model.fees - 78.00) < 0.10, 'عمولات الموديل: ' + model.fees.toFixed(2));
-  assert.ok(Math.abs(hold.maxDD + 32.01) < 0.1, 'أقصى هبوط للشراء والاحتفاظ');
+  assert.equal(rule.trades.length, 59);
+  assert.equal(model.trades.length, 53);
+  assert.equal(rule.fees.toFixed(2), '30.97');
+  assert.equal(model.fees.toFixed(2), '78.00');
+  assert.equal(hold.maxDD.toFixed(2), '-32.01');
+  assert.equal(rule.maxDD.toFixed(2), '-20.80');
+  assert.equal(model.maxDD.toFixed(2), '-33.10');
+
+  // نقطتين فحص من مهمة البحث
+  const at = (r, d) => r.curve.find(p => iso(p.t) === d).v.toFixed(2);
+  assert.equal(at(rule, '2025-02-14'), '980.64', 'فحص 2025-02-14');
+  assert.equal(at(rule, '2025-02-15'), '983.17', 'فحص 2025-02-15');
+  assert.equal(rule.units, 0, 'آخر السنة لازم يكون كاش');
+});
+
+test('الوحدات عدد صحيح من قطع 0.00001 — مش كسر عشري', () => {
+  const fx = JSON.parse(read('tests/fixtures/btcusdt_1d.json'));
+  const r = B.runRule(fx.bars, Date.UTC(2025, 0, 1), Date.UTC(2025, 11, 31));
+  r.trades.forEach(tr => {
+    assert.ok(Number.isInteger(tr.lots), 'كمية مش عدد قطع صحيح: ' + tr.lots);
+    assert.ok(Math.abs(tr.btc - tr.lots * B.LOT) < 1e-12);
+    assert.ok(Math.abs(tr.usd - tr.lots * tr.price * B.LOT) < 1e-6);
+  });
 });
 
 test('بنك الموديل: تواريخ ومصفوفات متساوية الطول، ومفيش موديل بيشوف المستقبل', () => {
