@@ -47,9 +47,9 @@ test('نسخة: السيرفر مختلف عن الشغال = فيه جديد', 
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v41'/);
-  assert.match(app, /var BUILD = 'daftar-v41'/);
-  assert.equal(version.cache, 'daftar-v41');
+  assert.match(sw, /var CACHE = 'daftar-v42'/);
+  assert.match(app, /var BUILD = 'daftar-v42'/);
+  assert.equal(version.cache, 'daftar-v42');
 });
 
 /* ---------------- السبب الحقيقي للفشل ---------------- */

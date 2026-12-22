@@ -418,7 +418,7 @@
   function paintHearts() {
     var out = '';
     for (var i = 0; i < 3; i++) {
-      out += i < hearts ? '<span class="h-full">♥</span>' : '<span class="h-empty">♡</span>';
+      out += i < hearts ? '<span class="h-full">♥</span>' : '<span class="h-empty">♥</span>';
     }
     heartsEl.innerHTML = out;
   }
