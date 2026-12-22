@@ -1,4 +1,4 @@
-// فحوصات مختبر الاستراتيجية: الملفات، الودجت، والمصطلح الصح (selected مش trained)
+// فحوصات مختبر الاستراتيجية: الملفات، الودجت، والشارت الواحد (v80: من غير مقارنة ولا مثلثات)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,39 +26,47 @@ test('المختبر: سطر «مفيش فلوس حقيقية ومفيش مفا�
   assert.match(lab, /no exchange keys/i);
 });
 
-test('المختبر: أي مدى تدريب وأي مدى اختبار — مفيش ترتيب إجباري (v79)', () => {
+test('المختبر: أي مدى تدريب وأي مدى اختبار — مفيش ترتيب إجباري', () => {
   const lab = read('lab.js');
   assert.match(lab, /train: \{ from:/);
   assert.match(lab, /test: \{ from:/);
   assert.match(lab, /MIN_DAYS/);
-  // الترتيب الإجباري اتشال: مفيش رسالة «لازم التدريب يخلص قبل الاختبار»
   assert.doesNotMatch(lab, /has to end before the test range starts/, 'لسه فيه منع تداخل');
   assert.doesNotMatch(lab, /has to start after the train range ends/, 'لسه فيه منع تداخل');
-  // والصدق اتحوّل لسطر واحد في النتيجة لما يحصل تداخل
   assert.match(lab, /overlap/, 'مفيش حساب للتداخل');
   assert.match(lab, /was used in training, so the figure is a fit, not a test/, 'مفيش سطر fit مش test');
 });
 
-test('المختبر: شارت واحد فيه السعر والمحفظتين فوق بعض (v79)', () => {
+test('المختبر: شارت واحد فيه السعر والمحفظتين، من غير مثلثات ولا كلام مش مفهوم (v80)', () => {
   const lab = read('lab.js');
   assert.match(lab, /id="labChart"/, 'مفيش الشارت');
-  assert.doesNotMatch(lab, /id="labChartPrice"/, 'لسه فيه شارت سعر منفصل');
   assert.match(lab, /function drawOverlay\(/, 'مفيش رسم فوق بعض');
   assert.match(lab, /'TRAIN'/, 'مفيش لافتة TRAIN على الشارت');
   assert.match(lab, /'TEST'/, 'مفيش لافتة TEST على الشارت');
-  assert.match(lab, /Compare the three versions/);
-  assert.match(lab, /id="cmpPanel" hidden/, 'المقارنة مش مقفولة في الأول');
   assert.match(lab, /COL = \{[^}]*wallet: '#5fd08a'/, 'خط المحفظة مش أخضر');
-  assert.match(lab, /'#5fd08a' : '#e06a5a'/, 'مفيش مثلثات شراء/بيع');
   assert.match(lab, /starts again at \$1,000/, 'مفيش توضيح لخطوة البداية عند الحد');
+  assert.doesNotMatch(lab, /Compare the three versions/, 'لسه فيه توجل مقارنة');
+  assert.doesNotMatch(lab, /cmpPanel/, 'لسه فيه بانل مقارنة');
+  assert.doesNotMatch(lab, /Buy and hold/, 'لسه فيه «buy and hold»');
+  assert.doesNotMatch(lab, /Three-line rule/, 'لسه فيه «three-line rule»');
+  assert.doesNotMatch(lab, /data-log/, 'لسه فيه تابات في السجل');
+  assert.doesNotMatch(lab, /#e06a5a/, 'لسه فيه مثلثات بيع');
 });
 
-test('المختبر: المقارنة لسه بترسم 3 خطوط (ورا التوجل)', () => {
+test('المختبر: محرك الموديل في الريبو، بس مفيش ليه أي واجهة', () => {
   const lab = read('lab.js');
-  assert.match(lab, /function compareLines\(/, 'مفيش بناء لخطوط المقارنة');
-  assert.match(lab, /key: 'hold'/);
-  assert.match(lab, /key: 'rule'/);
-  assert.match(lab, /r\.model/);
+  assert.match(lab, /function pickModel\(/, 'اختيار الموديل اتشال من الكود');
+  assert.doesNotMatch(lab, /id="btnModel"/, 'لسه فيه زرار موديل في الواجهة');
+  assert.doesNotMatch(lab, /showModel/, 'لسه فيه عرض للموديل');
+});
+
+test('المختبر: سجل الصفقات قسمين TRAIN وTEST من غير تابات', () => {
+  const lab = read('lab.js');
+  assert.match(lab, /function logSection\(/, 'مفيش بناء لقسم السجل');
+  assert.match(lab, /logSection\('TRAIN'/, 'مفيش قسم TRAIN');
+  assert.match(lab, /logSection\('TEST'/, 'مفيش قسم TEST');
+  assert.match(lab, /\.slice\(\)\.reverse\(\)/, 'السجل مش مرتب من الأحدث');
+  assert.match(lab, /btc\.toFixed\(6\)/, 'الكمية بالبيتكوين مش ظاهرة');
 });
 
 test('المختبر: سجل الصفقات disclosure بيفتح ويقفل', () => {
@@ -66,8 +74,6 @@ test('المختبر: سجل الصفقات disclosure بيفتح ويقفل', (
   assert.match(lab, /aria-expanded/, 'مفيش حالة فتح/قفل');
   assert.match(lab, /log-toggle/, 'مفيش سطر السجل');
   assert.match(lab, /Trade log/);
-  assert.match(lab, /trades\.slice\(\)\.reverse\(\)/, 'السجل مش مرتب من الأحدث');
-  assert.match(lab, /btc\.toFixed\(6\)/, 'الكمية بالبيتكوين مش ظاهرة');
 });
 
 test('المختبر: أوفلاين — كاش الشموع واستخدامه', () => {
