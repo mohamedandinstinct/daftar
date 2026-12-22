@@ -156,10 +156,10 @@ test('P1-1: قفل الصفحة بيثبّت المسح المستني', () => {
 /* ---------------- مقاسات اللمس 44x44 ---------------- */
 
 const CASES = [
-  ['notes.html', ['.back', '.shot', '.add', '.tool', '.vbtn', '.upd', '.editing-bar button']],
-  ['index.html', ['.upd', '.push-btn', '.fr-btn', '.fr-link']],
-  ['btc.html', ['.upd', '.back', '.periods button']],
-  ['history.html', ['.back', '.upd', '.retry']],
+  ['notes.html', ['.back', '.shot', '.add', '.tool', '.vbtn', '.editing-bar button']],
+  ['index.html', ['.push-btn', '.fr-btn', '.fr-link']],
+  ['btc.html', ['.back', '.periods button']],
+  ['history.html', ['.back', '.retry']],
   ['game.html', ['.back']],
   ['offline.html', ['a', 'button']]
 ];
@@ -295,8 +295,8 @@ test('P1-2: شريط التحديث العائم فوق الشريط السفل�
 
 test('P1: نسخة الكاش اتغيّرت والملفات الجديدة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v31'/);
-  assert.doesNotMatch(sw, /daftar-v30/);
+  assert.match(sw, /var CACHE = 'daftar-v32'/);
+  assert.doesNotMatch(sw, /daftar-v31/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
   }

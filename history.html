@@ -72,14 +72,6 @@
     pointer-events:none;
   }
   footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
-  .upd{
-    pointer-events:auto; background:rgba(212,175,55,.14); color:#f0dfae;
-    border:1px solid rgba(212,175,55,.34); border-radius:10px;
-    padding:9px 14px; min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center;
-    font-size:12px; font-weight:700; line-height:1.25;
-  }
-  .upd:active{transform:scale(.95)}
-  .upd:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -97,9 +89,11 @@
   <div class="state" id="state" hidden></div>
 </main>
 
-<footer><span class="foot"><span>IA · سجل الإشعارات</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
+<footer><span class="foot"><span>IA · سجل الإشعارات</span></span></footer>
 
 <script src="net.js"></script>
+<script src="app.js"></script>
+<script src="gestures.js"></script>
 <script src="shell.js"></script>
 <script>
 (function(){
@@ -112,7 +106,6 @@
   }
   var list = document.getElementById('list');
   var state = document.getElementById('state');
-  var upd = document.getElementById('upd');
   var loading = false;
 
   function fmt(ts){
@@ -149,20 +142,17 @@
   function hideState(){ state.hidden = true; state.innerHTML = ''; }
 
   function load(){
-    if (loading) return;
+    if (loading) return Promise.resolve(false);
     if (typeof window.iaEnsureKey === 'function' && !window.iaKeyReady) {
       loading = true;
-      window.iaEnsureKey().then(function(){ window.iaKeyReady = true; loading = false; load(); });
-      return;
+      return window.iaEnsureKey().then(function(){ window.iaKeyReady = true; loading = false; return load(); });
     }
     loading = true;
-    if (upd) { upd.disabled = true; upd.textContent = 'بحدّث…'; }
 
     var settled = false, timedOut = false;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
     function finish(){
       loading = false;
-      if (upd) { upd.disabled = false; upd.textContent = 'تحديث'; }
     }
     // نفس مهلة الدرج: لو السيرفر سكت 7 ثواني، الرسالة تقول «اتأخر» مش تفضل معلقة
     var timer = setTimeout(function(){
@@ -175,7 +165,7 @@
       finish();
     }, 7000);
 
-    fetch(historyURL(50), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+    return fetch(historyURL(50), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function(r){ if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; } return r.json(); })
       .then(function(data){
         settled = true; clearTimeout(timer);
@@ -211,7 +201,8 @@
       .then(finish);
   }
 
-  if (upd) upd.addEventListener('click', load);
+  // السحب لأسفل بيعيد تحميل السجل (app.js بينده الخطّاف ده)
+  window.iaPageRefresh = load;
   load();
   document.addEventListener('visibilitychange', function(){
     if (document.visibilityState === 'visible') load();

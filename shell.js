@@ -59,7 +59,33 @@
     + '#iaPanel .ia-foot{padding:10px 16px 0;text-align:center}'
     + '#iaPanel .ia-foot a{color:#e2be60;font-size:12.5px;font-weight:700;text-decoration:none;'
     + 'min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;'
-    + 'border-bottom:1px dashed rgba(212,175,55,.45);padding:0 8px}';
+    + 'border-bottom:1px dashed rgba(212,175,55,.45);padding:0 8px}'
+    // جديد / أقدم: كل إشعار بيقول هو جديد ولا قديم
+    + '#iaPanel li .ia-badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;'
+    + 'padding:2px 8px;margin-inline-start:8px;vertical-align:2px;line-height:1.5}'
+    + '#iaPanel li.is-new{border-color:rgba(212,175,55,.42);box-shadow:0 0 0 1px rgba(212,175,55,.14) inset}'
+    + '#iaPanel li.is-new .ia-badge{background:rgba(212,175,55,.22);color:#f6ecc9;border:1px solid rgba(212,175,55,.5)}'
+    + '#iaPanel li.is-old{opacity:.72}'
+    + '#iaPanel li.is-old .ia-badge{background:rgba(255,255,255,.05);color:#a89c86;border:1px solid rgba(255,255,255,.09)}'
+    /* لوحة الاختيارات اللي بتطلع بالسحب شمال جوه أي ميزة */
+    + '#iaSheet{position:fixed;inset:0;z-index:230;display:none}'
+    + '#iaSheet.open{display:block}'
+    + '#iaSheet .ia-sbd{position:absolute;inset:0;background:rgba(3,3,4,.62);opacity:0;transition:opacity .18s ease}'
+    + '#iaSheet.open .ia-sbd{opacity:1}'
+    + '#iaSheet .ia-scard{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(180deg,#1e1a15,#141210);'
+    + 'border-top:1px solid rgba(212,175,55,.24);border-radius:18px 18px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.55);'
+    + 'padding:14px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .2s ease}'
+    + '#iaSheet.open .ia-scard{transform:none}'
+    + '#iaSheet .ia-st{display:block;font-size:13px;font-weight:800;color:#e2be60;margin:0 4px 10px}'
+    + '#iaSheet .ia-slist{display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}'
+    + '#iaSheet .ia-sbtn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;'
+    + 'min-height:48px;background:#141210;color:#efe8d8;border:1px solid rgba(226,190,96,.14);border-radius:13px;'
+    + 'padding:12px 14px;font:inherit;font-size:14.5px;font-weight:700;text-decoration:none;text-align:start}'
+    + '#iaSheet .ia-sbtn:active{transform:scale(.99);background:#1e1a15}'
+    + '#iaSheet .ia-sbtn small{font-size:11.5px;color:#a89c86;font-weight:600}'
+    + '#iaSheet .ia-sbtn.here{border-color:rgba(212,175,55,.5);color:#f6ecc9}'
+    + '#iaSheet .ia-sclose{margin:10px auto 0;display:block;width:100%;max-width:560px;min-height:44px;background:transparent;'
+    + 'color:#a89c86;border:1px solid rgba(255,255,255,.1);border-radius:12px;font:inherit;font-size:13.5px;font-weight:700}';
   var st = document.createElement('style');
   st.id = 'iaShellStyle';
   st.appendChild(document.createTextNode(css));
@@ -87,6 +113,61 @@
     + '</div>';
   document.body.appendChild(panel);
   var list = panel.querySelector('ul');
+
+  /* ---------- لوحة الاختيارات (سحب شمال جوه أي ميزة) ---------- */
+  var FEATURES = [
+    { href: 'notes.html', name: 'الدفتر', hint: 'ملاحظاتك وصورك' },
+    { href: 'game.html', name: 'اللعبة', hint: 'الديناصور' },
+    { href: 'btc.html', name: 'البيتكوين', hint: 'السعر والشارت' },
+    { href: 'history.html', name: 'سجل الإشعارات', hint: 'كل اللي وصلك' },
+    { href: './', name: 'الرئيسية', hint: 'كل الميزات' }
+  ];
+  var sheet = document.createElement('div');
+  sheet.id = 'iaSheet';
+  sheet.setAttribute('aria-hidden', 'true');
+  sheet.innerHTML = '<div class="ia-sbd" data-sclose="1"></div>'
+    + '<div class="ia-scard" role="dialog" aria-label="تروح فين؟">'
+    + '<b class="ia-st">تروح فين؟</b>'
+    + '<div class="ia-slist"></div>'
+    + '<button class="ia-sclose" type="button" data-sclose="1">اقفل</button>'
+    + '</div>';
+  document.body.appendChild(sheet);
+
+  function pageName(){
+    var p = location.pathname.split('/').pop() || 'index.html';
+    return p === '' ? 'index.html' : p;
+  }
+  function buildSheet(){
+    var here = pageName();
+    var wrap = sheet.querySelector('.ia-slist');
+    wrap.innerHTML = '';
+    FEATURES.forEach(function(f){
+      var a = document.createElement('a');
+      a.className = 'ia-sbtn' + (f.href === here || (here === 'index.html' && f.href === './') ? ' here' : '');
+      a.href = f.href;
+      var label = document.createElement('span');
+      label.textContent = f.name;
+      var hint = document.createElement('small');
+      hint.textContent = f.hint;
+      a.appendChild(label);
+      a.appendChild(hint);
+      wrap.appendChild(a);
+    });
+    var bellBtn = document.createElement('button');
+    bellBtn.type = 'button';
+    bellBtn.className = 'ia-sbtn';
+    var bl = document.createElement('span'); bl.textContent = 'الإشعارات';
+    var bh = document.createElement('small'); bh.textContent = 'افتح الدرج';
+    bellBtn.appendChild(bl); bellBtn.appendChild(bh);
+    bellBtn.addEventListener('click', function(){ closeSheet(); openPanel(); });
+    wrap.insertBefore(bellBtn, wrap.firstChild);
+  }
+  function openSheet(){ buildSheet(); sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+  function closeSheet(){ sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); }
+  function sheetOpen(){ return sheet.classList.contains('open'); }
+  sheet.addEventListener('click', function(e){
+    if (e.target && e.target.closest && e.target.closest('[data-sclose]')) closeSheet();
+  });
 
   function fmt(ts){
     try {
@@ -142,11 +223,18 @@
       list.innerHTML = '<div class="ia-state"><b>مفيش إشعارات لسه</b>أول إشعار هيوصلك هيتسجل هنا.</div>';
       return;
     }
+    var seenBefore = getSeen();
     var newest = 0;
     items.forEach(function(it){
       if (it.ts && it.ts > newest) newest = it.ts;
+      var fresh = !!it.ts && it.ts > seenBefore;
       var li = document.createElement('li');
+      li.className = fresh ? 'is-new' : 'is-old';
       var t = document.createElement('div'); t.className = 'ia-t'; t.textContent = it.title || 'IA';
+      var badge = document.createElement('span');
+      badge.className = 'ia-badge';
+      badge.textContent = fresh ? 'جديد' : 'أقدم';
+      t.appendChild(badge);
       li.appendChild(t);
       if (it.body) {
         var b = document.createElement('div'); b.className = 'ia-b'; b.textContent = it.body;
@@ -203,6 +291,7 @@
   }
 
   function openPanel(){
+    if (sheetOpen()) closeSheet();
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
@@ -221,6 +310,7 @@
   });
   bell.addEventListener('click', function(){ panelOpen() ? closePanel() : openPanel(); });
   document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && sheetOpen()) { closeSheet(); return; }
     if (e.key === 'Escape' && panelOpen()) closePanel();
   });
 
@@ -233,15 +323,13 @@
     });
   }
 
-  /* ---------- الإيماءات: سحب يمين = رجوع، سحب شمال = الإشعارات ---------- */
+  /* ---------- الإيماءات: يمين = اقفل/رجوع، شمال = اختيارات (أو الإشعارات من الرئيسية) ---------- */
+  var G = window.iaGestures || { decide: function(){ return 'none'; }, MIN: 64, SLOPE: 1.6, MAX_MS: 900 };
   var sx = 0, sy = 0, startedAt = 0, lock = null, active = false;
-  var MIN = 64;          // أقل مسافة أفقية
-  var SLOPE = 1.6;       // لازم تكون أفقية أكتر من كده بالنسبة للراسي
-  var MAX_MS = 900;
 
   function skipTarget(el){
     if (!el || !el.closest) return false;
-    return !!el.closest('#chart, .chart-wrap, .thumbs, .pending, input, textarea, select, #iaPanel, .viewer');
+    return !!el.closest('#chart, .chart-wrap, .thumbs, .pending, input, textarea, select, .viewer');
   }
   function isHome(){
     var p = location.pathname;
@@ -252,6 +340,7 @@
     if (history.length > 1) { history.back(); return; }
     location.href = './';
   }
+  function viewerOpen(){ return !!document.querySelector('.viewer.open'); }
   function closeImageViewer(){
     var v = document.querySelector('.viewer.open');
     if (!v) return false;
@@ -259,6 +348,15 @@
     if (btn) { btn.click(); return true; }
     v.classList.remove('open');
     return true;
+  }
+
+  function run(action){
+    if (action === 'close-sheet') { closeSheet(); return; }
+    if (action === 'close-panel') { closePanel(); return; }
+    if (action === 'close-viewer') { closeImageViewer(); return; }
+    if (action === 'back') { goBack(); return; }
+    if (action === 'open-sheet') { openSheet(); return; }
+    if (action === 'open-panel') { openPanel(); return; }
   }
 
   document.addEventListener('touchstart', function(e){
@@ -275,7 +373,7 @@
     var dx = e.touches[0].clientX - sx;
     var dy = e.touches[0].clientY - sy;
     if (!lock) {
-      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * SLOPE) lock = 'h';
+      if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * G.SLOPE) lock = 'h';
       else if (Math.abs(dy) > 14) { lock = 'v'; active = false; }
     }
   }, { passive: true });
@@ -289,15 +387,17 @@
     if (!t) return;
     var dx = t.clientX - sx;
     var dy = t.clientY - sy;
-    if (Date.now() - startedAt > MAX_MS) return;
-    if (Math.abs(dx) < MIN) return;
-    if (Math.abs(dx) < Math.abs(dy) * SLOPE) return;
-    if (dx > 0) {
-      if (panelOpen()) { closePanel(); return; }
-      if (closeImageViewer()) return;
-      goBack();
-    } else {
-      if (!panelOpen()) openPanel();
-    }
+    run(G.decide({
+      dx: dx, dy: dy, ms: Date.now() - startedAt,
+      panelOpen: panelOpen(), sheetOpen: sheetOpen(),
+      viewerOpen: viewerOpen(), isHome: isHome()
+    }));
   }, { passive: true });
+
+  // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
+  window.iaShell = {
+    openPanel: openPanel, closePanel: closePanel, panelOpen: panelOpen,
+    openSheet: openSheet, closeSheet: closeSheet, sheetOpen: sheetOpen,
+    decide: G.decide
+  };
 })();

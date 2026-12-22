@@ -1,4 +1,4 @@
-/* IA — التحديث التلقائي وزر «تحديث» والسحب لأسفل للتحديث */
+/* IA — التحديث التلقائي والسحب لأسفل للتحديث (مفيش زرار «تحديث» خلاص) */
 (function(){
   var refreshing = false;
   function reloadFresh(){
@@ -7,10 +7,8 @@
     location.replace(location.pathname + '?v=' + Date.now());
   }
 
-  var updBtn = document.getElementById('upd');
   function forceUpdate(){
     if (refreshing) return;
-    if (updBtn) { updBtn.disabled = true; updBtn.textContent = 'بحدّث…'; }
     var go = function(){ setTimeout(reloadFresh, 450); };
     var work = [];
     if ('serviceWorker' in navigator) {
@@ -26,14 +24,46 @@
     var guard = setTimeout(go, 3000);
     Promise.all(work).then(function(){ clearTimeout(guard); go(); }, function(){ clearTimeout(guard); go(); });
   }
-  if (updBtn) updBtn.addEventListener('click', forceUpdate);
   window.iaForceUpdate = forceUpdate;
+
+  // السحب لأسفل بيعمل اللي الزرار القديم كان بيعمله: صفحة ليها تحديث خاص بيها
+  // (زي سجل الإشعارات) بتسجّل iaPageRefresh، وغير كده بنكسر الكاش ونعيد التحميل
+  function pullRefresh(){
+    var hook = window.iaPageRefresh;
+    if (typeof hook === 'function') {
+      var p;
+      try { p = hook(); } catch(e){ resetPull(); return; }
+      if (p && typeof p.then === 'function') { p.then(resetPull, resetPull); }
+      else { resetPull(); }
+      return;
+    }
+    forceUpdate();
+  }
 
   /* السحب لأسفل من أول الصفحة = تحديث */
   var THRESH = 72, startY = null, dy = 0, pill = null;
+  var pullTimer = null;
+  var PULL_MS = 8000;   // سقف أمان: لو التحديث اتعلّق، المؤشر يرجع مكانه لوحده
+
+  // المؤشر والشريط بيرجعوا لوضعهم في كل الحالات: نجح، فشل، أو اتساب
+  function resetPull(){
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    hidePill();
+    slide(0);
+  }
+  function armPullWatchdog(){
+    if (pullTimer) clearTimeout(pullTimer);
+    pullTimer = setTimeout(function(){
+      pullTimer = null;
+      refreshing = false;   // مفيش إعادة تحميل حصلت — نسمح بمحاولة تانية
+      hidePill();
+      slide(0);
+    }, PULL_MS);
+  }
   function pillEl(){
     if (pill) return pill;
     pill = document.createElement('div');
+    pill.id = 'iaPull';
     pill.setAttribute('aria-hidden', 'true');
     pill.style.cssText =
       'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:99;pointer-events:none;' +
@@ -69,12 +99,13 @@
   }
   document.addEventListener('touchstart', function(e){
     if (e.touches.length !== 1 || !atTop()) { startY = null; return; }
+    if (!refreshing) resetPull();       // لمّة قديمة اتسابت متفضلش معلقة
     startY = e.touches[0].clientY; dy = 0;
   }, { passive: true });
   document.addEventListener('touchmove', function(e){
     if (startY === null) return;
     dy = e.touches[0].clientY - startY;
-    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; hidePill(); slide(0); return; }
+    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; resetPull(); return; }
     var off = Math.min(dy * 0.5, 56);
     slide(off);
     showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(0, off - 40), Math.min(1, off / 26));
@@ -83,12 +114,20 @@
     if (startY === null) return;
     var go = dy >= THRESH && atTop();
     startY = null;
-    if (go) { slide(46); showPill('بحدّث…', 0, 1); forceUpdate(); } else { hidePill(); slide(0); }
     dy = 0;
+    if (go) {
+      slide(46); showPill('بحدّث…', 0, 1);
+      armPullWatchdog();
+      pullRefresh();
+    } else {
+      resetPull();
+    }
   }, { passive: true });
-  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; hidePill(); slide(0); }, { passive: true });
+  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; resetPull(); }, { passive: true });
 
   /* الشارة والإشعارات — كلها feature-detected */
+  var BANNER_MS = 6000;   // الشريط بيقفل لوحده
+  var bannerTimer = null;
   var BADGE_KEY = 'ia.updates';
   function readCount(){ try { return parseInt(localStorage.getItem(BADGE_KEY) || '0', 10) || 0; } catch(e){ return 0; } }
   function writeCount(n){ try { localStorage.setItem(BADGE_KEY, String(n)); } catch(e){} }
@@ -108,6 +147,7 @@
         + 'box-shadow:0 12px 28px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;flex-wrap:wrap';
       document.body.appendChild(el);
     }
+    if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
     el.innerHTML = '';
     var t = document.createElement('span');
     t.style.flex = '1';
@@ -129,8 +169,10 @@
     var x = document.createElement('button');
     x.type = 'button'; x.textContent = '×';
     x.style.cssText = 'background:transparent;border:0;color:#a89c86;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer';
-    x.addEventListener('click', function(){ el.remove(); });
+    x.addEventListener('click', function(){ if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; } el.remove(); });
     el.appendChild(x);
+    // الشريط بيقفل نفسه بعد شوية — مش بيفضل قاعد على الشاشة
+    bannerTimer = setTimeout(function(){ bannerTimer = null; if (el.parentNode) el.remove(); }, BANNER_MS);
   }
   function notifyUpdate(n){
     var body = 'التطبيق اتحدّث' + (n > 1 ? ' — ' + n + ' تحديثات' : '') + '. افتح التطبيق تشوف الجديد.';

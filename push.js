@@ -34,11 +34,15 @@
   function paint(state, extra) {
     btn.classList.remove('on', 'off', 'warn');
     btn.disabled = false;
+    btn.hidden = false;
+    if (note) note.hidden = false;
     if (state === 'on') {
+      // الإشعارات شغالة؟ مفيش داعي لسطر حالة يقول كده — بنشيل السطر والزرار خلاص
       btn.classList.add('on');
       label.textContent = 'الإشعارات مفعّلة';
-      note.textContent = extra || 'هيوصلك إشعار على التليفون كل ما التطبيق يتحدّث';
-      btn.disabled = true;
+      if (note) note.textContent = extra || 'هيوصلك إشعار على التليفون كل ما التطبيق يتحدّث';
+      btn.hidden = true;
+      if (note) note.hidden = true;
     } else if (state === 'blocked') {
       btn.classList.add('warn');
       label.textContent = 'الإشعارات مقفولة';
@@ -150,6 +154,9 @@
     if (Notification.permission === 'granted') { refresh(); return; }
     enable();
   });
+
+  // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
+  window.iaPush = { paint: paint, refresh: refresh };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', refresh);
