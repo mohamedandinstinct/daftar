@@ -272,8 +272,16 @@
       ctx.globalAlpha = fog;
       var seg = Math.floor((a.d + distance) / 7) % 2;
 
-      ctx.fillStyle = seg ? '#63636a' : '#5a5a61';
+      /* اللون الأساسي للأسفلت دايمًا، ودرجة التبديل بتظهر بس مع البعد:
+         قريب من الكاميرا القطعة بتكبر جدًا، فتبديل اللون بيبان كتلة مفاجئة */
+      ctx.fillStyle = '#5a5a61';
       quad(bb.x - bb.w, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x - a.w, a.y);
+      if (seg) {
+        ctx.globalAlpha = fog * C.clamp((a.d - 12) / 34, 0, 1);
+        ctx.fillStyle = '#63636a';
+        quad(bb.x - bb.w, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x - a.w, a.y);
+        ctx.globalAlpha = fog;
+      }
 
       ctx.fillStyle = seg ? '#c9c2ae' : '#8f8877';
       var rw = bb.w * 0.085, rw2 = a.w * 0.085;

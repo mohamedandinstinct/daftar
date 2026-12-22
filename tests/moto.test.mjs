@@ -148,9 +148,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v64'/);
-  assert.match(app, /var BUILD = 'daftar-v64'/);
-  assert.equal(version.cache, 'daftar-v64');
+  assert.match(sw, /var CACHE = 'daftar-v65'/);
+  assert.match(app, /var BUILD = 'daftar-v65'/);
+  assert.equal(version.cache, 'daftar-v65');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
