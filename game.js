@@ -34,7 +34,7 @@
   var ovExit = document.getElementById('ovExit');
   var btnCal = document.getElementById('btnCal');
   var btnTiltToggle = document.getElementById('btnTiltToggle');
-  var ctlRow = document.getElementById('ctlRow');
+  var ctlRow = null;
   var btnPerm = document.getElementById('btnPerm');
   var tiltTrack = document.getElementById('tiltTrack');
   var toastEl = document.getElementById('toast');
@@ -320,12 +320,15 @@
     ctx.globalAlpha = 1;
 
     /* لمعة الأسفلت تحت الدراجة: بيدي إحساس إن الطريق مستمر لآخر الشاشة */
-    var sheen = ctx.createLinearGradient(0, H * 0.62, 0, H);
-    sheen.addColorStop(0, 'rgba(255,255,255,0)');
-    sheen.addColorStop(0.45, 'rgba(255,255,255,.05)');
-    sheen.addColorStop(1, 'rgba(18,20,22,.5)');
+    /* تدرّج ناعم من فوق لتحت — من غير قفزة لونية (كان فيه خط حاد عند 62%) */
+    var sheen = ctx.createLinearGradient(0, H * 0.34, 0, H);
+    sheen.addColorStop(0, 'rgba(18,20,22,0)');
+    sheen.addColorStop(0.30, 'rgba(18,20,22,.05)');
+    sheen.addColorStop(0.62, 'rgba(18,20,22,.13)');
+    sheen.addColorStop(0.85, 'rgba(16,18,20,.22)');
+    sheen.addColorStop(1, 'rgba(14,16,18,.30)');
     ctx.fillStyle = sheen;
-    ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    ctx.fillRect(0, H * 0.34, W, H * 0.66);
   }
 
   /* ---------- العربيات والخصوم ---------- */
@@ -995,7 +998,8 @@
   try { tiltEnabled = localStorage.getItem(TILT_ON_KEY) !== '0'; } catch (e) { tiltEnabled = true; }
   function applyTiltMode() {
     var useTilt = tiltEnabled && tiltOn;
-    if (ctlRow) ctlRow.hidden = useTilt;
+    if (btnLeft) btnLeft.hidden = useTilt;
+    if (btnRight) btnRight.hidden = useTilt;
     if (btnTiltToggle) {
       btnTiltToggle.hidden = false;
       btnTiltToggle.textContent = tiltEnabled ? 'Tilt: on' : 'Tilt: off';
@@ -1022,8 +1026,8 @@
       tiltTrack.hidden = false;
     } else {
       tiltBox.hidden = false;
-      btnPerm.hidden = false;
-      btnPerm.textContent = permSaved === 'denied' ? 'Tilt off - tap again' : 'Allow tilt';
+      btnPerm.hidden = !tiltEnabled;      // لو الميل مقفول بالخيار، مش محتاجين زرار إذن
+      btnPerm.textContent = 'Allow tilt';
       btnCal.hidden = true;
       tiltTrack.hidden = true;
     }
@@ -1050,8 +1054,8 @@
     tiltAsked = true;
     tiltSeen = false;
     syncTiltUI();
-    permBtn.hidden = false;
-    btnPerm.hidden = false;
+    permBtn.hidden = !tiltEnabled;
+    btnPerm.hidden = !tiltEnabled;
     applyTiltMode();
     if (state === 'ready' || state === 'over' || state === 'paused') {
       permNote.hidden = false;
@@ -1223,8 +1227,8 @@
   }
   bindPad(btnGas, function () { gasOn = true; }, function () { gasOn = false; });
   bindPad(btnBrake, function () { brakeOn = true; }, function () { brakeOn = false; });
-  btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(0); });
-  btnPunch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  if (btnPunch) btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(0); });
+  if (btnPunch) btnPunch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   btnCal.addEventListener('click', function (e) { e.preventDefault(); calibrate(false); });
   permBtn.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
   btnPerm.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });

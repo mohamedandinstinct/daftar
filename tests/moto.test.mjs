@@ -131,13 +131,11 @@ test('صفحة اللعبة: الميل بيطلب إذن من زرار، وال
 });
 
 test('صفحة اللعبة: الأسهم واللكمة و«اضبط» موجودين ومساحتهم 44', () => {
-  for (const id of ['btnLeft', 'btnRight', 'btnPunch', 'btnCal']) {
+  for (const id of ['btnLeft', 'btnRight', 'btnPunchL', 'btnPunchR', 'btnCal']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'ناقص: ' + id);
   }
-  const ctl = html.slice(html.indexOf('.ctl-btn{'), html.indexOf('}', html.indexOf('.ctl-btn{')));
-  assert.match(ctl, /min-height:44px/);
-  const punch = html.slice(html.indexOf('.punch{'), html.indexOf('}', html.indexOf('.punch{')));
-  assert.match(punch, /min-height:44px/);
+  assert.match(html, /\.ctl-btn\{[^}]*min-height:44px/s, 'الأسهم أصغر من 44');
+  assert.match(html, /\.pad\{[^}]*min-height:44px/s, 'أزرار اللعب أصغر من 44');
   const mini = html.slice(html.indexOf('.mini{'), html.indexOf('}', html.indexOf('.mini{')));
   assert.match(mini, /min-height:44px/);
 });
@@ -150,9 +148,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v63'/);
-  assert.match(app, /var BUILD = 'daftar-v63'/);
-  assert.equal(version.cache, 'daftar-v63');
+  assert.match(sw, /var CACHE = 'daftar-v64'/);
+  assert.match(app, /var BUILD = 'daftar-v64'/);
+  assert.equal(version.cache, 'daftar-v64');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -267,9 +265,9 @@ test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
 
 test('الميل شغال = الأسهم بتختفي، ومقفول = بتظهر، والخيار جوه الكالبريت', () => {
   assert.match(html, /id="btnTiltToggle"/);
-  assert.match(html, /id="ctlRow"/);
+  assert.match(html, /class="pads pads-l"/);
   assert.match(js, /var useTilt = tiltEnabled && tiltOn;/);
-  assert.match(js, /ctlRow\.hidden = useTilt/);
+  assert.match(js, /btnLeft\.hidden = useTilt/);
   assert.match(js, /TILT_ON_KEY/);
   assert.match(js, /if \(!tiltEnabled\) return;/, 'الميل المقفول لسه بيحرّك الدراجة');
   assert.match(js, /if \(tiltEnabled && !tiltOn\) askTilt\(\);/, 'مفيش طريقة ترجّع الميل لو قفله');
