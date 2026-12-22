@@ -175,13 +175,14 @@
     'wss://data-stream.binance.vision/ws/btcusdt@trade'
   ];
   var TICKERS = [
-    { url: 'https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT',
+    { name: 'binance', url: 'https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT',
       pick: function(d){ return parseFloat(d && d.price); } },
-    { url: 'https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT',
+    { name: 'okx', url: 'https://www.okx.com/api/v5/market/ticker?instId=BTC-USDT',
       pick: function(d){ return parseFloat(d && d.data && d.data[0] && d.data[0].last); } },
-    { url: 'https://www.bitstamp.net/api/v2/ticker/btcusdt/',
+    { name: 'bitstamp', url: 'https://www.bitstamp.net/api/v2/ticker/btcusdt/',
       pick: function(d){ return parseFloat(d && d.last); } }
   ];
+  var preferredTicker = null;      // زي preferred بتاع الشموع: بنفتكر المصدر اللي نجح
   var livePrice = null, live = false;
   var ws = null, wsIdx = 0, wsTries = 0, wsTimer = null, repaintTimer = null, chartTimer = null;
 
@@ -487,10 +488,14 @@
 
   /* السعر اللحظي من Binance: REST للسؤال الأول ولما الـsocket يقع */
   function ticker(){
+    var order = [], first = null, k;
+    for (k = 0; k < TICKERS.length; k++) if (preferredTicker && TICKERS[k].name === preferredTicker) first = TICKERS[k];
+    if (first) order.push(first);
+    for (k = 0; k < TICKERS.length; k++) if (!first || TICKERS[k].name !== first.name) order.push(TICKERS[k]);
     var i = 0;
     function next(){
-      if (i >= TICKERS.length) return Promise.reject(new Error('no ticker'));
-      var src = TICKERS[i++];
+      if (i >= order.length) return Promise.reject(new Error('no ticker'));
+      var src = order[i++];
       return fetch(src.url, { cache: 'no-store' }).then(function(r){
         if (!r.ok) { var err = new Error('http ' + r.status); err.status = r.status; throw err; }
         return r.json();
@@ -498,10 +503,11 @@
         var p = src.pick(d);
         if (!isFinite(p) || p <= 0) throw new Error('bad ticker');
         livePrice = p;
+        preferredTicker = src.name;      // المصدر اللي نجح بيتحفظ، فمش بنسأل الفاشل كل 3 ثواني
         paint();
         return p;
       }).catch(function(err){
-        if (i < TICKERS.length) return next();
+        if (i < order.length) return next();
         throw err;
       });
     }

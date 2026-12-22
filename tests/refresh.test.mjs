@@ -47,9 +47,33 @@ test('نسخة: السيرفر مختلف عن الشغال = فيه New', () =>
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v78'/);
-  assert.match(app, /var BUILD = 'daftar-v78'/);
-  assert.equal(version.cache, 'daftar-v78');
+  assert.match(sw, /var CACHE = 'daftar-v79'/);
+  assert.match(app, /var BUILD = 'daftar-v79'/);
+  assert.equal(version.cache, 'daftar-v79');
+});
+
+/* الفحص القوي: التلاتة متساويين، والنسخة مش أقدم من اللي السيرفر بيقدّمها.
+   الفحص التاني بينادي الشبكة؛ لو الشبكة مش موجودة بيتخطى بس بيقول كده. */
+test('نسخة: التلاتة متساويين ومش أقدم من السيرفر (v79)', async () => {
+  const grab = (txt, re) => { const m = txt.match(re); return m ? m[1] : null; };
+  const swV = grab(sw, /var CACHE = '(daftar-v\d+)'/);
+  const appV = grab(app, /var BUILD = '(daftar-v\d+)'/);
+  const jsonV = version && version.cache;
+  assert.ok(swV && appV && jsonV, 'واحد من التلاتة مفقود');
+  assert.equal(appV, swV, 'app.js وsw.js مش على نفس الرقم');
+  assert.equal(jsonV, swV, 'version.json مش زي sw.js — النسخة القديمة دي بتخلّي التطبيق يقول «فيه نسخة جديدة» كل مرة');
+
+  const num = (s) => parseInt(String(s).replace(/\D/g, ''), 10) || 0;
+  let live = null;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch('https://mohamedandinstinct.github.io/daftar/version.json?cb=' + Date.now(), { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (r.ok) { const j = await r.json(); live = j && j.cache ? String(j.cache) : null; }
+  } catch (e) { live = null; }
+  if (!live) { console.log('# السيرفر مش متاح من هنا — اتحقق من التلاتة بس'); return; }
+  assert.ok(num(jsonV) >= num(live), 'النسخة المحلية أقدم من اللي على السيرفر: ' + jsonV + ' أقدم من ' + live);
 });
 
 /* ---------------- السبب الحقيقي للفشل ---------------- */

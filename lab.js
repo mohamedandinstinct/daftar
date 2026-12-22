@@ -185,6 +185,26 @@
     + '#lab .lab-status.err{color:#e9a79b}'
     + '#lab .lab-chart{margin-top:12px;position:relative;border-radius:14px;background:#0a0a0b;border:1px solid rgba(226,190,96,.1);overflow:hidden}'
     + '#lab #labChart{display:block;width:100%;height:300px;touch-action:pan-y}'
+    + '#lab .lab-block{margin-top:14px}'
+    + '#lab .lab-h3{margin:0 0 6px;font-size:12.5px;font-weight:800;letter-spacing:.02em;color:#e8dcc0}'
+    + '#lab .lab-money{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:11.5px;color:#a89c86;margin:6px 2px 0}'
+    + '#lab .lab-key{display:inline-flex;align-items:center;gap:6px;color:#ded3bb;font-weight:700}'
+    + '#lab .mk.sq{width:9px;height:3px;background:#5fd08a;border-radius:2px}'
+    + '#lab .mk.sq2{width:9px;height:3px;background:#8fd6a8;border-radius:2px}'
+    + '#lab .lab-money b{color:#f6ecc9;font-weight:800;font-size:12.5px}'
+    + '#lab #labChart{display:block;width:100%;height:300px;touch-action:pan-y}'
+    + '#lab #labChartCompare{display:block;width:100%;height:300px;touch-action:pan-y}'
+    + '#lab .cmp-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:14px;padding:0 13px;'
+    + 'background:transparent;border:1px solid rgba(226,190,96,.18);border-radius:12px;color:#ded3bb;font:inherit;font-size:12px;text-align:start}'
+    + '#lab .cmp-toggle .chev{margin-inline-start:auto;font-size:15px;color:#a89c86;transition:transform .18s ease}'
+    + '#lab .cmp-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}'
+    + '#lab .cmp-panel{margin-top:10px}'
+    + '#lab .lab-fit{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:11.5px;line-height:1.6;'
+    + 'background:rgba(224,106,90,.12);border:1px solid rgba(224,106,90,.42);color:#f0b4a6}'
+    + '#lab .lab-marks{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:#a89c86}'
+    + '#lab .mk{width:0;height:0;display:inline-block}'
+    + '#lab .mk.up{border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:6px solid #5fd08a}'
+    + '#lab .mk.dn{border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #e06a5a}'
     + '#lab .lab-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:#a89c86}'
     + '#lab .lab-legend span{display:inline-flex;align-items:center;gap:5px}'
     + '#lab .lab-legend i{width:10px;height:3px;border-radius:2px;display:block}'
@@ -245,18 +265,25 @@
     + '<button class="range" type="button" id="rTest"><span><b>Test</b><i id="rTestT">-</i></span><span class="r-ic" aria-hidden="true">›</span></button>'
     + '</div>'
     + '<div class="lab-actions">'
-    + '<button class="lab-btn primary" type="button" id="btnTest">TEST</button>'
-    + '<button class="lab-btn ghost" type="button" id="btnModel">Model</button>'
-    + '</div>'
+    + '<button class="lab-btn primary" type="button" id="btnTest">RUN</button>'
     + '</div>'
     + '<p class="lab-status" id="labStatus" role="status" aria-live="polite"></p>'
-    + '<div class="lab-chart"><canvas id="labChart"></canvas></div>'
+    + '<p class="lab-fit" id="labFit" hidden></p>'
+    + '<div class="lab-block"><div class="lab-chart"><canvas id="labChart"></canvas></div>'
+    + '<div class="lab-money" id="moneyTrain"><span class="lab-key"><i class="mk sq"></i>TRAIN</span><span>$1,000 → —</span></div>'
+    + '<div class="lab-money" id="moneyTest"><span class="lab-key"><i class="mk sq2"></i>TEST</span><span>$1,000 → —</span></div>'
+    + '<p class="lab-note" id="labNote"></p></div>'
+    + '<button class="cmp-toggle" type="button" id="cmpToggle" aria-expanded="false" aria-controls="cmpPanel">'
+    + 'Compare the three versions <span class="chev" aria-hidden="true">⌄</span></button>'
+    + '<div class="cmp-panel" id="cmpPanel" hidden>'
+    + '<div class="lab-chart"><canvas id="labChartCompare"></canvas></div>'
     + '<div class="lab-legend" id="labLegend"></div>'
-    + '<div class="lab-res" id="labRes" hidden></div>'
+    + '<div class="lab-res" id="labRes"></div>'
+    + '<button class="lab-btn ghost" type="button" id="btnModel" style="margin-top:10px;flex:1;width:100%">Model</button>'
+    + '</div>'
     + '<button class="log-toggle" type="button" id="logToggle" aria-expanded="false" aria-controls="labLog">'
     + '<span><b>Trade log</b><i id="logCount">—</i></span><span class="chev" aria-hidden="true">⌄</span></button>'
     + '<div class="lab-log" id="labLog" hidden></div>'
-    + '<p class="lab-note" id="labNote"></p>'
     + '<div class="sheet" id="labSheet"><div class="bd" data-close="1"></div><div class="card">'
     + '<h3 id="sheetTitle">Pick a range</h3>'
     + '<label for="dFrom">From</label><input type="date" id="dFrom">'
@@ -271,7 +298,11 @@
     rTest: document.getElementById('rTest'), rTestT: document.getElementById('rTestT'),
     test: document.getElementById('btnTest'), model: document.getElementById('btnModel'),
     logToggle: document.getElementById('logToggle'), logCount: document.getElementById('logCount'), status: document.getElementById('labStatus'),
-    canvas: document.getElementById('labChart'), legend: document.getElementById('labLegend'),
+    fit: document.getElementById('labFit'),
+    chart: document.getElementById('labChart'), cCompare: document.getElementById('labChartCompare'),
+    cmpToggle: document.getElementById('cmpToggle'), cmpPanel: document.getElementById('cmpPanel'),
+    moneyTrain: document.getElementById('moneyTrain'), moneyTest: document.getElementById('moneyTest'),
+    legend: document.getElementById('labLegend'),
     res: document.getElementById('labRes'), log: document.getElementById('labLog'),
     note: document.getElementById('labNote'), sheet: document.getElementById('labSheet'),
     sheetTitle: document.getElementById('sheetTitle'), dFrom: document.getElementById('dFrom'),
@@ -310,14 +341,6 @@
     if (days(from, to) < MIN_DAYS) { el.sheetNote.textContent = 'At least ' + MIN_DAYS + ' days.'; return; }
     if (to > today) { el.sheetNote.textContent = 'The end cannot be in the future.'; return; }
     if (from < FIRST_BAR) { el.sheetNote.textContent = 'Bitcoin data starts on ' + fmtDay(FIRST_BAR) + '.'; return; }
-    var other = editing === 'train' ? state.test : state.train;
-    var clash = !(to < other.from || from > other.to);
-    if (clash) {
-      el.sheetNote.textContent = editing === 'train'
-        ? 'The train range has to end before the test range starts.'
-        : 'The test range has to start after the train range ends.';
-      return;
-    }
     state[editing] = { from: from, to: to };
     state.params = null;
     state.result = null;
@@ -325,7 +348,7 @@
     paintRanges();
     renderResults();
     draw();
-    say('Ranges set. Run TEST.');
+    say('Ranges set. Run it.');
   }
   el.rTrain.addEventListener('click', function(){ openSheet('train'); });
   el.rTest.addEventListener('click', function(){ openSheet('test'); });
@@ -335,7 +358,8 @@
 
   /* ---------------- الداتا ---------------- */
   function needCandles(){
-    var from = state.train.from - B.WARMUP * DAY, to = state.test.to;
+    var from = Math.min(state.train.from, state.test.from) - B.WARMUP * DAY;
+    var to = Math.max(state.train.to, state.test.to);
     if (state.candles && state.candles.length) {
       var have = state.candles[0].t <= from && state.candles[state.candles.length - 1].t >= to - DAY;
       if (have) return Promise.resolve(state.candles);
@@ -366,127 +390,214 @@
   }
 
   /* ---------------- الرسم ---------------- */
-  var COL = { price: 'rgba(180,170,150,.5)', hold: '#cfc6b2', rule: '#d4af37', model: '#6fc3a8' };
+  var COL = { price: 'rgba(180,170,150,.5)', hold: '#cfc6b2', rule: '#d4af37', model: '#6fc3a8', wallet: '#5fd08a' };
+  var FONT = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
 
   function seriesOn(candles, from, to){ return candles.filter(function(k){ return k.t >= from && k.t <= to; }); }
 
-  function draw(){
-    var c = el.canvas;
-    if (!c) return;
-    var w = c.clientWidth || 320, h = c.clientHeight || 300;
+  function setup(c){
+    var w = c.clientWidth || 320, h = c.clientHeight || 190;
     var dpr = root.devicePixelRatio || 1;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     var ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
 
-    var all = state.candles || [];
-    var span = all.filter(function(k){ return k.t >= state.train.from && k.t <= state.test.to; });
-    if (span.length < 2) {
-      ctx.fillStyle = '#8d8271';
-      ctx.font = '12px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Run TEST to see the chart', w / 2, h / 2);
-      return;
+  function emptyNote(c, msg){
+    if (!c) return;
+    var s = setup(c);
+    s.ctx.fillStyle = '#8d8271';
+    s.ctx.font = '12px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    s.ctx.textAlign = 'center';
+    s.ctx.fillText(msg, s.w / 2, s.h / 2);
+  }
+
+  function dateLabels(ctx, t0, t1, w, padL, padR, h){
+    ctx.font = FONT; ctx.fillStyle = '#8d8271';
+    ctx.textAlign = 'left';
+    ctx.fillText(new Date(t0).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), padL, h - 6);
+    ctx.textAlign = 'right';
+    ctx.fillText(new Date(t1).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), w - padR, h - 6);
+  }
+
+  /* الشارت الواحد: السعر + محفظة TRAIN + محفظة TEST فوق بعض، بمحورين */
+  function drawOverlay(){
+    var c = el.chart;
+    if (!c) return;
+    var tr = state.train, te = state.test;
+    var t0Range = Math.min(tr.from, te.from), t1Range = Math.max(tr.to, te.to);
+    var span = seriesOn(state.candles || [], t0Range, t1Range);
+    if (span.length < 2) { emptyNote(c, 'Run it to see the chart'); return; }
+    var s = setup(c), ctx = s.ctx, w = s.w, h = s.h;
+    var padL = 10, padR = 56, padT = 24, padB = 22;
+    var t0 = span[0].t, t1 = span[span.length - 1].t || t0 + DAY;
+    var X = function(t){ return padL + (t - t0) / (t1 - t0) * (w - padL - padR); };
+    var res = state.result;
+
+    /* تظليل النافذتين زي v78 */
+    if (res) {
+      var xCut = X(Math.max(te.from, t0));
+      ctx.fillStyle = 'rgba(212,175,55,.07)';
+      ctx.fillRect(padL, padT, Math.max(0, xCut - padL), h - padT - padB);
+      ctx.fillStyle = 'rgba(95,208,138,.07)';
+      ctx.fillRect(xCut, padT, Math.max(0, (w - padR) - xCut), h - padT - padB);
+      ctx.strokeStyle = 'rgba(226,190,96,.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xCut, padT); ctx.lineTo(xCut, h - padB); ctx.stroke();
+      ctx.font = FONT;
+      ctx.fillStyle = 'rgba(226,190,96,.9)'; ctx.textAlign = 'left';
+      ctx.fillText('TRAIN', padL + 6, padT + 12);
+      ctx.fillStyle = 'rgba(143,214,168,.95)'; ctx.textAlign = 'right';
+      ctx.fillText('TEST', w - padR - 6, padT + 12);
     }
 
-    var padL = 8, padR = 46, padT = 22, padB = 22;
-    // لو الداتا بتبدأ بعد بداية التدريب، بنقص المحور على أول شمعة موجودة
-    var t0 = Math.max(state.train.from, span[0].t), t1 = state.test.to;
-    var X = function(t){ return padL + (t - t0) / (t1 - t0) * (w - padL - padR); };
-
-    // ظلّ النافذتين
-    var xTrainEnd = Math.max(padL, X(state.train.to)), xTestStart = X(state.test.from);
-    ctx.fillStyle = 'rgba(212,175,55,.07)';
-    ctx.fillRect(padL, padT, Math.max(0, xTrainEnd - padL), h - padT - padB);
-    ctx.fillStyle = 'rgba(111,195,168,.07)';
-    ctx.fillRect(xTestStart, padT, Math.max(0, (w - padR) - xTestStart), h - padT - padB);
-    ctx.font = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-    ctx.fillStyle = 'rgba(226,190,96,.75)';
-    ctx.textAlign = 'left';
-    ctx.fillText('Fitted here', padL + 4, padT + 12);
-    ctx.fillStyle = 'rgba(111,195,168,.8)';
-    var lab2 = state.result && state.result.cutoff ? 'Not seen · model trained to ' + new Date(state.result.cutoff).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : 'Not seen by the model';
-    ctx.fillText(lab2, Math.min(xTestStart + 4, w - padR - 150), padT + 12);
-
-    // سعر البيتكوين (محور يمين)
+    /* محور السعر (يمين) */
     var pmin = Infinity, pmax = -Infinity;
     span.forEach(function(k){ if (k.c < pmin) pmin = k.c; if (k.c > pmax) pmax = k.c; });
-    var pPad = (pmax - pmin) * 0.08 || 1;
-    pmin -= pPad; pmax += pPad;
+    var ppad = (pmax - pmin) * 0.08 || 1; pmin -= ppad; pmax += ppad;
     var Yp = function(v){ return padT + (pmax - v) / (pmax - pmin) * (h - padT - padB); };
     ctx.beginPath();
     span.forEach(function(k, i){ var x = X(k.t), y = Yp(k.c); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-    ctx.strokeStyle = COL.price; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = COL.price; ctx.lineWidth = 1.3; ctx.stroke();
 
-    // خطوط المحفظة (محور شمال)
-    var res = state.result;
-    var lines = [];
-    if (res) {
-      lines.push({ key: 'hold', name: 'Buy and hold', color: COL.hold, curve: res.hold.curve });
-      lines.push({ key: 'rule', name: 'Three-line rule', color: COL.rule, curve: res.test.curve });
-      if (res.model) lines.push({ key: 'model', name: res.model.name || 'Model', color: COL.model, curve: res.model.curve });
-    }
-    if (lines.length) {
+    /* محور المحفظة (شمال) + الخطين */
+    var curves = [];
+    if (res && res.trainCurve) curves.push({ curve: res.trainCurve, trades: res.train ? res.train.trades : null });
+    if (res && res.testCurve) curves.push({ curve: res.testCurve, trades: res.test ? res.test.trades : null });
+    if (curves.length) {
       var vmin = Infinity, vmax = -Infinity;
-      lines.forEach(function(L){ L.curve.forEach(function(p){ if (p.v < vmin) vmin = p.v; if (p.v > vmax) vmax = p.v; }); });
-      var vPad = (vmax - vmin) * 0.1 || 1;
-      vmin = Math.max(0, vmin - vPad); vmax += vPad;
+      curves.forEach(function(o){ o.curve.forEach(function(pt){ if (pt.v < vmin) vmin = pt.v; if (pt.v > vmax) vmax = pt.v; }); });
+      var vpad = (vmax - vmin) * 0.12 || 1;
+      vmin = Math.max(0, vmin - vpad); vmax += vpad;
       var Yv = function(v){ return padT + (vmax - v) / (vmax - vmin) * (h - padT - padB); };
 
-      // خط البداية $1,000
+      /* خط البداية $1,000 */
       if (vmin <= 1000 && vmax >= 1000) {
-        ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
+        ctx.save(); ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(padL, Yv(1000)); ctx.lineTo(w - padR, Yv(1000)); ctx.stroke(); ctx.restore();
       }
+      curves.forEach(function(o){
+        ctx.beginPath();
+        o.curve.forEach(function(pt, i){ var x = X(pt.t), y = Yv(pt.v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.strokeStyle = COL.wallet; ctx.lineWidth = 2.1; ctx.lineJoin = 'round'; ctx.stroke();
+        (o.trades || []).forEach(function(trade){
+          var px = X(trade.t), py = Yv(trade.v);
+          if (!isFinite(px) || !isFinite(py) || px < padL - 6 || px > w - padR + 6) return;
+          var up = trade.side === 'buy', r = 4.2;
+          ctx.beginPath();
+          if (up) { ctx.moveTo(px, py - r); ctx.lineTo(px - r, py + r * 0.8); ctx.lineTo(px + r, py + r * 0.8); }
+          else { ctx.moveTo(px, py + r); ctx.lineTo(px - r, py - r * 0.8); ctx.lineTo(px + r, py - r * 0.8); }
+          ctx.closePath();
+          ctx.fillStyle = up ? '#5fd08a' : '#e06a5a';
+          ctx.fill();
+        });
+      });
+      ctx.font = FONT; ctx.fillStyle = '#a89c86'; ctx.textAlign = 'left';
+      ctx.fillText(fmtMoney(vmax), padL, padT - 8);
+      ctx.fillText(fmtMoney(vmin), padL, h - padB - 2);
+    }
+
+    /* محور السعر أرقام (يمين) */
+    ctx.font = FONT; ctx.fillStyle = 'rgba(180,170,150,.75)'; ctx.textAlign = 'right';
+    ctx.fillText(fmtPrice(pmax), w - 4, padT - 8);
+    ctx.fillText(fmtPrice(pmin), w - 4, h - padB - 4);
+    dateLabels(ctx, t0, t1, w, padL, padR, h);
+  }
+
+  /* المقارنة (مخفية ورا التوجل): 3 محافظ على مدى الاختبار */
+  function drawCompare(){
+    var c = el.cCompare;
+    if (!c) return;
+    var span = seriesOn(state.candles || [], state.test.from, state.test.to);
+    if (span.length < 2) { emptyNote(c, 'Run it to see the chart'); return; }
+    var s = setup(c), ctx = s.ctx, w = s.w, h = s.h;
+    var padL = 10, padR = 56, padT = 18, padB = 22;
+    var t0 = span[0].t, t1 = span[span.length - 1].t || t0 + DAY;
+    var X = function(t){ return padL + (t - t0) / (t1 - t0) * (w - padL - padR); };
+    var lines = compareLines();
+    if (lines.length) {
+      var vmin = Infinity, vmax = -Infinity;
+      lines.forEach(function(L){ L.curve.forEach(function(pt){ if (pt.v < vmin) vmin = pt.v; if (pt.v > vmax) vmax = pt.v; }); });
+      var vpad = (vmax - vmin) * 0.1 || 1;
+      vmin = Math.max(0, vmin - vpad); vmax += vpad;
+      var Yv = function(v){ return padT + (vmax - v) / (vmax - vmin) * (h - padT - padB); };
       lines.forEach(function(L){
         ctx.beginPath();
-        L.curve.forEach(function(p, i){ var x = X(p.t), y = Yv(p.v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        L.curve.forEach(function(pt, i){ var x = X(pt.t), y = Yv(pt.v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
         ctx.strokeStyle = L.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
       });
-      // تسميات المحور الشمال (محفظة)
-      ctx.textAlign = 'left'; ctx.font = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-      ctx.fillStyle = '#a89c86';
-      ctx.fillText(fmtMoney(vmax), padL + 2, padT - 6);
-      ctx.fillText(fmtMoney(vmin), padL + 2, h - padB + 12);
+      ctx.font = FONT; ctx.fillStyle = '#a89c86'; ctx.textAlign = 'left';
+      ctx.fillText(fmtMoney(vmax), padL, padT - 4);
+      ctx.fillText(fmtMoney(vmin), padL, h - padB + 12);
     }
-    // تسميات المحور اليمين (سعر)
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(180,170,150,.75)';
-    ctx.fillText(fmtPrice(pmax), w - 4, padT - 6);
-    ctx.fillText(fmtPrice(pmin), w - 4, h - padB - 4);
-
-    // تواريخ تحت
-    ctx.textAlign = 'left'; ctx.fillStyle = '#8d8271';
-    var d = new Date(t0);
-    ctx.fillText(d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), padL, h - 6);
-    ctx.textAlign = 'right';
-    d = new Date(t1);
-    ctx.fillText(d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), w - padR, h - 6);
-
+    dateLabels(ctx, t0, t1, w, padL, padR, h);
     paintLegend(lines);
   }
 
+  function compareLines(){
+    var r = state.result, lines = [];
+    if (!r) return lines;
+    lines.push({ key: 'hold', name: 'Buy and hold', color: COL.hold, curve: r.hold.curve });
+    lines.push({ key: 'rule', name: 'Three-line rule', color: COL.rule, curve: r.test.curve });
+    if (r.model) lines.push({ key: 'model', name: r.model.name || 'Model', color: COL.model, curve: r.model.curve });
+    return lines;
+  }
+
+  function draw(){
+    drawOverlay();
+    if (el.cmpToggle && el.cmpToggle.getAttribute('aria-expanded') === 'true') drawCompare();
+  }
+
   function paintLegend(lines){
+    if (!el.legend) return;
     var parts = ['<span><i style="background:' + COL.price + '"></i>BTC price</span>'];
-    lines.forEach(function(L){ parts.push('<span><i style="background:' + L.color + '"></i>' + L.name + '</span>'); });
+    (lines || []).forEach(function(L){ parts.push('<span><i style="background:' + L.color + '"></i>' + L.name + '</span>'); });
     if (state.result && !state.result.model) parts.push('<span style="color:#8d8271">Model: research, not loaded</span>');
     el.legend.innerHTML = parts.join('');
   }
 
   /* ---------------- النتائج ---------------- */
+  function moneyLine(el2, final, trades){
+    if (!el2) return;
+    var nBuy = 0, nSell = 0;
+    (trades || []).forEach(function(t){ if (t.side === 'buy') nBuy++; else nSell++; });
+    el2.innerHTML = '<span><b>' + fmtMoney(1000) + ' → ' + (final == null ? '—' : fmtMoney(final)) + '</b></span>'
+      + (trades && trades.length
+        ? '<span class="lab-marks"><i class="mk up"></i>' + nBuy + ' buys <i class="mk dn"></i>' + nSell + ' sells</span>'
+        : '');
+  }
+
   function row(name, r, note){
     return '<div class="lab-row"><div><b>' + name + '</b><div class="m">' + note + '</div></div>'
       + '<div><div class="v">' + fmtMoney(r.final) + '</div>'
       + '<div class="m" style="text-align:end">' + pct(r.pct) + ' · max DD ' + r.maxDD.toFixed(1) + '%</div></div></div>';
   }
+
   function renderResults(){
     var r = state.result;
-    if (!r) { el.res.hidden = true; el.res.innerHTML = ''; el.log.hidden = true; el.logCount.textContent = '—'; el.logToggle.setAttribute('aria-expanded', 'false'); return; }
-    el.res.hidden = false;
-    el.res.innerHTML = row('Buy and hold', r.hold, 'Holds BTC for the whole test range · fees ' + fmtMoney(r.hold.fees))
-      + row('Three-line rule', r.test, 'SMA 50 / 100 / 200 · ' + r.test.trades.length + ' trades · fees ' + fmtMoney(r.test.fees))
-      + (r.model ? row(r.model.name || 'Model', r.model, 'Trained to ' + fmtDay(r.cutoff) + ' · ' + r.model.trades.length + ' trades · fees ' + fmtMoney(r.model.fees)) : '');
+    if (!r) {
+      if (el.res) el.res.innerHTML = '';
+      if (el.legend) el.legend.innerHTML = '';
+      moneyLine(el.moneyTrain, null, null); moneyLine(el.moneyTest, null, null);
+      if (el.note) el.note.textContent = '';
+      if (el.fit) { el.fit.hidden = true; el.fit.textContent = ''; }
+      el.log.hidden = true; el.logCount.textContent = '—'; el.logToggle.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    moneyLine(el.moneyTrain, r.train ? r.train.final : null, r.train ? r.train.trades : null);
+    moneyLine(el.moneyTest, r.test.final, r.test.trades);
+    if (el.note) el.note.textContent = 'The TEST run starts again at $1,000 — the step at the boundary is a fresh start, not a loss.';
+    if (el.fit) {
+      if (r.overlap) { el.fit.hidden = false; el.fit.textContent = 'This range was used in training, so the figure is a fit, not a test.'; }
+      else { el.fit.hidden = true; el.fit.textContent = ''; }
+    }
+    if (el.res) {
+      el.res.innerHTML = row('Buy and hold', r.hold, 'Holds BTC for the whole test range · fees ' + fmtMoney(r.hold.fees))
+        + row('Three-line rule', r.test, 'SMA 50 / 100 / 200 · ' + r.test.trades.length + ' trades · fees ' + fmtMoney(r.test.fees))
+        + (r.model ? row(r.model.name || 'Model', r.model, 'Trained to ' + fmtDay(r.cutoff) + ' · ' + r.model.trades.length + ' trades · fees ' + fmtMoney(r.model.fees)) : '');
+    }
+    paintLegend(compareLines());
   }
 
   /* ---------------- سجل الصفقات ---------------- */
@@ -556,11 +667,12 @@
   function doTest(){
     if (state.busy) return;
     setBusy(true);
-    say('Loading data and testing…');
+    say('Loading data…');
     needCandles().then(function(all){
       if (!B.warmedUp(all, state.test.from)) throw new Error('warmup');
+      var testRes = B.runRule(all, state.test.from, state.test.to);
+      var trainRes = B.warmedUp(all, state.train.from) ? B.runRule(all, state.train.from, state.train.to) : null;
       var hold = B.runHold(all, state.test.from, state.test.to);
-      var rule = B.runRule(all, state.test.from, state.test.to);
       var pick = pickModel(state.bank, state.test.from);
       var model = null;
       if (pick) {
@@ -569,17 +681,24 @@
         model = { name: 'Model (to ' + new Date(pick.end).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) + ')', curve: mr.curve, trades: mr.trades, final: mr.final, pct: mr.pct, maxDD: mr.maxDD, fees: mr.fees };
       }
       state.modelPick = pick;
-      state.result = { hold: hold, test: rule, model: model, cutoff: pick ? pick.end : null };
+      var overlap = !(state.test.to < state.train.from || state.test.from > state.train.to);
+      state.result = {
+        hold: hold, test: testRes, train: trainRes,
+        testCurve: testRes.curve, trainCurve: trainRes ? trainRes.curve : null,
+        model: model, cutoff: pick ? pick.end : null, overlap: overlap
+      };
       setBusy(false);
       renderResults();
       draw();
-      el.logCount.textContent = rule.trades.length + ' trades · rule';
+      if (el.cmpToggle.getAttribute('aria-expanded') === 'true') drawCompare();
+      el.logCount.textContent = testRes.trades.length + ' trades';
       if (el.logToggle.getAttribute('aria-expanded') === 'true') renderLog(); else el.log.hidden = true;
       var tag = state.offline ? 'Offline · data saved ' + fmtDay(state.savedAt) : 'Market data';
-      say(tag + ' · tested on ' + fmtDay(state.test.from) + ' → ' + fmtDay(state.test.to)
-        + (pick ? ' · model trained to ' + fmtDay(pick.end) : ' · no model before this window'));
-      el.note.textContent = 'The rule uses SMA 50/100/200 and needs no training. The model was trained up to '
-        + (pick ? fmtDay(pick.end) : '—') + ', before this window started, so it never saw these days.';
+      say(tag + ' · TRAIN ' + fmtDay(state.train.from) + ' → ' + fmtDay(state.train.to)
+        + ' · TEST ' + fmtDay(state.test.from) + ' → ' + fmtDay(state.test.to));
+      el.note.textContent = trainRes
+        ? 'The TEST run starts again at $1,000 — the step at the boundary is a fresh start, not a loss.'
+        : 'The TRAIN range starts too early for the moving averages to have 200 days behind them, so only the TEST wallet is shown.';
       snd('confirm');
     }).catch(function(err){
       setBusy(false);
@@ -587,12 +706,22 @@
       var msg = err && err.message === 'offline'
         ? 'No connection and nothing saved for this range yet. Connect once to load it.'
         : err && err.message === 'warmup'
-          ? 'This test window starts too early: the rule needs 200 days of history before it.'
+          ? 'The TEST range starts too early: it needs 200 days of history before it.'
           : 'Not enough data for this range. Try a longer one.';
       say(msg, true);
       snd('error');
     });
   }
+
+  function setCompare(open){
+    el.cmpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    el.cmpPanel.hidden = !open;
+    if (open) { renderResults(); drawCompare(); }
+  }
+  el.cmpToggle.addEventListener('click', function(){
+    setCompare(el.cmpToggle.getAttribute('aria-expanded') !== 'true');
+    snd('nav');
+  });
 
   el.test.addEventListener('click', doTest);
   el.model.addEventListener('click', showModel);
@@ -614,7 +743,7 @@
     state.modelPick = pickModel(bank, state.test.from);
     if (!bank) el.note.textContent = 'Model bank is not available offline yet — the model line stays missing until the page loads it once.';
   });
-  say('Pick the two ranges, then TEST. TRAIN only picks the moving averages on the train range.');
+  say('Pick the two ranges, then run it.');
   draw();
-  root.iaLab = { state: state, draw: draw, test: doTest, model: showModel, log: renderLog, openLog: setLogOpen };
+  root.iaLab = { state: state, draw: draw, test: doTest, model: showModel, log: renderLog, openLog: setLogOpen, compare: setCompare };
 })(typeof window !== 'undefined' ? window : globalThis);

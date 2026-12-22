@@ -26,30 +26,39 @@ test('المختبر: سطر «مفيش فلوس حقيقية ومفيش مفا�
   assert.match(lab, /no exchange keys/i);
 });
 
-test('المختبر: مدى تدريب ومدى اختبار، ومنع التداخل', () => {
+test('المختبر: أي مدى تدريب وأي مدى اختبار — مفيش ترتيب إجباري (v79)', () => {
   const lab = read('lab.js');
   assert.match(lab, /train: \{ from:/);
   assert.match(lab, /test: \{ from:/);
-  assert.match(lab, /has to end before the test range starts/, 'مفيش منع لتداخل التدريب مع الاختبار');
-  assert.match(lab, /has to start after the train range ends/, 'مفيش منع لبداية الاختبار قبل نهاية التدريب');
   assert.match(lab, /MIN_DAYS/);
+  // الترتيب الإجباري اتشال: مفيش رسالة «لازم التدريب يخلص قبل الاختبار»
+  assert.doesNotMatch(lab, /has to end before the test range starts/, 'لسه فيه منع تداخل');
+  assert.doesNotMatch(lab, /has to start after the train range ends/, 'لسه فيه منع تداخل');
+  // والصدق اتحوّل لسطر واحد في النتيجة لما يحصل تداخل
+  assert.match(lab, /overlap/, 'مفيش حساب للتداخل');
+  assert.match(lab, /was used in training, so the figure is a fit, not a test/, 'مفيش سطر fit مش test');
 });
 
-test('المختبر: الموديل «selected» مش «trained» في الكلام', () => {
+test('المختبر: شارت واحد فيه السعر والمحفظتين فوق بعض (v79)', () => {
   const lab = read('lab.js');
-  assert.match(lab, /function pickModel\(/, 'مفيش اختيار للموديل من البنك');
-  assert.match(lab, /end < testFrom/, 'الاختيار مش مشروط بأن التدريب يخلص قبل الاختبار');
-  assert.match(lab, /selected, not trained/, 'الواجهة مش بتقول إنه اختيار مش تدريب');
-  assert.doesNotMatch(lab, /train\(\)/, 'لسه فيه تدريب في المتصفح');
+  assert.match(lab, /id="labChart"/, 'مفيش الشارت');
+  assert.doesNotMatch(lab, /id="labChartPrice"/, 'لسه فيه شارت سعر منفصل');
+  assert.match(lab, /function drawOverlay\(/, 'مفيش رسم فوق بعض');
+  assert.match(lab, /'TRAIN'/, 'مفيش لافتة TRAIN على الشارت');
+  assert.match(lab, /'TEST'/, 'مفيش لافتة TEST على الشارت');
+  assert.match(lab, /Compare the three versions/);
+  assert.match(lab, /id="cmpPanel" hidden/, 'المقارنة مش مقفولة في الأول');
+  assert.match(lab, /COL = \{[^}]*wallet: '#5fd08a'/, 'خط المحفظة مش أخضر');
+  assert.match(lab, /'#5fd08a' : '#e06a5a'/, 'مفيش مثلثات شراء/بيع');
+  assert.match(lab, /starts again at \$1,000/, 'مفيش توضيح لخطوة البداية عند الحد');
 });
 
-test('المختبر: الشارت بيرسم 3 خطوط وتظليل النافذتين', () => {
+test('المختبر: المقارنة لسه بترسم 3 خطوط (ورا التوجل)', () => {
   const lab = read('lab.js');
-  assert.match(lab, /Fitted here/);
-  assert.match(lab, /Not seen/);
-  assert.match(lab, /lines\.push\(\{ key: 'hold'/);
-  assert.match(lab, /lines\.push\(\{ key: 'rule'/);
-  assert.match(lab, /res\.model/);
+  assert.match(lab, /function compareLines\(/, 'مفيش بناء لخطوط المقارنة');
+  assert.match(lab, /key: 'hold'/);
+  assert.match(lab, /key: 'rule'/);
+  assert.match(lab, /r\.model/);
 });
 
 test('المختبر: سجل الصفقات disclosure بيفتح ويقفل', () => {
