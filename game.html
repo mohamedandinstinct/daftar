@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>وحش الطريق — IA</title>
+<title>Road Beast — IA</title>
 <meta name="theme-color" content="#030304">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -60,7 +60,7 @@
   .chip.score b{color:var(--accent)}
   .chip b small{font-size:10px; font-weight:600; color:var(--muted); margin-inline-start:2px}
   #hearts{letter-spacing:1px; white-space:nowrap; display:block}
-  /* .chip span بيعمل display:block للنص الصغير — القلوب لازم تفضل في سطر واحد */
+  /* .chip span بيعمل display:block للنص الصغير — Hearts لازم تفضل في سطر واحد */
   #hearts span{display:inline; font-size:inherit; color:inherit}
   #hearts .h-full{color:var(--accent2)}
   #hearts .h-empty{color:transparent; -webkit-text-stroke:1.2px rgba(168,156,134,.6)}
@@ -97,7 +97,7 @@
   }
   .punch:active{transform:scale(.94)}
 
-  /* مؤشر الميل + «اضبط» */
+  /* مؤشر الميل + «Calibrate» */
   .tiltbox{position:absolute; top:8px; inset-inline-end:8px; display:flex; align-items:center; gap:8px}
   .tilt-track{width:76px; height:8px; border-radius:99px; background:rgba(3,3,4,.65);
     border:1px solid rgba(226,190,96,.3); position:relative; overflow:hidden}
@@ -172,40 +172,40 @@
 <header>
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="title">
-    <h1>وحش الطريق</h1>
-    <p>مايل بتليفونك، جنّب العربيات، واخبط اللي جنبك</p>
+    <h1>Road Beast</h1>
+    <p>Tilt your phone, dodge the traffic, punch who is next to you</p>
   </div>
 </header>
 
 <div class="hud">
-  <div class="chip score"><span>النقاط</span><b id="score">0</b></div>
-  <div class="chip"><span>السرعة</span><b><span id="speed">0</span><small>كم/س</small></b></div>
-  <div class="chip"><span>القلوب</span><b id="hearts">♥♥♥</b></div>
+  <div class="chip score"><span>Score</span><b id="score">0</b></div>
+  <div class="chip"><span>Speed</span><b><span id="speed">0</span><small>km/h</small></b></div>
+  <div class="chip"><span>Hearts</span><b id="hearts">♥♥♥</b></div>
 </div>
 
 <div id="stage">
   <canvas id="game"></canvas>
 
   <div class="tiltbox" id="tiltBox" hidden>
-    <button class="mini" id="btnPerm" type="button">اسمح بالميل</button>
-    <button class="mini" id="btnCal" type="button" hidden>اضبط</button>
+    <button class="mini" id="btnPerm" type="button">Allow tilt</button>
+    <button class="mini" id="btnCal" type="button" hidden>Calibrate</button>
     <div class="tilt-track" id="tiltTrack" aria-hidden="true" hidden><span class="tilt-dot" id="tiltDot"></span></div>
   </div>
 
   <div class="ctl">
-    <button class="ctl-btn" id="btnLeft" type="button" aria-label="شمال">‹</button>
-    <button class="ctl-btn" id="btnRight" type="button" aria-label="يمين">›</button>
+    <button class="ctl-btn" id="btnLeft" type="button" aria-label="Left">‹</button>
+    <button class="ctl-btn" id="btnRight" type="button" aria-label="Right">›</button>
   </div>
-  <button class="punch" id="btnPunch" type="button" hidden>لكمة</button>
+  <button class="punch" id="btnPunch" type="button" hidden>Punch</button>
 
   <div class="overlay" id="overlay">
-    <h2 id="ovTitle">وحش الطريق</h2>
-    <p id="ovText">إنت على موتوسيكل والطريق بيجري. مايل التليفون يمين وشمال عشان تلف، جنّب العربيات، واخبط اللي جنبك.</p>
+    <h2 id="ovTitle">Road Beast</h2>
+    <p id="ovText">You are on a bike and the road is flying. Tilt your phone to lean, dodge the cars, and punch the riders next to you.</p>
     <div class="big" id="ovScore" hidden>0</div>
     <div class="sub" id="ovSub" hidden></div>
     <div class="ov-actions">
-      <button class="btn" id="ovBtn" type="button">ابدأ</button>
-      <button class="btn ghost" id="permBtn" type="button" hidden>اسمح بالميل</button>
+      <button class="btn" id="ovBtn" type="button">Start</button>
+      <button class="btn ghost" id="permBtn" type="button" hidden>Allow tilt</button>
       <p class="perm-note" id="permNote" hidden></p>
     </div>
   </div>

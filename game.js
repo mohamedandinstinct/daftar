@@ -1,8 +1,8 @@
-/* IA — «وحش الطريق»: سباق موتوسيكلات بمنظر من ورا الدراجة.
+/* IA — «Road Beast»: سباق موتوسيكلات بمنظر من ورا الدراجة.
    الطريق بيتحسب بإسقاط بسيط (pseudo-3D) على canvas، من غير صور ولا مكتبات،
    وبيشتغل أوفلاين لأن الـservice worker بيخزن الملفات.
    الميل من DeviceOrientationEvent، وفيه أسهم لمس بديلة بتشتغل من غير أي إذن.
-   المنطق الصافي (الميل، السرعة، الانحناء، المدى) في motocore.js. */
+   المنطق الصافي (الميل، Speed، الانحناء، المدى) في motocore.js. */
 (function () {
   'use strict';
 
@@ -116,19 +116,22 @@
     roadPts.length = 0;
     var X = 0, hd = 0, prevD = 0;
     var pX = playerX * ROAD_HALF;
+    var camH = C.hillAt(distance - CAM_BACK);
     for (var i = 0; i < SAMPLES; i++) {
       var f = i / (SAMPLES - 1);
       var d = Z_NEAR * Math.pow(Z_FAR / Z_NEAR, f);
       var ds = d - prevD;
       prevD = d;
-      hd += C.curveAt(distance - CAM_BACK + d) * CURVE_K * ds;
+      var s0 = distance - CAM_BACK + d;
+      hd += C.curveAt(s0) * CURVE_K * ds;
       X += hd * ds;
-      var s = focal / d;
+      var sc = focal / d;
+      var h = C.hillAt(s0) - camH;
       roadPts.push({
-        d: d, X: X, s: s,
-        x: cx + (X - pX) * s,
-        y: horizon + CAM_H * s,
-        w: ROAD_HALF * s
+        d: d, X: X, s: sc, h: h,
+        x: cx + (X - pX) * sc,
+        y: horizon + (CAM_H - h) * sc,
+        w: ROAD_HALF * sc
       });
     }
   }
@@ -140,7 +143,7 @@
     var a = roadPts[i - 1], b = roadPts[i];
     var k = (dz - a.d) / (b.d - a.d || 1);
     k = k < 0 ? 0 : (k > 1 ? 1 : k);
-    return { X: a.X + (b.X - a.X) * k, s: focal / dz };
+    return { X: a.X + (b.X - a.X) * k, h: a.h + (b.h - a.h) * k, s: focal / dz };
   }
   function project(dz, lateral) {
     var dCam = dz + CAM_BACK;
@@ -149,7 +152,7 @@
     var s = focal / dCam;
     return {
       x: cx + (r.X + lateral * ROAD_HALF - playerX * ROAD_HALF) * s,
-      y: horizon + CAM_H * s,
+      y: horizon + (CAM_H - r.h) * s,
       s: s
     };
   }
@@ -180,76 +183,194 @@
     }
   }
 
+  var CLOUDS = null, SKYLINE = null;
+  function seedScenery() {
+    CLOUDS = []; SKYLINE = [];
+    var seed = 987654321;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed % 100000) / 100000; }
+    for (var i = 0; i < 9; i++) CLOUDS.push({ x: rnd(), y: 0.10 + rnd() * 0.44, w: 0.16 + rnd() * 0.30, a: 0.04 + rnd() * 0.07 });
+    for (var j = 0; j < 26; j++) SKYLINE.push({ x: j / 26 + rnd() * 0.012, w: 0.018 + rnd() * 0.030, h: 0.25 + rnd() * 0.85 });
+  }
+
   function renderRoad() {
     ctx.globalAlpha = 1;
+    if (!STARS) seedStars();
+    if (!CLOUDS) seedScenery();
+
+    var sunX = cx + Math.sin(distance / 2400) * W * 0.22;
+    var sunY = horizon - H * 0.07;
+
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, horizon + 2);
-    if (!STARS) seedStars();
-    ctx.fillStyle = 'rgba(226,190,96,.20)';
+
+    var g = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.45);
+    g.addColorStop(0, 'rgba(226,190,96,.20)');
+    g.addColorStop(0.35, 'rgba(170,110,55,.09)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, horizon + 2);
+
     for (var st = 0; st < STARS.length; st++) {
       var s2 = STARS[st];
-      ctx.fillRect(s2.x * W, s2.y * (horizon - 12), s2.r, s2.r);
-    }
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, horizon, W, H - horizon);
-    drawHills(distance * 0.55, 30, horizon + 2, '#111116');
-    drawHills(distance * 1.15, 17, horizon + 3, '#0b0b0f');
-    ctx.fillStyle = 'rgba(226,190,96,.10)';
-    ctx.fillRect(0, horizon - 1, W, 2);
-
-    for (var i = SAMPLES - 1; i > 0; i--) {
-      var a = roadPts[i], b = roadPts[i - 1];
-      var fade = C.clamp(1 - (a.d - 24) / 150, 0.10, 1);
-      ctx.globalAlpha = fade;
-      var seg = Math.floor(a.d / 7) % 2;
-      if (seg) { ctx.fillStyle = '#0f0f0d'; ctx.fillRect(0, a.y, W, Math.max(1, b.y - a.y + 1)); }
-
-      ctx.fillStyle = seg ? '#232019' : '#1f1c17';
-      quad(b.x - b.w, b.y, b.x + b.w, b.y, a.x + a.w, a.y, a.x - a.w, a.y);
-
-      var rw = b.w * 0.085, rw2 = a.w * 0.085;
-      ctx.fillStyle = seg ? '#4a3c16' : '#1c1913';
-      quad(b.x - b.w, b.y, b.x - b.w + rw, b.y, a.x - a.w + rw2, a.y, a.x - a.w, a.y);
-      quad(b.x + b.w - rw, b.y, b.x + b.w, b.y, a.x + a.w, a.y, a.x + a.w - rw2, a.y);
-
-      if (seg) {
-        ctx.fillStyle = 'rgba(240,223,174,.55)';
-        quad(b.x - b.w * 0.018, b.y, b.x + b.w * 0.018, b.y, a.x + a.w * 0.018, a.y, a.x - a.w * 0.018, a.y);
-      }
-      ctx.fillStyle = 'rgba(226,190,96,.18)';
-      quad(b.x - b.w * 0.985, b.y, b.x - b.w * 0.955, b.y, a.x - a.w * 0.955, a.y, a.x - a.w * 0.985, a.y);
-      quad(b.x + b.w * 0.955, b.y, b.x + b.w * 0.985, b.y, a.x + a.w * 0.985, a.y, a.x + a.w * 0.955, a.y);
+      ctx.globalAlpha = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.7 + s2.x * 30))) * 0.9;
+      ctx.fillStyle = '#f0e8d6';
+      ctx.fillRect(s2.x * W, s2.y * (horizon - 16), s2.r, s2.r);
     }
     ctx.globalAlpha = 1;
+
+    for (var c = 0; c < CLOUDS.length; c++) {
+      var cl = CLOUDS[c];
+      var cxp = ((cl.x + distance / 9000) % 1) * W;
+      ctx.fillStyle = 'rgba(226,190,96,' + cl.a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(cxp, cl.y * horizon, cl.w * W, Math.max(2, H * 0.011), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    var sunR = Math.max(10, H * 0.05);
+    var sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+    sg.addColorStop(0, 'rgba(255,238,186,.95)');
+    sg.addColorStop(0.55, 'rgba(226,190,96,.72)');
+    sg.addColorStop(1, 'rgba(226,190,96,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
+
+    for (var k = 0; k < SKYLINE.length; k++) {
+      var b = SKYLINE[k];
+      var bw = b.w * W, bh = b.h * H * 0.055;
+      var bx = ((b.x + distance / 26000) % 1) * W;
+      ctx.fillStyle = 'rgba(15,14,17,.94)';
+      ctx.fillRect(bx, horizon - bh, bw, bh);
+      ctx.fillStyle = 'rgba(226,190,96,.12)';
+      ctx.fillRect(bx + bw * 0.32, horizon - bh * 0.72, Math.max(1, bw * 0.16), Math.max(1, bh * 0.10));
+    }
+
+    ctx.fillStyle = groundGrad;
+    ctx.fillRect(0, horizon, W, H - horizon);
+    drawHills(distance * 0.55, 30, horizon + 2, '#12121a');
+    drawHills(distance * 1.15, 17, horizon + 3, '#0b0b0f');
+    ctx.fillStyle = 'rgba(226,190,96,.14)';
+    ctx.fillRect(0, horizon - 1, W, 1.5);
+
+    for (var i = SAMPLES - 1; i > 0; i--) {
+      var a = roadPts[i], bb = roadPts[i - 1];
+      var fog = C.clamp(1 - (a.d - 26) / 150, 0.08, 1);
+      ctx.globalAlpha = fog;
+      var seg = Math.floor((a.d + distance) / 7) % 2;
+
+      ctx.fillStyle = seg ? '#2b261d' : '#221e18';
+      quad(bb.x - bb.w, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x - a.w, a.y);
+
+      ctx.fillStyle = seg ? '#5a4a1d' : '#221e17';
+      var rw = bb.w * 0.085, rw2 = a.w * 0.085;
+      quad(bb.x - bb.w, bb.y, bb.x - bb.w + rw, bb.y, a.x - a.w + rw2, a.y, a.x - a.w, a.y);
+      quad(bb.x + bb.w - rw, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x + a.w - rw2, a.y);
+
+      if (seg) {
+        ctx.fillStyle = 'rgba(244,230,190,.62)';
+        quad(bb.x - bb.w * 0.020, bb.y, bb.x + bb.w * 0.020, bb.y, a.x + a.w * 0.020, a.y, a.x - a.w * 0.020, a.y);
+      }
+      ctx.fillStyle = 'rgba(226,190,96,.22)';
+      quad(bb.x - bb.w * 0.985, bb.y, bb.x - bb.w * 0.952, bb.y, a.x - a.w * 0.952, a.y, a.x - a.w * 0.985, a.y);
+      quad(bb.x + bb.w * 0.952, bb.y, bb.x + bb.w * 0.985, bb.y, a.x + a.w * 0.985, a.y, a.x + a.w * 0.952, a.y);
+
+      var wpos = distance + a.d;
+      var pi = Math.floor(wpos / 13);
+      var frac = wpos / 13 - pi;
+      if (frac < 0.30 && a.d < 158) {
+        var side = (pi % 2) ? 1 : -1;
+        var px = a.x + side * a.w * 1.20;
+        var ph = Math.max(2, a.s * 0.60);
+        var pw = Math.max(1.2, a.s * 0.035);
+        ctx.fillStyle = 'rgba(18,16,14,.95)';
+        ctx.fillRect(px - pw, a.y - ph, pw * 2, ph);
+        ctx.fillStyle = 'rgba(226,190,96,.9)';
+        ctx.fillRect(px - pw, a.y - ph, pw * 2, Math.max(1, ph * 0.18));
+      }
+      var ti = Math.floor(wpos / 29);
+      var tf = wpos / 29 - ti;
+      if (tf < 0.5 && a.d < 130 && ti % 2 === 0) {
+        var tside = (ti % 4 === 0) ? -1 : 1;
+        var tx = a.x + tside * a.w * 1.75;
+        var th = Math.max(3, a.s * 2.3);
+        ctx.fillStyle = 'rgba(10,12,10,.92)';
+        ctx.beginPath();
+        ctx.moveTo(tx, a.y - th);
+        ctx.lineTo(tx - th * 0.30, a.y - th * 0.30);
+        ctx.lineTo(tx + th * 0.30, a.y - th * 0.30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(tx - th * 0.045, a.y - th * 0.42, th * 0.09, th * 0.42);
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    /* لمعة الأسفلت تحت الدراجة: بيدي إحساس إن الطريق مستمر لآخر الشاشة */
+    var sheen = ctx.createLinearGradient(0, H * 0.62, 0, H);
+    sheen.addColorStop(0, 'rgba(226,190,96,0)');
+    sheen.addColorStop(0.45, 'rgba(226,190,96,.05)');
+    sheen.addColorStop(1, 'rgba(10,10,11,.55)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, H * 0.62, W, H * 0.38);
   }
 
   /* ---------- العربيات والخصوم ---------- */
   function drawCar(p, obj) {
-    var w = 1.9 * p.s, h = 1.45 * p.s;
+    var type = obj.ctype || 'sedan';
+    var wm = type === 'truck' ? 2.7 : (type === 'van' ? 2.15 : 1.92);
+    var hm = type === 'truck' ? 3.1 : (type === 'van' ? 2.05 : 1.45);
+    var w = wm * p.s, h = hm * p.s;
     if (w < 2.5) return;
     var x = p.x - w / 2, y = p.y - h;
-    ctx.fillStyle = 'rgba(0,0,0,.45)';
+
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y, w * 0.55, Math.max(1.5, h * 0.09), 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y, w * 0.58, Math.max(1.5, h * 0.075), 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#0b0b0b';
-    roundRect(x + w * 0.01, y + h * 0.60, w * 0.15, h * 0.32, w * 0.04);
-    roundRect(x + w * 0.84, y + h * 0.60, w * 0.15, h * 0.32, w * 0.04);
-    ctx.fillStyle = obj.color;
-    roundRect(x, y + h * 0.30, w, h * 0.58, w * 0.10);
-    ctx.fillStyle = 'rgba(8,8,10,.84)';
-    roundRect(x + w * 0.12, y + h * 0.10, w * 0.76, h * 0.34, w * 0.07);
-    ctx.fillStyle = 'rgba(226,190,96,.10)';
-    roundRect(x + w * 0.16, y + h * 0.14, w * 0.68, h * 0.09, w * 0.04);
-    ctx.fillStyle = '#e0786a';
-    roundRect(x + w * 0.07, y + h * 0.70, w * 0.21, h * 0.11, w * 0.03);
-    roundRect(x + w * 0.72, y + h * 0.70, w * 0.21, h * 0.11, w * 0.03);
+
+    ctx.save();
+    if (obj.roll) { ctx.translate(p.x, p.y); ctx.rotate(obj.roll); ctx.translate(-p.x, -p.y); }
+
+    ctx.fillStyle = '#0a0a0b';
+    roundRect(x + w * 0.005, y + h * 0.62, w * 0.16, h * 0.34, w * 0.04);
+    roundRect(x + w * 0.835, y + h * 0.62, w * 0.16, h * 0.34, w * 0.04);
+
+    if (type === 'truck') {
+      ctx.fillStyle = '#1b1916';
+      roundRect(x + w * 0.05, y + h * 0.26, w * 0.90, h * 0.48, w * 0.04);
+      ctx.fillStyle = 'rgba(226,190,96,.10)';
+      roundRect(x + w * 0.10, y + h * 0.34, w * 0.80, h * 0.10, w * 0.03);
+      ctx.fillStyle = obj.color;
+      roundRect(x + w * 0.01, y + h * 0.74, w * 0.98, h * 0.20, w * 0.03);
+    } else {
+      ctx.fillStyle = obj.color;
+      roundRect(x, y + h * 0.30, w, h * 0.58, w * 0.10);
+      ctx.fillStyle = 'rgba(8,8,10,.88)';
+      roundRect(x + w * 0.12, y + h * 0.08, w * 0.76, h * 0.36, w * 0.07);
+      ctx.fillStyle = 'rgba(226,190,96,.14)';
+      roundRect(x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.08, w * 0.03);
+      ctx.fillStyle = 'rgba(255,255,255,.06)';
+      roundRect(x + w * 0.05, y + h * 0.33, w * 0.90, h * 0.07, w * 0.03);
+    }
+
+    var lg = ctx.createRadialGradient(p.x, y + h * 0.74, 0, p.x, y + h * 0.74, w * 0.75);
+    lg.addColorStop(0, 'rgba(224,90,74,.30)');
+    lg.addColorStop(1, 'rgba(224,90,74,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(x - w * 0.3, y + h * 0.55, w * 1.6, h * 0.35);
+
+    ctx.fillStyle = '#ff6a52';
+    roundRect(x + w * 0.06, y + h * 0.70, w * 0.24, h * 0.12, w * 0.03);
+    roundRect(x + w * 0.70, y + h * 0.70, w * 0.24, h * 0.12, w * 0.03);
+    ctx.fillStyle = 'rgba(240,232,214,.5)';
+    roundRect(x + w * 0.40, y + h * 0.84, w * 0.20, h * 0.06, w * 0.02);
+    ctx.restore();
   }
 
   function drawRival(p, obj) {
     var h = 1.8 * p.s, w = 0.95 * p.s;
     if (h < 5) return;
-    var lean = obj.state === 'hit' ? (obj.hitDir || 1) * 0.6 : Math.sin(obj.z * 0.6 + obj.seed) * 0.06;
+    var lean = obj.state === 'hit' ? (obj.hitDir || 1) * (0.35 + Math.min(0.6, obj.hitT * 1.6)) : (obj.lean || 0) * 0.3 + Math.sin(obj.z * 0.6 + obj.seed) * 0.03;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(lean);
@@ -258,63 +379,88 @@
     ctx.ellipse(0, 0, w * 0.55, Math.max(1.5, h * 0.05), 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#0c0c0c';
-    roundRect(-w * 0.17, -h * 0.32, w * 0.34, h * 0.32, w * 0.11);
+    roundRect(-w * 0.17, -h * 0.34, w * 0.34, h * 0.34, w * 0.11);
+    ctx.fillStyle = 'rgba(226,190,96,.20)';
+    roundRect(-w * 0.13, -h * 0.28, w * 0.26, h * 0.06, w * 0.02);
     ctx.fillStyle = obj.color;
-    roundRect(-w * 0.32, -h * 0.54, w * 0.64, h * 0.26, w * 0.12);
+    roundRect(-w * 0.32, -h * 0.56, w * 0.64, h * 0.26, w * 0.12);
+    ctx.fillStyle = '#3d352b';
+    roundRect(-w * 0.36, -h * 0.96, w * 0.72, h * 0.44, w * 0.18);
+    ctx.fillStyle = 'rgba(226,190,96,.35)';
+    roundRect(-w * 0.05, -h * 0.96, w * 0.10, h * 0.40, w * 0.03);
     ctx.fillStyle = '#4a3f33';
-    roundRect(-w * 0.36, -h * 0.94, w * 0.72, h * 0.44, w * 0.18);
-    roundRect(-w * 0.58, -h * 0.84, w * 0.24, h * 0.10, w * 0.05);
-    roundRect(w * 0.34, -h * 0.84, w * 0.24, h * 0.10, w * 0.05);
+    roundRect(-w * 0.58, -h * 0.86, w * 0.24, h * 0.10, w * 0.05);
+    roundRect(w * 0.34, -h * 0.86, w * 0.24, h * 0.10, w * 0.05);
     ctx.fillStyle = obj.helmet || '#e2be60';
     ctx.beginPath();
-    ctx.arc(0, -h * 1.00, w * 0.25, 0, Math.PI * 2);
+    ctx.arc(0, -h * 1.02, w * 0.26, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = 'rgba(16,13,7,.75)';
+    roundRect(-w * 0.20, -h * 1.07, w * 0.40, h * 0.045, w * 0.02);
     ctx.restore();
   }
 
   /* الدراجة بتاعتك: من ورا، في نص تحت الشاشة، بتميل مع التوجيه */
   function drawPlayer() {
-    /* الدراجة بتترسم تحت في الكادر (زي كل ألعاب الطريق): الكاميرا وراها شوية،
-       والإسقاط بيتحسب من مكان الكاميرا، فاللي قدامك بيقرب بالتدريج. */
     var p = project(0, playerX);
     var h = C.clamp(H * 0.31, 108, 236);
     var w = h * 0.60;
-    var lean = state === 'crash' ? 0.62 : steer * 0.18;
-    var bob = state === 'playing' ? Math.sin(t * 18) * h * 0.006 : 0;
+    var crashed = state === 'crash';
+    var tumble = crashed ? 1 - C.clamp(crashT / CRASH_T, 0, 1) : 0;
+    var leanA = crashed ? (0.5 + tumble * 1.7) : lean * 0.30;
+    var bob = state === 'playing' ? Math.sin(t * 24) * h * 0.0035 + susp * h * 0.008 : 0;
+    var wheelA = wheel % (Math.PI * 2);
+
     ctx.save();
-    ctx.translate(p.x, H - 8 + bob);
-    ctx.rotate(lean);
+    ctx.translate(p.x, H - 8 + bob + (crashed ? tumble * h * 0.30 : 0));
+    ctx.rotate(leanA);
 
     ctx.fillStyle = 'rgba(0,0,0,.5)';
     ctx.beginPath();
     ctx.ellipse(0, -2, w * 0.62, h * 0.05, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    /* العجلة الخلفية: خطوط الكاوتش بتلف مع Speed */
+    ctx.save();
+    ctx.beginPath();
+    roundRect(-w * 0.18, -h * 0.34, w * 0.36, h * 0.34, w * 0.11);
+    ctx.restore();
     ctx.fillStyle = '#08080a';
     roundRect(-w * 0.18, -h * 0.34, w * 0.36, h * 0.34, w * 0.11);
-    ctx.fillStyle = 'rgba(226,190,96,.16)';
-    roundRect(-w * 0.135, -h * 0.30, w * 0.27, h * 0.06, w * 0.03);
-    ctx.fillStyle = 'rgba(226,190,96,.28)';
+    ctx.fillStyle = 'rgba(226,190,96,.20)';
+    for (var k = 0; k < 3; k++) {
+      var yy = -h * 0.32 + ((wheelA / (Math.PI * 2)) * h * 0.30 + k * h * 0.10) % (h * 0.30);
+      ctx.fillRect(-w * 0.14, yy, w * 0.28, Math.max(1, h * 0.008));
+    }
+    ctx.fillStyle = 'rgba(226,190,96,.30)';
     roundRect(-w * 0.03, -h * 0.28, w * 0.06, h * 0.24, w * 0.02);
 
-    ctx.fillStyle = '#c9a63a';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.30, -h * 0.42);
-    ctx.quadraticCurveTo(0, -h * 0.60, w * 0.30, -h * 0.42);
-    ctx.lineTo(w * 0.22, -h * 0.34);
-    ctx.quadraticCurveTo(0, -h * 0.50, -w * 0.22, -h * 0.34);
-    ctx.closePath();
-    ctx.fill();
+    /* الشكمان + شعلة */
+    ctx.fillStyle = '#6b6156';
+    roundRect(w * 0.14, -h * 0.30, w * 0.10, h * 0.16, w * 0.03);
+    if (state === 'playing' && speedKmh > 145) {
+      var fl = C.clamp((speedKmh - 145) / 55, 0, 1);
+      var fg = ctx.createRadialGradient(w * 0.19, -h * 0.30, 0, w * 0.19, -h * 0.30, w * 0.20 * fl);
+      fg.addColorStop(0, 'rgba(255,214,120,.9)');
+      fg.addColorStop(1, 'rgba(226,120,60,0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(w * 0.19, -h * 0.30, w * 0.20 * fl, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-    ctx.fillStyle = '#8a8072';
-    roundRect(-w * 0.46, -h * 0.33, w * 0.18, h * 0.075, w * 0.03);
-    roundRect(w * 0.28, -h * 0.33, w * 0.18, h * 0.075, w * 0.03);
-    ctx.fillStyle = '#e0786a';
-    roundRect(-w * 0.11, -h * 0.435, w * 0.22, h * 0.05, w * 0.02);
-
+    /* المقعد والذيل */
     ctx.fillStyle = '#1b1814';
     roundRect(-w * 0.26, -h * 0.56, w * 0.52, h * 0.14, w * 0.06);
+    ctx.fillStyle = '#e0786a';
+    roundRect(-w * 0.10, -h * 0.44, w * 0.20, h * 0.045, w * 0.02);
+    var tl = ctx.createRadialGradient(0, -h * 0.42, 0, 0, -h * 0.42, w * 0.55);
+    tl.addColorStop(0, 'rgba(224,120,106,.35)');
+    tl.addColorStop(1, 'rgba(224,120,106,0)');
+    ctx.fillStyle = tl;
+    ctx.fillRect(-w * 0.6, -h * 0.60, w * 1.2, h * 0.4);
 
+    /* جسم الراكب */
     ctx.fillStyle = '#3a332a';
     ctx.beginPath();
     ctx.moveTo(-w * 0.30, -h * 0.58);
@@ -325,25 +471,38 @@
     ctx.fill();
     ctx.fillStyle = 'rgba(212,175,55,.95)';
     roundRect(-w * 0.05, -h * 0.94, w * 0.10, h * 0.34, w * 0.02);
-    ctx.fillStyle = 'rgba(226,190,96,.55)';
+    ctx.fillStyle = 'rgba(226,190,96,.5)';
     roundRect(-w * 0.34, -h * 0.93, w * 0.07, h * 0.10, w * 0.02);
     roundRect(w * 0.27, -h * 0.93, w * 0.07, h * 0.10, w * 0.02);
 
+    /* الذراعين + الPunch */
     ctx.strokeStyle = '#2f2a22';
     ctx.lineWidth = w * 0.13;
     ctx.lineCap = 'round';
+    var punchK = punchT > 0 ? Math.sin((1 - punchT / 0.3) * Math.PI) : 0;
     ctx.beginPath(); ctx.moveTo(-w * 0.30, -h * 0.86); ctx.lineTo(-w * 0.50, -h * 0.62); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(w * 0.30, -h * 0.86); ctx.lineTo(w * 0.50, -h * 0.62); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w * 0.30, -h * 0.86);
+    ctx.lineTo(w * (0.50 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
+    ctx.stroke();
     ctx.strokeStyle = '#4a4234';
     ctx.lineWidth = w * 0.05;
     ctx.beginPath(); ctx.moveTo(-w * 0.58, -h * 0.62); ctx.lineTo(-w * 0.44, -h * 0.62); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(w * 0.44, -h * 0.62); ctx.lineTo(w * 0.58, -h * 0.62); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w * (0.44 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
+    ctx.lineTo(w * (0.58 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
+    ctx.stroke();
 
+    /* الخوذة */
     ctx.fillStyle = '#1a1712';
     roundRect(-w * 0.10, -h * 1.00, w * 0.20, h * 0.06, w * 0.03);
     ctx.fillStyle = '#e2be60';
     ctx.beginPath();
     ctx.arc(0, -h * 1.10, w * 0.165, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,246,214,.55)';
+    ctx.beginPath();
+    ctx.arc(-w * 0.05, -h * 1.145, w * 0.055, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = 'rgba(16,13,7,.8)';
     roundRect(-w * 0.145, -h * 1.145, w * 0.29, h * 0.035, w * 0.02);
@@ -383,6 +542,34 @@
     drawPopups(dt);
   }
 
+
+  /* ---------- جزيئات ---------- */
+  var parts = [];
+  function spawnPart(x, y, vx, vy, life, color, size, grav) {
+    if (parts.length > 90) parts.shift();
+    parts.push({ x: x, y: y, vx: vx, vy: vy, life: life, max: life, color: color, size: size, grav: grav === undefined ? 0 : grav });
+  }
+  function updateParts(dt) {
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var q = parts[i];
+      q.life -= dt;
+      if (q.life <= 0) { parts.splice(i, 1); continue; }
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.vy += q.grav * dt;
+    }
+  }
+  function drawParts() {
+    for (var i = 0; i < parts.length; i++) {
+      var q = parts[i];
+      ctx.globalAlpha = C.clamp(q.life / q.max, 0, 1) * 0.9;
+      ctx.fillStyle = q.color;
+      var s = Math.max(1, q.size * (0.45 + 0.55 * (q.life / q.max)));
+      ctx.fillRect(q.x - s / 2, q.y - s / 2, s, s);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ---------- شاشات ونصوص ---------- */
   var toastTimer = null;
   function toast(msg, ms) {
@@ -401,7 +588,7 @@
     if (cfg.score !== undefined) ovScore.textContent = cfg.score;
     ovSub.hidden = !cfg.sub;
     if (cfg.sub) ovSub.textContent = cfg.sub;
-    ovBtn.textContent = cfg.btn || 'ابدأ';
+    ovBtn.textContent = cfg.btn || 'Start';
     ovBtn.dataset.act = cfg.act || 'start';
     if (cfg.perm) {
       permBtn.hidden = false;
@@ -415,7 +602,7 @@
   }
   function hideOverlay() { overlay.classList.add('hide'); }
 
-  /* القلوب التلاتة ظاهرة دايماً: المتبقي مليان، واللي راح مفرّغ */
+  /* Hearts التلاتة ظاهرة دايماً: المتبقي مليان، واللي راح مفرّغ */
   function paintHearts() {
     var out = '';
     for (var i = 0; i < 3; i++) {
@@ -452,12 +639,14 @@
         state: 'ride', seed: Math.random() * 6, hitT: 0, hitDir: lane < 0 ? -1 : 1
       });
     } else {
+      var r2 = Math.random();
+      var ctype = r2 < 0.20 ? 'truck' : (r2 < 0.45 ? 'van' : 'sedan');
       objects.push({
         kind: 'car', z: distance + 125 + Math.random() * 60,
         x: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.62),
-        kmh: 55 + Math.random() * 30,
+        kmh: (ctype === 'truck' ? 46 : 55) + Math.random() * 30,
         color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
-        state: 'ride'
+        ctype: ctype, roll: (Math.random() - 0.5) * 0.02, state: 'ride'
       });
     }
   }
@@ -466,19 +655,31 @@
     t += dt;
     punchCd = Math.max(0, punchCd - dt);
     punchT = Math.max(0, punchT - dt);
+    wheel += (speedKmh / 3.6) / 0.33 * dt;
 
     steer = C.clamp(tiltSteer + touchSteer, -1, 1);
+    var l = C.leanStep(lean, leanVel, steer, dt, 170, 16);
+    lean = l.lean;
+    leanVel = l.vel;
+
     var off = C.offRoad(playerX);
-    playerX += steer * STEER_RATE * dt * (off ? 0.6 : 1);
-    if (Math.abs(playerX) < 1) playerX -= C.curveAt(distance) * DRIFT * dt;
+    var speedK = C.clamp(speedKmh / C.TOP_KMH, 0, 1);
+    var steerRate = STEER_RATE * (1.15 - 0.35 * speedK);
+    playerX += lean * steerRate * dt * (off ? 0.55 : 1);
+    playerX -= C.curvePush(C.curveAt(distance), speedKmh, off ? 0.4 : 1) * dt * 0.9;
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
-    targetKmh = C.speedAt(distance) * (off ? 0.45 : 1);
-    if (speedKmh < targetKmh) speedKmh = Math.min(targetKmh, speedKmh + RAMP_KMH_S * dt);
-    else speedKmh = Math.max(targetKmh, speedKmh - 140 * dt);
+    grade = C.gradeAt(distance);
+    targetKmh = C.speedAt(distance);
+    speedKmh = C.stepSpeed(speedKmh, dt, { target: targetKmh, accel: 1, brake: 0, off: off, grade: grade });
+    susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
     distance += (speedKmh / 3.6) * dt;
     score = C.scoreOf(distance, knockouts);
+
+    if (off && Math.random() < 0.55) {
+      spawnPart(cx + playerX * W * 0.10, H - 34, (Math.random() - 0.5) * 70, -70 - Math.random() * 90, 0.55, 'rgba(150,120,70,.7)', 2 + Math.random() * 3, 240);
+    }
 
     var diff = C.difficultyAt(distance);
     if (distance >= nextSpawnAt) {
@@ -497,6 +698,7 @@
         continue;
       }
       o.z += (o.kmh / 3.6) * dt;
+      if (o.kind === 'rival') o.lean = (o.x - playerX) * -0.8 + Math.sin(t * 2 + o.seed) * 0.2;
       var dz = o.z - distance;
       if (dz < -18) { objects.splice(i, 1); continue; }
       if (C.collides(playerX, o.x, dz)) { crash(); return; }
@@ -512,11 +714,19 @@
     crashT = CRASH_T;
     hearts = Math.max(0, hearts - 1);
     speedKmh = 0;
-    shake = 0.9;
-    flash = 0.55;
+    shake = 1.1;
+    flash = 0.6;
+    leanVel += (Math.random() < 0.5 ? -1 : 1) * 6;
+    for (var i = 0; i < 20; i++) {
+      spawnPart(cx + (Math.random() - 0.5) * W * 0.34, H * 0.72 + Math.random() * 40,
+        (Math.random() - 0.5) * 280, -130 - Math.random() * 230,
+        0.5 + Math.random() * 0.5,
+        i % 3 ? 'rgba(226,190,96,.9)' : 'rgba(214,208,196,.55)',
+        2 + Math.random() * 4, 540);
+    }
     setPunch(false);
     paintHud(true);
-  if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
+    if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
   }
 
   function punch() {
@@ -539,18 +749,21 @@
     score = C.scoreOf(distance, knockouts);
     var pp = project(Math.max(8, pick.z - distance), pick.x);
     popups.push({ text: '+150', x: pp.x, y: pp.y - 24, life: 1.1 });
+    for (var s = 0; s < 14; s++) {
+      spawnPart(pp.x, pp.y - 10, (Math.random() - 0.5) * 240, -90 - Math.random() * 170,
+        0.35 + Math.random() * 0.3, 'rgba(255,214,120,.95)', 1.5 + Math.random() * 2.5, 420);
+    }
     flash = 0.2;
     paintHud(true);
     setPunch(false);
-    toast('خبطته! +150', 1200);
+    toast('Punch! +150', 1200);
   }
 
   function koText(n) {
-    if (n === 0) return 'من غير ولا خبطة لخصم';
-    if (n === 1) return 'خبّطت خصم واحد';
-    if (n === 2) return 'خبّطت خصمين';
-    if (n <= 10) return 'خبّطت ' + n + ' خصوم';
-    return 'خبّطت ' + n + ' خصم';
+    if (n === 0) return 'No rider knocked out';
+    if (n === 1) return 'One rider knocked out';
+    if (n === 2) return 'Two riders knocked out';
+    return n + ' riders knocked out';
   }
 
   function gameOver() {
@@ -563,11 +776,11 @@
     setPunch(false);
     paintHud(true);
     showOverlay({
-      title: 'خلصت الجولة',
-      text: 'القلوب خلصت — ' + koText(knockouts) + '، وقطعت ' + Math.round(distance) + ' متر.',
+      title: 'Run over',
+      text: 'Out of hearts - ' + koText(knockouts) + ', ' + Math.round(distance) + ' m.',
       score: score,
-      sub: isBest ? 'أعلى نتيجة جديدة!' : 'أعلى نتيجة: ' + best,
-      btn: 'العب تاني',
+      sub: isBest ? 'New best!' : 'Best: ' + best,
+      btn: 'Restart',
       act: 'start'
     });
     draw(0);
@@ -599,9 +812,9 @@
     stopLoop();
     window.iaGameNoGestures = false;
     showOverlay({
-      title: 'اللعبة واقفة',
-      text: 'رجعت للتطبيق؟ كمّل من مكانك.',
-      btn: 'كمّل',
+      title: 'Paused',
+      text: 'Back to the app? Resume where you left off.',
+      btn: 'Resume',
       act: 'resume'
     });
     draw(0);
@@ -617,60 +830,59 @@
 
   /* ---------- رسم الفريم ---------- */
   function drawSpeedLines() {
-    var k = C.clamp((speedKmh - 140) / 60, 0, 1);
+    var k = C.clamp((speedKmh - 120) / 80, 0, 1);
     if (k <= 0 || state !== 'playing') return;
-    ctx.strokeStyle = 'rgba(226,190,96,' + (0.11 * k).toFixed(3) + ')';
-    ctx.lineWidth = 2;
-    for (var i = 0; i < 7; i++) {
-      var y = horizon + (H - horizon) * (0.12 + i * 0.13 + (t * 1.4) % 0.12);
-      var len = 26 + 56 * k;
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(len, y + 5); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(W, y); ctx.lineTo(W - len, y + 5); ctx.stroke();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(226,190,96,' + (0.16 * k).toFixed(3) + ')';
+    ctx.lineWidth = 1.6;
+    for (var i = 0; i < 14; i++) {
+      var ang = (i / 14) * Math.PI * 2 + t * 0.6;
+      var r0 = H * (0.30 + 0.10 * ((i * 7) % 5) / 5);
+      var r1 = r0 + H * (0.10 + 0.22 * k);
+      var ox = cx + Math.cos(ang) * r0 * 1.25;
+      var oy = horizon + Math.sin(ang) * r0;
+      var ex = cx + Math.cos(ang) * r1 * 1.25;
+      var ey = horizon + Math.sin(ang) * r1;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
     }
+    ctx.restore();
   }
 
   function draw(dt) {
     buildRoad();
     ctx.save();
     if (shake > 0) {
-      var m = shake * 12;
+      var m = shake * 14;
       ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
     }
     renderRoad();
     renderObjects(dt || 0);
     if (state !== 'over') drawPlayer();
+    drawParts();
     ctx.restore();
-    if (state === 'playing') {
-      ctx.fillStyle = 'rgba(226,190,96,.07)';
-      var base = H * 0.78;
-      for (var i = 0; i < 5; i++) {
-        var yy = base + i * (H * 0.05) + ((t * 60) % (H * 0.05));
-        var len = W * (0.10 + 0.05 * i);
-        ctx.fillRect(0, yy, len, 2);
-        ctx.fillRect(W - len, yy, len, 2);
-      }
-    }
-    if (vignette) { ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H); }
+
     drawSpeedLines();
+    if (vignette) { ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H); }
+
+    if (state === 'playing' && C.offRoad(playerX)) {
+      ctx.fillStyle = 'rgba(150,120,70,.10)';
+      ctx.fillRect(0, 0, W, H);
+    }
 
     if (state === 'crash') {
-      ctx.fillStyle = 'rgba(224,120,106,' + (0.06 + flash * 0.55).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(224,120,106,' + (0.05 + flash * 0.5).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
       var fs = Math.round(C.clamp(H * 0.05, 24, 38));
       ctx.font = '800 ' + fs + 'px -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(3,3,4,.72)';
-      var tw = ctx.measureText('وقعت!').width;
+      var tw = ctx.measureText('Crashed!').width;
       roundRect(cx - tw / 2 - 14, H * 0.30 - fs, tw + 28, fs * 1.5, 14);
       ctx.fillStyle = '#e2be60';
-      ctx.fillText('وقعت!', cx, H * 0.30);
+      ctx.fillText('Crashed!', cx, H * 0.30);
       ctx.textAlign = 'start';
     } else if (flash > 0) {
-      ctx.fillStyle = 'rgba(226,190,96,' + (flash * 0.14).toFixed(3) + ')';
-      ctx.fillRect(0, 0, W, H);
-    }
-    if (state === 'playing' && C.offRoad(playerX)) {
-      ctx.fillStyle = 'rgba(150,120,70,.07)';
+      ctx.fillStyle = 'rgba(226,190,96,' + (flash * 0.16).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
     }
   }
@@ -707,7 +919,7 @@
     paintTilt();
   }
   /* iOS بيدي إذن الميل لكل تحميل صفحة على حدة: لازم DeviceOrientationEvent.requestPermission
-     تتنادى تاني جوه ضغطة المستخدم، وإلا الأحداث مش بتوصل خالص حتى لو الإذن متسجل «granted».
+     تتنادى Restart جوه ضغطة المستخدم، وإلا الأحداث مش بتوصل خالص حتى لو الإذن متسجل «granted».
      عشان كده مبنفعش نعتمد على اللي متخزن: بنربط الليسنر على طول، وبنطلب الإذن من أول ضغطة. */
   var permSaved = '';
   try { permSaved = localStorage.getItem(PERM_KEY) || ''; } catch (e) { permSaved = ''; }
@@ -732,7 +944,7 @@
     } else {
       tiltBox.hidden = false;
       btnPerm.hidden = false;
-      btnPerm.textContent = permSaved === 'denied' ? 'الميل مش شغال — دوس تاني' : 'اسمح بالميل';
+      btnPerm.textContent = permSaved === 'denied' ? 'Tilt off - tap again' : 'Allow tilt';
       btnCal.hidden = true;
       tiltTrack.hidden = true;
     }
@@ -747,9 +959,9 @@
     permNote.hidden = true;
     syncTiltUI();
     attachOrient();
-    if (!silent) toast('الميل شغال — مايل التليفون', 1400);
+    if (!silent) toast('Tilt is on - lean your phone', 1400);
     setTimeout(function () {
-      if (!tiltSeen) noTilt('التليفون مش بيبعت ميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
+      if (!tiltSeen) noTilt('Your phone is not sending tilt - tap "Allow tilt" again, or use the arrows');
     }, 1800);
   }
   function noTilt(msg) {
@@ -776,15 +988,15 @@
     tiltAsking = true;
     var p;
     try { p = DeviceOrientationEvent.requestPermission(); }
-    catch (e) { tiltAsking = false; noTilt('مفيش ميل على الجهاز ده — العب بالأسهم'); return; }
+    catch (e) { tiltAsking = false; noTilt('No tilt on this device - use the arrows'); return; }
     Promise.resolve(p).then(function (res) {
       tiltAsking = false;
       if (res === 'granted') { enableTilt(true); return; }
       markPerm('denied');
-      noTilt('الإذن مقفول للميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
+      noTilt('Tilt permission is off - tap "Allow tilt" again, or use the arrows');
     }).catch(function () {
       tiltAsking = false;
-      noTilt('الإذن مقفول للميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
+      noTilt('Tilt permission is off - tap "Allow tilt" again, or use the arrows');
     });
   }
   /* بنلقط أول ضغطة في اللعبة عشان الإذن يرجع بهدوء من غير ما نسأل لو متسجل */
@@ -792,14 +1004,14 @@
   function calibrate(silent) {
     var key = String(screenAngle());
     if (!tiltOn || tiltRaw === null) {
-      if (!silent) toast('مفيش ميل — العب بالأسهم');
+      if (!silent) toast('No tilt - use the arrows');
       return;
     }
     neutralByAngle[key] = tiltRaw;
     try { localStorage.setItem(CAL_KEY, JSON.stringify(neutralByAngle)); } catch (e) {}
     tiltSteer = 0;
     paintTilt();
-    if (!silent) toast('اتظبط على الوضع ده');
+    if (!silent) toast('Calibrated');
   }
 
   /* ---------- اللمس والكيبورد ---------- */
@@ -830,16 +1042,8 @@
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
   }
-  function loop(ts) {
-    if (!lastTs) lastTs = ts;
-    var dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
-    frames++;
-    fpsT += dt;
-    if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
-
-    flash = Math.max(0, flash - dt * 2.4);
-    shake = Math.max(0, shake - dt * 2.4);
+  var STEP = 1 / 60, acc = 0;
+  function tick(dt) {
     if (state === 'playing') update(dt);
     else if (state === 'crash') {
       crashT -= dt;
@@ -847,8 +1051,33 @@
         if (hearts <= 0) { gameOver(); return; }
         state = 'playing';
         speedKmh = 24;
+        lean = 0;
+        leanVel = 0;
+        acc = 0;
       }
     }
+  }
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.1, (ts - lastTs) / 1000);
+    lastTs = ts;
+    frames++;
+    fpsT += dt;
+    if (fpsT >= 1) { fps = Math.round(frames / fpsT); frames = 0; fpsT = 0; }
+
+    flash = Math.max(0, flash - dt * 2.4);
+    shake = Math.max(0, shake - dt * 2.4);
+
+    if (state === 'playing' || state === 'crash') {
+      acc += dt;
+      var steps = 0;
+      while (acc >= STEP && steps < 4) { tick(STEP); acc -= STEP; steps++; }
+      if (steps >= 4) acc = 0;
+      if (state === 'over') { rafId = null; return; }
+    } else {
+      acc = 0;
+    }
+    updateParts(dt);
     draw(dt);
     rafId = requestAnimationFrame(loop);
   }
@@ -856,12 +1085,12 @@
   function readyScreen() {
     var needPerm = needsPerm() && !tiltOn && !tiltAsked;
     showOverlay({
-      title: 'وحش الطريق',
-      text: 'مايل التليفون يمين وشمال عشان تلف. جنّب العربيات، ودوس في أي حتة عشان تخبط اللي جنبك.',
-      btn: 'ابدأ',
+      title: 'Road Beast',
+      text: 'Tilt your phone to lean. Dodge the cars. Tap anywhere to punch the rider next to you.',
+      btn: 'Start',
       act: 'start',
       perm: needPerm,
-      permNote: needPerm ? 'اللعبة بتقرا حركة التليفون عشان تتوجّه بالميل. لو مش عايز، الأسهم تحت بتشتغل عادي.' : ''
+      permNote: needPerm ? 'The game reads your phone tilt to steer. If you would rather not, the arrows below work without it.' : ''
     });
   }
 
@@ -906,7 +1135,7 @@
     if (document.hidden && state === 'playing') pause();
   });
 
-  /* إيماءات التطبيق (سحب يمين/شمال) بتقف وقت اللعب: الأسهم هي التحكم */
+  /* إيماءات التطبيق (سحب Right/Left) بتقف وقت اللعب: الأسهم هي التحكم */
   function gesturesOff() { window.iaGameNoGestures = (state === 'playing' || state === 'crash'); }
 
   window.addEventListener('resize', resize);
@@ -959,6 +1188,6 @@
   draw(0);
   syncTiltUI();
   if (!needsPerm()) enableTilt(true);
-  else if (permSaved === 'granted') toast('الميل رجع؟ دوس «اسمح بالميل» مرة', 2200);
+  else if (permSaved === 'granted') toast('Tilt: tap "Allow tilt" once', 2200);
   setInterval(gesturesOff, 400);
 })();

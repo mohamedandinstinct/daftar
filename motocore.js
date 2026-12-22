@@ -83,11 +83,73 @@
   /* على الرمل؟ |x| > 1 يعني بره حدود الطريق */
   function offRoad(playerX) { return Math.abs(num(playerX)) > 1; }
 
+
+  /* ---------- فيزيق (v56) ---------- */
+  /* ميل الدراجة: spring-damper ناحية التوجيه — الميل بيسبق ويرجع، مش بيقفز */
+  function leanStep(lean, vel, steer, dt, stiff, damp) {
+    var k = stiff === undefined ? 170 : num(stiff);
+    var c = damp === undefined ? 16 : num(damp);
+    var target = clamp(num(steer), -1, 1);
+    var d = Math.max(0, Math.min(0.05, num(dt)));
+    var a = (target - num(lean)) * k - num(vel) * c;
+    var v = num(vel) + a * d;
+    var l = num(lean) + v * d;
+    if (l > 1) { l = 1; v = Math.min(v, 0); }
+    if (l < -1) { l = -1; v = Math.max(v, 0); }
+    return { lean: l, vel: v };
+  }
+
+  /* السرعة: سحب هواء + فرملة + طلعة/نزلة + رمل */
+  function stepSpeed(kmh, dt, o) {
+    var i = o || {};
+    var d = Math.max(0, Math.min(0.05, num(dt)));
+    var v = Math.max(0, num(kmh));
+    var target = Math.max(0, num(i.target));
+    var accel = i.accel === undefined ? 1 : clamp(num(i.accel), 0, 1);
+    var brake = clamp(num(i.brake), 0, 1);
+    var grip = i.off ? 0.45 : 1;
+    var grade = clamp(num(i.grade), -1, 1);
+    var top = target * grip;
+    v += (top - v) * 1.7 * accel * d;
+    v -= v * 0.05 * (1 - accel) * d;
+    v -= grade * 26 * grip * d;
+    v -= brake * 260 * d;
+    if (v > top) v = Math.max(top, v - 150 * d);
+    return v < 0 ? 0 : v;
+  }
+
+  /* اللفة بتزقّك لبره: ∝ الانحناء × السرعة² */
+  function curvePush(curve, kmh, grip) {
+    var g = grip === undefined ? 1 : num(grip);
+    var v = Math.max(0, num(kmh)) / 100;
+    return num(curve) * v * v * 0.22 * g;
+  }
+
+  /* الاصطدام: فقد السرعة والارتداد */
+  function impact(kmh, rel, headOn) {
+    var v = Math.max(0, num(kmh));
+    var k = headOn ? 1 : 0.55;
+    var loss = Math.min(v, (26 + v * 0.55) * k);
+    var bounce = (0.55 + 0.45 * clamp(num(rel), 0, 1)) * (headOn ? 1 : 0.6);
+    return { loss: loss, bounce: bounce };
+  }
+
+  /* تلال الطريق بالمتر + ميلها */
+  function hillAt(s) {
+    var x = num(s);
+    return 2.6 * Math.sin(x / 190) + 1.5 * Math.sin(x / 71 + 0.9) + 0.7 * Math.sin(x / 33 + 2.4);
+  }
+  function gradeAt(s) {
+    return clamp((hillAt(num(s) + 6) - hillAt(num(s) - 6)) / 12 * 20, -1, 1);
+  }
+
   root.iaMotoCore = {
     START_KMH: START_KMH, TOP_KMH: TOP_KMH,
     clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor,
     speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
-    inPunchReach: inPunchReach, collides: collides, offRoad: offRoad
+    inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
+    leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
+    hillAt: hillAt, gradeAt: gradeAt
   };
 })(typeof window !== 'undefined' ? window : globalThis);

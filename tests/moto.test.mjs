@@ -126,7 +126,7 @@ test('صفحة اللعبة: الميل بيطلب إذن من زرار، وال
   assert.match(js, /DeviceOrientationEvent\.requestPermission/);
   assert.match(js, /requestPermission\(\)/);
   assert.match(js, /granted/);
-  assert.match(js, /مفيش إذن للميل/);
+  assert.match(js, /Tilt permission is off/);
   assert.match(html, /id="permBtn"/);
 });
 
@@ -150,9 +150,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v55'/);
-  assert.match(app, /var BUILD = 'daftar-v55'/);
-  assert.equal(version.cache, 'daftar-v55');
+  assert.match(sw, /var CACHE = 'daftar-v56'/);
+  assert.match(app, /var BUILD = 'daftar-v56'/);
+  assert.equal(version.cache, 'daftar-v56');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -172,4 +172,45 @@ test('لعبة: إيماءات التطبيق بتقف وقت اللعب', () =>
   assert.match(js, /window\.iaGameNoGestures = true/);
   assert.match(read('shell.js'), /if \(window\.iaGameNoGestures\)/);
   assert.match(read('app.js'), /if \(window\.iaGameNoGestures\)/);
+});
+
+test('فيزيق: الميل بيرجع لصفر وبيعمل تأخير', () => {
+  const C = globalThis.iaMotoCore;
+  let st = { lean: 0, vel: 0 };
+  for (let i = 0; i < 60; i++) st = C.leanStep(st.lean, st.vel, 1, 1 / 60, 170, 16);
+  assert.ok(st.lean > 0.85, 'الميل ما وصلش للتوجيه الكامل');
+  let back = st;
+  for (let i = 0; i < 60; i++) back = C.leanStep(back.lean, back.vel, 0, 1 / 60, 170, 16);
+  assert.ok(Math.abs(back.lean) < 0.05, 'الميل مش بيرجع لصفر');
+});
+
+test('فيزيق: السرعة بتقرب من السقف، والفرملة أسرع من التسارع', () => {
+  const C = globalThis.iaMotoCore;
+  let v = 80;
+  for (let i = 0; i < 300; i++) v = C.stepSpeed(v, 1 / 60, { target: 200, accel: 1 });
+  assert.ok(v > 190 && v <= 200.001, 'السرعة مش بتقرب من السقف: ' + v);
+  let braked = 200;
+  for (let i = 0; i < 30; i++) braked = C.stepSpeed(braked, 1 / 60, { target: 200, accel: 0, brake: 1 });
+  assert.ok(braked < 120, 'الفرملة ضعيفة: ' + braked);
+  let sand = 200;
+  for (let i = 0; i < 180; i++) sand = C.stepSpeed(sand, 1 / 60, { target: 200, accel: 1, off: true });
+  assert.ok(sand <= 200 * 0.45 + 1, 'الرمل مش بيبطّأ: ' + sand);
+});
+
+test('فيزيق: قوة اللفة بتزيد مع مربع السرعة، والاصطدام مابيزودش السرعة', () => {
+  const C = globalThis.iaMotoCore;
+  const a = C.curvePush(1, 100), b = C.curvePush(1, 200);
+  assert.ok(Math.abs(b / a - 4) < 0.01, 'الطرد المركزي مش تربيعي');
+  assert.ok(C.curvePush(-1, 150) < 0, 'الإشارة غلط');
+  const im = C.impact(180, 0.4, true);
+  assert.ok(im.loss > 0 && im.loss <= 180, 'فقد السرعة مش منطقي');
+  assert.ok(C.impact(180, 0.4, true).loss > C.impact(180, 0.4, false).loss, 'الصدام الأمامي أخف من الجانبي');
+});
+
+test('فيزيق: الطريق بتلال ناعمة وميلها محدود', () => {
+  const C = globalThis.iaMotoCore;
+  for (let s = 0; s < 5000; s += 37) {
+    assert.ok(Math.abs(C.hillAt(s + 0.5) - C.hillAt(s)) < 0.3, 'التلال فيها قفزة');
+    assert.ok(Math.abs(C.gradeAt(s)) <= 1, 'الميل بره المدى');
+  }
 });
