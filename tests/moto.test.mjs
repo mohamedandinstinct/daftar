@@ -150,9 +150,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v62'/);
-  assert.match(app, /var BUILD = 'daftar-v62'/);
-  assert.equal(version.cache, 'daftar-v62');
+  assert.match(sw, /var CACHE = 'daftar-v63'/);
+  assert.match(app, /var BUILD = 'daftar-v63'/);
+  assert.equal(version.cache, 'daftar-v63');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -236,11 +236,31 @@ test('تصادم على مقاس الرسمة: التريللا أعرض من ا
   assert.ok(C.dimsOf('nope').w === C.dimsOf('sedan').w, 'نوع مش معروف = سيدان');
 });
 
-test('لعبة: زرار اللكمة ظاهر دايماً، والوقفة والخروج موجودين', () => {
-  assert.doesNotMatch(html, /id="btnPunch"[^>]*hidden/, 'اللكمة لسه بتختفي');
+test('لعبة: اللكمتين ظاهرين دايماً، والوقفة والخروج موجودين', () => {
+  assert.doesNotMatch(html, /id="btnPunchL"[^>]*hidden/, 'لكمة الشمال بتختفي');
+  assert.doesNotMatch(html, /id="btnPunchR"[^>]*hidden/, 'لكمة اليمين بتختفي');
   assert.match(html, /id="btnPause"/);
   assert.match(html, /id="ovExit"[^>]*href="\.\/"/);
-  assert.match(js, /btnPunch\.hidden = false/);
   assert.match(js, /classList\.toggle\('ready'/, 'اللكمة ملهاش حالة ظهور');
   assert.match(js, /if \(state !== 'playing' && state !== 'crash'\) return;/, 'الوقفة مش بتشتغل وسط الوقعة');
+});
+
+test('لعبة: بنزين وفرامل ولكمتين، وسحب لتحت بيوقف', () => {
+  for (const id of ['btnGas', 'btnBrake', 'btnPunchL', 'btnPunchR']) {
+    assert.match(html, new RegExp('id="' + id + '"'), 'ناقص: ' + id);
+  }
+  const pad = html.slice(html.indexOf('.pad{'), html.indexOf('}', html.indexOf('.pad{')));
+  assert.match(pad, /min-height:44px/);
+  assert.match(js, /accel: gasOn \? 1 : 0\.8/, 'البنزين مش موصول بالفيزيق');
+  assert.match(js, /brake: brakeOn \? 1 : 0/, 'الفرملة مش موصولة بالفيزيق');
+  assert.match(js, /punch\(-1\)/);
+  assert.match(js, /punch\(1\)/);
+  assert.match(js, /dy > 70 && Math\.abs\(dy\) > Math\.abs\(dx\) \* 1\.6/, 'سحب الوقفة مش موجود');
+});
+
+test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
+  const C = globalThis.iaMotoCore;
+  assert.equal(C.sideOf(0, -0.3), -1);
+  assert.equal(C.sideOf(0, 0.3), 1);
+  assert.equal(C.sideOf(0, 0.005), 0);
 });

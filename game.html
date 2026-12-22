@@ -99,6 +99,22 @@
   .punch.dim{opacity:.42; box-shadow:none; filter:saturate(.5)}
   .punch.ready{opacity:1; box-shadow:0 0 0 3px rgba(226,190,96,.25), 0 8px 22px rgba(212,175,55,.45)}
   .pause-btn{position:absolute; top:8px; right:8px; left:auto; z-index:7}
+  /* أزرار البنزين والفرامل واللكمتين: 64px في الزوايا، ومحمية من اللمس المزدوج */
+  .pad{
+    position:absolute; width:64px; height:64px; min-width:44px; min-height:44px; border-radius:18px;
+    border:1px solid rgba(226,190,96,.34); background:rgba(12,11,10,.9); color:#f0dfae;
+    font:800 12px/1 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;
+    display:grid; place-items:center; z-index:8; touch-action:none;
+    -webkit-user-select:none; user-select:none; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+    box-shadow:0 6px 16px rgba(0,0,0,.35); transition:transform .1s ease, background .1s ease, opacity .15s ease;
+  }
+  .pad.on,.pad:active{background:rgba(212,175,55,.30); transform:scale(.96)}
+  .pad.dim{opacity:.62; box-shadow:none; filter:saturate(.6)}
+  .pad.ready{opacity:1; box-shadow:0 0 0 3px rgba(226,190,96,.22), 0 8px 20px rgba(212,175,55,.4)}
+  #btnBrake{left:12px; bottom:calc(96px + env(safe-area-inset-bottom) * 0)}
+  #btnGas{right:12px; bottom:calc(96px + env(safe-area-inset-bottom) * 0)}
+  #btnPunchL{left:calc(50% - 82px); bottom:calc(18px + env(safe-area-inset-bottom) * 0)}
+  #btnPunchR{left:calc(50% + 18px); bottom:calc(18px + env(safe-area-inset-bottom) * 0)}
   .punch{z-index:8}
 
   /* مؤشر الميل + «Calibrate» */
@@ -158,6 +174,10 @@
     #stage{margin:calc(env(safe-area-inset-top) + 4px) 10px calc(env(safe-area-inset-bottom) + 4px)}
     .ctl-btn{width:64px; height:64px; font-size:26px}
     .punch{width:64px; height:64px; font-size:13px; bottom:calc(84px + env(safe-area-inset-bottom) * 0)}
+    .pad{width:56px; height:56px; font-size:11px}
+    #btnBrake,#btnGas{bottom:calc(84px + env(safe-area-inset-bottom) * 0)}
+    #btnPunchL{left:calc(50% - 66px); bottom:calc(12px + env(safe-area-inset-bottom) * 0)}
+    #btnPunchR{left:calc(50% + 10px); bottom:calc(12px + env(safe-area-inset-bottom) * 0)}
     #toast{bottom:calc(env(safe-area-inset-bottom) + 84px)}
     .tiltbox{
       top:auto; bottom:calc(84px + env(safe-area-inset-bottom) * 0);
@@ -202,7 +222,11 @@
     <button class="ctl-btn" id="btnLeft" type="button" aria-label="Left">‹</button>
     <button class="ctl-btn" id="btnRight" type="button" aria-label="Right">›</button>
   </div>
-  <button class="punch dim" id="btnPunch" type="button">Punch</button>
+  <button class="pad" id="btnBrake" type="button">Brake</button>
+  <button class="pad" id="btnGas" type="button">Gas</button>
+  <button class="pad dim" id="btnPunchL" type="button">Punch L</button>
+  <button class="pad dim" id="btnPunchR" type="button">Punch R</button>
+  <button class="punch dim" id="btnPunch" type="button" hidden>Punch</button>
 
   <div class="overlay" id="overlay">
     <h2 id="ovTitle">Road Beast</h2>

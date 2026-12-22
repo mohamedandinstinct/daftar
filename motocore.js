@@ -167,6 +167,13 @@
     return dx < halfW && Math.abs(num(dz)) < halfL;
   }
 
+  /* جهة الخصم بالنسبة للاعب: -1 شمال، 1 يمين، 0 فوقه بالظبط */
+  function sideOf(playerX, objX) {
+    var d = num(objX) - num(playerX);
+    if (Math.abs(d) < 0.02) return 0;
+    return d < 0 ? -1 : 1;
+  }
+
   root.iaMotoCore = {
     START_KMH: START_KMH, TOP_KMH: TOP_KMH,
     clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor,
@@ -175,6 +182,6 @@
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
     leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
     hillAt: hillAt, gradeAt: gradeAt,
-    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits
+    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf
   };
 })(typeof window !== 'undefined' ? window : globalThis);

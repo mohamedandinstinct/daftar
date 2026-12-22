@@ -27,6 +27,10 @@
   var btnRight = document.getElementById('btnRight');
   var btnPunch = document.getElementById('btnPunch');
   var btnPause = document.getElementById('btnPause');
+  var btnGas = document.getElementById('btnGas');
+  var btnBrake = document.getElementById('btnBrake');
+  var btnPunchL = document.getElementById('btnPunchL');
+  var btnPunchR = document.getElementById('btnPunchR');
   var ovExit = document.getElementById('ovExit');
   var btnCal = document.getElementById('btnCal');
   var btnPerm = document.getElementById('btnPerm');
@@ -61,6 +65,8 @@
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
+  var gasOn = false, brakeOn = false;     // البنزين والفرامل (مضغوطين باستمرار)
+  var punchCdL = 0, punchCdR = 0, punchDir = 1;
   var popups = [];
   var t = 0, lastTs = 0, rafId = null, running = false;
   var frames = 0, fpsT = 0, fps = 0;
@@ -486,17 +492,24 @@
     ctx.lineWidth = w * 0.13;
     ctx.lineCap = 'round';
     var punchK = punchT > 0 ? Math.sin((1 - punchT / 0.3) * Math.PI) : 0;
-    ctx.beginPath(); ctx.moveTo(-w * 0.30, -h * 0.86); ctx.lineTo(-w * 0.50, -h * 0.62); ctx.stroke();
+    var kL = punchDir < 0 ? punchK : 0, kR = punchDir > 0 ? punchK : 0;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.30, -h * 0.86);
+    ctx.lineTo(-w * (0.50 + kL * 0.34), -h * (0.62 + kL * 0.10));
+    ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(w * 0.30, -h * 0.86);
-    ctx.lineTo(w * (0.50 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
+    ctx.lineTo(w * (0.50 + kR * 0.34), -h * (0.62 + kR * 0.10));
     ctx.stroke();
     ctx.strokeStyle = '#4a4234';
     ctx.lineWidth = w * 0.05;
-    ctx.beginPath(); ctx.moveTo(-w * 0.58, -h * 0.62); ctx.lineTo(-w * 0.44, -h * 0.62); ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(w * (0.44 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
-    ctx.lineTo(w * (0.58 + punchK * 0.34), -h * (0.62 + punchK * 0.10));
+    ctx.moveTo(-w * (0.44 + kL * 0.34), -h * (0.62 + kL * 0.10));
+    ctx.lineTo(-w * (0.58 + kL * 0.34), -h * (0.62 + kL * 0.10));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w * (0.44 + kR * 0.34), -h * (0.62 + kR * 0.10));
+    ctx.lineTo(w * (0.58 + kR * 0.34), -h * (0.62 + kR * 0.10));
     ctx.stroke();
 
     /* الخوذة */
@@ -629,12 +642,15 @@
       hudCache.hearts = hearts;
     }
   }
-  function setPunch(v) {
-    if (hudCache.punch === v) return;
-    hudCache.punch = v;
-    btnPunch.hidden = false;                 // الزرار عمره ما بيختفي
-    btnPunch.classList.toggle('ready', !!v);
-    btnPunch.classList.toggle('dim', !v);
+  function setPunch(v) { setPunchSides(v, v); }
+  function setPunchSides(l, r) {
+    var key = (l ? 'L' : '') + (r ? 'R' : '');
+    if (hudCache.punch === key) return;
+    hudCache.punch = key;
+    if (btnPunch) btnPunch.hidden = true;    // الزرار القديم اتشال، بقى فيه اتنين
+    [btnPunchL, btnPunchR].forEach(function (b) { if (b) b.hidden = false; });
+    if (btnPunchL) { btnPunchL.classList.toggle('ready', !!l); btnPunchL.classList.toggle('dim', !l); }
+    if (btnPunchR) { btnPunchR.classList.toggle('ready', !!r); btnPunchR.classList.toggle('dim', !r); }
   }
 
   /* ---------- اللعب ---------- */
@@ -664,6 +680,8 @@
   function update(dt) {
     t += dt;
     punchCd = Math.max(0, punchCd - dt);
+    punchCdL = Math.max(0, punchCdL - dt);
+    punchCdR = Math.max(0, punchCdR - dt);
     punchT = Math.max(0, punchT - dt);
     wheel += (speedKmh / 3.6) / 0.33 * dt;
 
@@ -676,12 +694,20 @@
     var speedK = C.clamp(speedKmh / C.TOP_KMH, 0, 1);
     var steerRate = STEER_RATE * (1.15 - 0.35 * speedK);
     playerX += lean * steerRate * dt * (off ? 0.55 : 1);
-    playerX -= C.curvePush(C.curveAt(distance), speedKmh, off ? 0.4 : 1) * dt * 0.9;
+    playerX -= C.curvePush(C.curveAt(distance), speedKmh, off ? 0.4 : 1) * dt * 0.9 * (brakeOn ? 0.4 : 1);
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
     grade = C.gradeAt(distance);
     targetKmh = C.speedAt(distance);
-    speedKmh = C.stepSpeed(speedKmh, dt, { target: targetKmh, accel: 1, brake: 0, off: off, grade: grade });
+    /* سايب البنزين = سرعته بتنزل لوحدها لحد ~62% من سقف الطريق،
+       وضاغط = يطلع للسقف. الفرامل فوق الكل. */
+    speedKmh = C.stepSpeed(speedKmh, dt, {
+      target: gasOn ? targetKmh : targetKmh * 0.62,
+      accel: gasOn ? 1 : 0.8,
+      brake: brakeOn ? 1 : 0,
+      off: off,
+      grade: grade
+    });
     susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
     distance += (speedKmh / 3.6) * dt;
@@ -697,7 +723,7 @@
       nextSpawnAt = distance + C.spawnGapM(speedKmh, diff, Math.random());
     }
 
-    var reachable = false;
+    var reachL = false, reachR = false;
     for (var i = objects.length - 1; i >= 0; i--) {
       var o = objects[i];
       if (o.state === 'hit') {
@@ -712,14 +738,17 @@
       var dz = o.z - distance;
       if (dz < -18) { objects.splice(i, 1); continue; }
       if (graceT <= 0 && C.hits(playerX, o.x, dz, o.kind === 'rival' ? 'rival' : (o.ctype || 'sedan'))) { crash(); return; }
-      if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) reachable = true;
+      if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) {
+        if (C.sideOf(playerX, o.x) < 0) reachL = true; else reachR = true;
+      }
     }
-    setPunch(reachable);
+    setPunchSides(reachL, reachR);
     paintHud();
   }
 
   function crash() {
     if (state !== 'playing') return;
+    brakeOn = false; gasOn = false;
     state = 'crash';
     crashT = CRASH_T;
     hearts = Math.max(0, hearts - 1);
@@ -751,9 +780,14 @@
     if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
   }
 
-  function punch() {
-    if (state !== 'playing' || punchCd > 0) return;
-    punchCd = 0.45;
+  /* side: -1 شمال، 1 يمين، 0 = أقرب خصم في أي ناحية (زي الأول) */
+  function punch(side) {
+    if (state !== 'playing') return;
+    var sd = side === -1 ? -1 : (side === 1 ? 1 : 0);
+    if (sd === -1 && punchCdL > 0) return;
+    if (sd === 1 && punchCdR > 0) return;
+    if (sd === 0 && punchCd > 0) return;
+    if (sd === -1) punchCdL = 0.45; else if (sd === 1) punchCdR = 0.45; else punchCd = 0.45;
     punchT = 0.3;
     var pick = null, pickDz = 1e9;
     for (var i = 0; i < objects.length; i++) {
@@ -761,8 +795,11 @@
       if (o.kind !== 'rival' || o.state !== 'ride') continue;
       var dz = o.z - distance;
       if (!C.inPunchReach(playerX, o.x, dz)) continue;
+      if (sd !== 0 && C.sideOf(playerX, o.x) !== sd) continue;   // الناحية الغلط = ضربة فاضية
       if (Math.abs(dz) < pickDz) { pickDz = Math.abs(dz); pick = o; }
     }
+    if (sd === 0 && pick) sd = C.sideOf(playerX, pick.x) || 1;
+    punchDir = sd || 1;
     if (!pick) return;
     pick.state = 'hit';
     pick.hitT = 0;
@@ -829,6 +866,7 @@
 
   function pause() {
     if (state !== 'playing' && state !== 'crash') return;
+    gasOn = false; brakeOn = false;
     state = 'paused';
   if (window.iaRec) window.iaRec.event('state', {name: 'game-pause', data: {score: score}});
     stopLoop();
@@ -1140,7 +1178,24 @@
     if (state === 'playing' || state === 'crash') pause();
     else if (state === 'paused') resume();
   });
-  btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(); });
+  if (btnPunchL) btnPunchL.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(-1); });
+  if (btnPunchR) btnPunchR.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(1); });
+  function bindPad(el, down, up) {
+    if (!el) return;
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      el.classList.add('on');
+      down();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
+      el.addEventListener(ev, function () { el.classList.remove('on'); up(); });
+    });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  bindPad(btnGas, function () { gasOn = true; }, function () { gasOn = false; });
+  bindPad(btnBrake, function () { brakeOn = true; }, function () { brakeOn = false; });
+  btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(0); });
   btnPunch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   btnCal.addEventListener('click', function (e) { e.preventDefault(); calibrate(false); });
   permBtn.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
@@ -1151,12 +1206,31 @@
     if (ovBtn.dataset.act === 'resume') resume(); else startRun();
   });
 
+  /* اللمس: ضغطة صغيرة = لكمة على ناحية الإيد، وسحب لتحت = وقفة فورية */
+  var tap = null;
   stage.addEventListener('pointerdown', function (e) {
     if (e.target && e.target.closest && e.target.closest('button')) return;
     armTilt();
     if (state === 'ready' || state === 'over') { startRun(); return; }
-    if (state === 'playing') punch();
+    tap = { x: e.clientX, y: e.clientY, t: Date.now() };
   });
+  stage.addEventListener('pointermove', function (e) {
+    if (!tap) return;
+    var dy = e.clientY - tap.y, dx = e.clientX - tap.x;
+    if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.6 && Date.now() - tap.t < 800) {
+      tap = null;
+      if (state === 'playing' || state === 'crash') { pause(); toast('Paused - swipe right to leave', 1800); }
+    }
+  });
+  stage.addEventListener('pointerup', function (e) {
+    if (!tap) return;
+    var dy = e.clientY - tap.y, dx = e.clientX - tap.x;
+    var still = Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - tap.t < 500;
+    tap = null;
+    if (!still || state !== 'playing') return;
+    punch(e.clientX < W / 2 ? -1 : 1);
+  });
+  stage.addEventListener('pointercancel', function () { tap = null; });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { setTouch(-1, true); e.preventDefault(); }
@@ -1192,7 +1266,10 @@
 
   /* ---------- خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة) ---------- */
   window.iaMoto = {
-    start: startRun, pause: pause, resume: resume, punch: punch, calibrate: calibrate,
+    start: startRun, pause: pause, resume: resume, calibrate: calibrate,
+    punch: function (side) { punch(side === undefined ? 0 : side); },
+    gas: function (v) { gasOn = !!v; },
+    brake: function (v) { brakeOn = !!v; },
     steer: function (v) { touchSteer = C.clamp(Number(v) || 0, -1, 1); },
     tilt: function (v) {
       tiltRaw = Number(v);
