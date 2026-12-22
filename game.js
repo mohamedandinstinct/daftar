@@ -235,6 +235,39 @@
     };
   }
 
+  /* ---------- جانب الطريق: تراب + جاردريل بأعمدة + حبيبات أسفلت ---------- */
+  function drawRoadside() {
+    var z, pp;
+    /* حبيبات الأسفلت (تكستشر) */
+    for (var g = 0; g < 130; g++) {
+      var dz = 4 + ((g * 29 + Math.floor(distance * 3)) % 120);
+      var lat = ((g * 53) % 190) / 100 - 0.95;
+      pp = project(dz, lat);
+      var sz = C.clamp(1 + pp.s * 2, 0.6, 2.6);
+      ctx.fillStyle = (g % 2 ? 'rgba(226,226,234,.05)' : 'rgba(12,12,18,.07)');
+      ctx.fillRect(pp.x, pp.y, sz, sz * 0.7);
+    }
+
+    /* الجاردريل على الشمال: أعمدة + شريط معدني */
+    for (z = 6; z < 170; z += 8) {
+      var b0 = project(z, -1.10), b1 = project(z + 8, -1.10);
+      var th = Math.max(1.6, b0.s * 2.6);
+      var fog2 = C.clamp(1 - (z - 18) / 160, 0.05, 1);
+      ctx.globalAlpha = fog2;
+      var ph = Math.max(2, b0.s * 0.9);
+      ctx.fillStyle = '#6a6961';
+      ctx.fillRect(b0.x - th * 0.35, b0.y - ph, th * 0.7, ph);
+      ctx.fillStyle = '#c9c8bf';
+      ctx.beginPath();
+      ctx.moveTo(b0.x, b0.y - ph * 0.82); ctx.lineTo(b1.x, b1.y - ph * 0.82);
+      ctx.lineTo(b1.x, b1.y - ph * 0.34); ctx.lineTo(b0.x, b0.y - ph * 0.34);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(60,60,54,.45)';
+      ctx.fillRect(b0.x, b0.y - ph * 0.44, Math.max(1, th * 0.5), Math.max(1, ph * 0.12));
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawHills(off, amp, base, color) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -391,6 +424,8 @@
     }
     ctx.globalAlpha = 1;
 
+    drawRoadside();
+
     /* لمعة الأسفلت تحت الدراجة: بيدي إحساس إن الطريق مستمر لآخر الشاشة */
     /* تدرّج ناعم من فوق لتحت — من غير قفزة لونية (كان فيه خط حاد عند 62%) */
     var sheen = ctx.createLinearGradient(0, H * 0.34, 0, H);
@@ -447,7 +482,7 @@
     if (idx < 0) idx = 0; if (idx > 8) idx = 8;
     if (punchT > 0) idx = punchDir < 0 ? 9 : 10;
     else if (kickT > 0) idx = punchDir < 0 ? 11 : 12;
-    drawFrame('player', idx, p.x, y, h * 1.16, leanA);
+    drawFrame('player', idx, p.x, y, h * 1.08, leanA);   /* 1.08 = نفس حجم كاميرا B (168px مرئي) */
 
     /* نجمة الارتطام وقت الضربة */
     var punchK = punchT > 0 ? Math.sin((1 - punchT / 0.3) * Math.PI) : 0;
