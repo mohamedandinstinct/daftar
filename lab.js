@@ -8,10 +8,11 @@
 
   var DAY = 86400000;
   var DB = 'daftar-btc', STORE = 'klines', CKEY = 'BTCUSDT:1d';
-  var FIRST_BAR = Date.UTC(2017, 7, 17);        // أول شمعة BTCUSDT على Binance
+  var FIRST_BAR = Date.UTC(2017, 7, 17);        // أول شمعة BTCUSDT على Binance (نقطة الوصل)
+  var OLDEST = Date.UTC(2011, 7, 18);           // أول شمعة BTC/USD يومية على Bitstamp
   var MIN_DAYS = 30;
   var BINANCE = 'https://data-api.binance.vision/api/v3/klines';
-  var BITSTAMP = 'https://www.bitstamp.net/api/v2/ohlc/btcusdt/';
+  var BITSTAMP = 'https://www.bitstamp.net/api/v2/ohlc/btcusd/';   // BTC/USD مش USDT
 
   var B = root.iaBacktest;
 
@@ -83,6 +84,8 @@
     });
   }
   function bitstampPage(from, to){
+    /* Bitstamp بيرجّع آخر 1000 شمعة في النافذة، فبنقسّم لـ900 يوم عشان ما نضيّعش أيام */
+    if (to - from > 900 * DAY) to = from + 900 * DAY;
     var q = BITSTAMP + '?step=86400&limit=1000&start=' + Math.floor(from / 1000) + '&end=' + Math.floor(to / 1000);
     return jget(q).then(function(d){
       var rows = (d && d.data && d.data.ohlc) || [];
@@ -192,6 +195,7 @@
     + '#lab .mk.sq2{width:9px;height:3px;background:#8fd6a8;border-radius:2px}'
     + '#lab .lab-money b{color:#f6ecc9;font-weight:800;font-size:12.5px}'
     + '#lab #labChart{display:block;width:100%;height:300px;touch-action:pan-y}'
+    + '#lab .lab-src{margin:7px 2px 0;font-size:10.5px;line-height:1.5;color:#8d8271}'
     + '#lab .lab-fit{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:11.5px;line-height:1.6;'
     + 'background:rgba(224,106,90,.12);border:1px solid rgba(224,106,90,.42);color:#f0b4a6}'
     + '#lab .lab-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:#a89c86}'
@@ -255,6 +259,7 @@
     + '<p class="lab-status" id="labStatus" role="status" aria-live="polite"></p>'
     + '<p class="lab-fit" id="labFit" hidden></p>'
     + '<div class="lab-block"><div class="lab-chart"><canvas id="labChart"></canvas></div>'
+    + '<p class="lab-src" id="labSrc"></p>'
     + '<div class="lab-money" id="moneyTrain"><span class="lab-key"><i class="mk sq"></i>TRAIN</span><span>$1,000 → —</span></div>'
     + '<div class="lab-money" id="moneyTest"><span class="lab-key"><i class="mk sq2"></i>TEST</span><span>$1,000 → —</span></div>'
     + '<p class="lab-note" id="labNote"></p></div>'
@@ -276,7 +281,7 @@
     test: document.getElementById('btnTest'),
     logToggle: document.getElementById('logToggle'), logCount: document.getElementById('logCount'), status: document.getElementById('labStatus'),
     fit: document.getElementById('labFit'),
-    chart: document.getElementById('labChart'),
+    chart: document.getElementById('labChart'), src: document.getElementById('labSrc'),
     moneyTrain: document.getElementById('moneyTrain'), moneyTest: document.getElementById('moneyTest'),
     res: document.getElementById('labRes'), log: document.getElementById('labLog'),
     note: document.getElementById('labNote'), sheet: document.getElementById('labSheet'),
@@ -315,7 +320,7 @@
     if (to <= from) { el.sheetNote.textContent = 'The end has to be after the start.'; return; }
     if (days(from, to) < MIN_DAYS) { el.sheetNote.textContent = 'At least ' + MIN_DAYS + ' days.'; return; }
     if (to > today) { el.sheetNote.textContent = 'The end cannot be in the future.'; return; }
-    if (from < FIRST_BAR) { el.sheetNote.textContent = 'Bitcoin data starts on ' + fmtDay(FIRST_BAR) + '.'; return; }
+    if (from < OLDEST) { el.sheetNote.textContent = 'Bitcoin data starts on ' + fmtDay(OLDEST) + '.'; return; }
     state[editing] = { from: from, to: to };
     state.params = null;
     state.result = null;
@@ -332,9 +337,43 @@
   el.sheet.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('[data-close]')) closeSheet(); });
 
   /* ---------------- الداتا ---------------- */
+  /* بنجيب التاريخ القديم من Bitstamp (BTC/USD) وبنوصل عليه Binance (BTC/USDT)
+     من يوم ما بدأ. الوصل على 17 أغسطس 2017، والاستراتيجية نفسها ما بتتغيرش. */
+  function loadSpliced(from, to){
+    var seam = FIRST_BAR;
+    var needOld = from < seam;
+    var oldTo = Math.min(to, seam - DAY);
+    var newFrom = Math.max(from, seam);
+    var oldPart = needOld && oldTo >= OLDEST
+      ? fetchRange(bitstampPage, Math.max(from, OLDEST), oldTo).catch(function(){ return []; })
+      : Promise.resolve([]);
+    var newPart = newFrom <= to
+      ? fetchRange(binancePage, newFrom, to).catch(function(){ return []; })
+      : Promise.resolve([]);
+    return Promise.all([oldPart, newPart]).then(function(res){
+      var oldRows = res[0] || [], newRows = res[1] || [];
+      state.span = {
+        old: oldRows.length ? oldRows[0].t : null,
+        oldEnd: oldRows.length ? oldRows[oldRows.length - 1].t : null,
+        bin: newRows.length ? newRows[0].t : null,
+        binEnd: newRows.length ? newRows[newRows.length - 1].t : null,
+        oldFailed: needOld && !oldRows.length
+      };
+      /* لو Binance فشل خالص، بنكمّل على Bitstamp عشان الشارت ما يبقاش فاضي */
+      if (!newRows.length && needOld) {
+        return fetchRange(bitstampPage, newFrom, to).then(function(more){
+          state.span.bin = null;
+          return oldRows.concat(more);
+        }).catch(function(){ return oldRows; });
+      }
+      return oldRows.concat(newRows);
+    });
+  }
+
   function needCandles(){
     var from = Math.min(state.train.from, state.test.from) - B.WARMUP * DAY;
     var to = Math.max(state.train.to, state.test.to);
+    if (from < OLDEST) from = OLDEST;
     if (state.candles && state.candles.length) {
       var have = state.candles[0].t <= from && state.candles[state.candles.length - 1].t >= to - DAY;
       if (have) return Promise.resolve(state.candles);
@@ -342,9 +381,9 @@
     return cacheGet().then(function(c){
       var cached = (c && c.candles) || null;
       if (cached) { state.savedAt = c.savedAt || 0; }
-      return fetchRange(binancePage, from, to).catch(function(){
-        return fetchRange(bitstampPage, from, to);
-      }).then(function(fresh){
+      var covered = cached && cached.length && cached[0].t <= from && cached[cached.length - 1].t >= to - DAY;
+      if (covered) { state.source = 'cache'; return cached; }
+      return loadSpliced(from, to).then(function(fresh){
         if (!fresh || fresh.length < MIN_DAYS) throw new Error('thin');
         var all = mergeInto(cached, fresh);
         state.source = 'market';
@@ -362,6 +401,19 @@
       state.candles = all;
       return all;
     });
+  }
+
+  /* لافتة المصدر: بتقول مين غطّى الجزء اللي مرسوم، بصراحة */
+  function sourceLabel(){
+    var sp = state.span || {};
+    var from = Math.min(state.train.from, state.test.from);
+    if (state.offline) return 'Saved data from ' + fmtDay(state.savedAt);
+    if (from >= FIRST_BAR) {
+      if (sp.old) return 'Binance BTC/USDT · warm-up prices from Bitstamp BTC/USD';
+      return sp.oldFailed ? 'Binance BTC/USDT only — older history did not load' : 'Binance BTC/USDT';
+    }
+    if (!sp.bin) return 'Bitstamp BTC/USD';
+    return 'Bitstamp BTC/USD before ' + fmtDay(FIRST_BAR) + ' · Binance BTC/USDT from ' + fmtDay(FIRST_BAR);
   }
 
   /* ---------------- الرسم ---------------- */
@@ -484,6 +536,7 @@
       if (el.moneyTest) el.moneyTest.hidden = true;
       if (el.fit) { el.fit.hidden = true; el.fit.textContent = ''; }
       if (el.note) el.note.textContent = '';
+      if (el.src) el.src.textContent = (state.candles && state.candles.length) ? sourceLabel() : '';
       el.log.hidden = true; el.logCount.textContent = '—'; el.logToggle.setAttribute('aria-expanded', 'false');
       return;
     }
@@ -495,6 +548,7 @@
       if (r.overlap) { el.fit.hidden = false; el.fit.textContent = 'This range was used in training, so the figure is a fit, not a test.'; }
       else { el.fit.hidden = true; el.fit.textContent = ''; }
     }
+    if (el.src) el.src.textContent = sourceLabel();
     if (el.note) el.note.textContent = r.train
       ? 'The TEST run starts again at $1,000 — the step at the boundary is a fresh start, not a loss.'
       : 'The TRAIN range starts too early for the moving averages to have 200 days behind them, so only the TEST wallet is shown.';
@@ -585,8 +639,7 @@
       draw();
       el.logCount.textContent = (testRes.trades.length + (trainRes ? trainRes.trades.length : 0)) + ' trades';
       if (el.logToggle.getAttribute('aria-expanded') === 'true') renderLog(); else el.log.hidden = true;
-      var tag = state.offline ? 'Offline · data saved ' + fmtDay(state.savedAt) : 'Market data';
-      say(tag + ' · TRAIN ' + fmtDay(state.train.from) + ' → ' + fmtDay(state.train.to)
+      say(sourceLabel() + ' · TRAIN ' + fmtDay(state.train.from) + ' → ' + fmtDay(state.train.to)
         + ' · TEST ' + fmtDay(state.test.from) + ' → ' + fmtDay(state.test.to));
       snd('confirm');
     }).catch(function(err){
