@@ -407,6 +407,7 @@
     var w = h * 0.60;
     var crashed = state === 'crash';
     var tumble = crashed ? 1 - C.clamp(crashT / CRASH_T, 0, 1) : 0;
+    tumble = tumble * 0.75;
     var leanA = crashed ? (0.5 + tumble * 1.7) : lean * 0.30;
     var bob = state === 'playing' ? Math.sin(t * 24) * h * 0.0035 + susp * h * 0.008 : 0;
     var wheelA = wheel % (Math.PI * 2);
@@ -518,6 +519,7 @@
       ctx.globalAlpha = C.clamp(p.life, 0, 1);
       ctx.fillStyle = '#e2be60';
       ctx.font = '800 15px -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif';
+      ctx.direction = 'ltr';
       ctx.textAlign = 'center';
       ctx.fillText(p.text, p.x, p.y);
     }
@@ -874,6 +876,7 @@
       ctx.fillRect(0, 0, W, H);
       var fs = Math.round(C.clamp(H * 0.05, 24, 38));
       ctx.font = '800 ' + fs + 'px -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif';
+      ctx.direction = 'ltr';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(3,3,4,.72)';
       var tw = ctx.measureText('Crashed!').width;
