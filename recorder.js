@@ -172,6 +172,8 @@
         var host = node && node.nodeType === 1 ? node : (node && node.parentElement);
         var box = host && host.closest ? host.closest('[role="status"],[aria-live]') : null;
         if (!box) continue;
+        // رسايل السجل نفسه مش جزء من تجربة المستخدم
+        if (box.closest && box.closest('.ia-rec, #iaRecPill')) continue;
         var t = txt(box, 120);
         if (!t || t === lastToast) continue;
         var now = Date.now();
@@ -209,7 +211,7 @@
       el.id = 'iaRecPill';
       el.type = 'button';
       el.setAttribute('aria-label', 'التسجيل شغال، افتح الدرج');
-      el.style.cssText = 'position:fixed;z-index:118;left:12px;bottom:calc(env(safe-area-inset-bottom) + 10px);'
+      el.style.cssText = 'position:fixed;z-index:118;left:12px;top:calc(env(safe-area-inset-top) + 62px);'
         + 'min-height:32px;padding:4px 11px;border-radius:999px;font:inherit;font-size:11.5px;font-weight:700;'
         + 'background:rgba(224,120,106,.16);border:1px solid rgba(224,120,106,.5);color:#f0b7ae;'
         + 'display:inline-flex;align-items:center;gap:6px;line-height:1';

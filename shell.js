@@ -376,6 +376,7 @@
   }
 
   function openPanel(){
+    if (typeof paintRec === 'function') paintRec();
     if (sheetOpen()) closeSheet();
     panel.classList.add('open');
     void panel.offsetWidth;          // نفس الحكاية: الحالة المقفولة تتحسب قبل الحركة
