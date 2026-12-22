@@ -29,10 +29,10 @@ test('SMA: أول n-1 قيمة null وبعدها متوسط صحيح', () => {
   assert.equal(s[4], 4);
 });
 
-test('تعرّض القاعدة واحد من 0 و ⅓ و ⅔ و 1 بس', () => {
+test('تعرّض القاعدة واحد من 0 و 0.3333 و 0.6667 و 1 بس', () => {
   const b = bars(ramp(100, 400, 500).concat(ramp(400, 120, 200)));
   const t = B.ruleTargets(b);
-  const allowed = [0, 1 / 3, 2 / 3, 1];
+  const allowed = [0, 0.3333, 0.6667, 1];
   t.forEach(v => assert.ok(allowed.some(a => Math.abs(a - v) < 1e-9), 'تعرّض غير مسموح: ' + v));
 });
 

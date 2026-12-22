@@ -29,7 +29,8 @@
     for (var i = 0; i < bars.length; i++){
       if (s200[i] == null) { out[i] = 0; continue; }
       var v = (closes[i] > s50[i] ? 1 : 0) + (closes[i] > s100[i] ? 1 : 0) + (closes[i] > s200[i] ? 1 : 0);
-      out[i] = v / 3;
+      // المواصفة بتقول 0.3333 و 0.6667 (مش 1/3 بالظبط) — والفرق ده بيظهر في القرش
+      out[i] = v === 3 ? 1 : v === 2 ? 0.6667 : v === 1 ? 0.3333 : 0;
     }
     return out;
   }
