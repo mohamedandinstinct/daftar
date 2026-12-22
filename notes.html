@@ -358,13 +358,13 @@
   }
   function fmt(ts){
     var d = new Date(ts);
-    var time = d.toLocaleTimeString('ar-EG-u-nu-latn', {hour:'2-digit', minute:'2-digit'});
+    var time = d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
     var today = new Date();
     var sameDay = d.toDateString() === today.toDateString();
     if (sameDay) return 'Today ' + time;
     var y = new Date(today.getTime() - 86400000);
     if (d.toDateString() === y.toDateString()) return 'Yesterday ' + time;
-    return d.toLocaleDateString('ar-EG-u-nu-latn', {day:'numeric', month:'long'}) + ' · ' + time;
+    return d.toLocaleDateString('en-GB', {day:'numeric', month:'long'}) + ' · ' + time;
   }
 
   /* ---------- الصور: IndexedDB على الجهاز ---------- */

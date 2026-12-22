@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v50';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v51';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
@@ -413,7 +413,7 @@
   var pendingUpdates = readCount();
   if (pendingUpdates > 0 && !justRefreshed) {
     setBadge(pendingUpdates);
-    banner('App updated' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' updates' : '') + '. You are up to date now.', false);
+    banner('App updated' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' updates' : '') + '.', false);
     setTimeout(function(){ setBadge(0); writeCount(0); }, 4000);
   } else {
     setBadge(0);
