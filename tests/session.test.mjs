@@ -71,9 +71,9 @@ test('كل الصفحات فيها السجل قبل باقي السكربتات
 
 test('الكاش فيه recorder.js والنسخة متطابقة', () => {
   assert.match(sw, /'recorder\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v52'/);
-  assert.equal(version.cache, 'daftar-v52');
-  assert.match(read('app.js'), /var BUILD = 'daftar-v52'/);
+  assert.match(sw, /var CACHE = 'daftar-v53'/);
+  assert.equal(version.cache, 'daftar-v53');
+  assert.match(read('app.js'), /var BUILD = 'daftar-v53'/);
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {
