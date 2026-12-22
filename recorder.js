@@ -65,6 +65,18 @@
     var t = Date.now();
     if (!force && t - lastWrite < PERSIST_MS) return;
     lastWrite = t;
+    // صفحة قديمة بتقفل بعد ما الجديدة تفتح ممكن تكتب نسختها فوق نسخة الجديدة:
+    // بناخد الأطول ونضيف اللي عندنا مش عنده، بدل ما نكتب فوق بعض.
+    var stored = read();
+    if (stored && stored.id === S.id && stored.events && stored.events.length > S.events.length) {
+      var have = {};
+      stored.events.forEach(function(e){ have[e.n + ':' + e.t + ':' + e.k] = 1; });
+      S.events.forEach(function(e){
+        if (!have[e.n + ':' + e.t + ':' + e.k]) stored.events.push(e);
+      });
+      stored.events.sort(function(a, b){ return (a.t || 0) - (b.t || 0); });
+      S.events = stored.events;
+    }
     write(S);
   }
   function isOn(){ return !!(S && S.recording); }
@@ -379,6 +391,12 @@
     install();
     if (isOn()) add('page', pageMeta());
     paintPill();
+    // لو الصفحة دي اتحمّلت والـbody لسه مش جاهز، بنسجّل الصفحة تاني بعد ما يجهز
+    if (isOn() && !document.body) {
+      document.addEventListener('DOMContentLoaded', function(){
+        if (isOn()) add('page', pageMeta());
+      }, {once: true});
+    }
   }
 
   root.iaRec = {

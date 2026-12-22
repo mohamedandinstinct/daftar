@@ -71,9 +71,9 @@ test('كل الصفحات فيها السجل قبل باقي السكربتات
 
 test('الكاش فيه recorder.js والنسخة متطابقة', () => {
   assert.match(sw, /'recorder\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v47'/);
-  assert.equal(version.cache, 'daftar-v47');
-  assert.match(read('app.js'), /var BUILD = 'daftar-v47'/);
+  assert.match(sw, /var CACHE = 'daftar-v48'/);
+  assert.equal(version.cache, 'daftar-v48');
+  assert.match(read('app.js'), /var BUILD = 'daftar-v48'/);
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {
@@ -114,4 +114,22 @@ test('مؤشر التسجيل بيختفي مع السكرول أو لما ال�
   assert.match(src, /pageYOffset/);
   assert.match(src, /addEventListener\('scroll', onScroll, \{passive: true\}\)/);
   assert.match(read('shell.js'), /dispatchEvent\(new Event\('ia:panel'\)\)/);
+});
+
+test('الفحص التلقائي صامت ومرة واحدة في الجلسة', () => {
+  const app = read('app.js');
+  assert.match(app, /function refresh\(opts\)/);
+  assert.match(app, /refresh\(\{ quiet: true \}\)/);
+  assert.match(app, /var AUTO_KEY = 'ia\.autocheck'/);
+});
+
+test('اللعبة اسمها «وحش الطريق» في الدرج ولوحة الاختيارات', () => {
+  const shell = read('shell.js');
+  assert.doesNotMatch(shell, /الديناصور/);
+  assert.match(shell, /name: 'وحش الطريق'/);
+});
+
+test('الجلسة بتدمج بين الصفحات بدل ما تكتب فوق بعض', () => {
+  const src = read('recorder.js');
+  assert.match(src, /stored\.events\.length > S\.events\.length/);
 });

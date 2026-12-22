@@ -176,7 +176,7 @@
   /* ---------- لوحة الاختيارات (سحب شمال جوه أي ميزة) ---------- */
   var FEATURES = [
     { href: 'notes.html', name: 'الدفتر', hint: 'ملاحظاتك وصورك' },
-    { href: 'game.html', name: 'اللعبة', hint: 'الديناصور' },
+    { href: 'game.html', name: 'وحش الطريق', hint: 'موتوسيكلات وتليفونك' },
     { href: 'btc.html', name: 'البيتكوين', hint: 'السعر والشارت' },
     { href: 'history.html', name: 'سجل الإشعارات', hint: 'كل اللي وصلك' },
     { href: './', name: 'الرئيسية', hint: 'كل الميزات' }

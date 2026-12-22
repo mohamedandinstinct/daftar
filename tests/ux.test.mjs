@@ -61,7 +61,7 @@ test('shell: الدرج مش مستثنى من الإيماءة (عشان الي
 test('shell: لوحة الاختيارات فيها الميزات والإشعارات', () => {
   const shell = read('shell.js');
   assert.match(shell, /id = 'iaSheet'/);
-  for (const name of ['الدفتر', 'اللعبة', 'البيتكوين', 'السجل', 'الرئيسية', 'الإشعارات']) {
+  for (const name of ['الدفتر', 'وحش الطريق', 'البيتكوين', 'السجل', 'الرئيسية', 'الإشعارات']) {
     assert.match(shell, new RegExp(name), 'لوحة الاختيارات ناقصة: ' + name);
   }
   assert.match(shell, /notes\.html/);
@@ -154,7 +154,7 @@ test('العرض: مدى أوسع متاح في العرض', () => {
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v47'/);
+  assert.match(sw, /var CACHE = 'daftar-v48'/);
   assert.match(sw, /'gestures\.js'/);
 });
 

@@ -47,9 +47,9 @@ test('نسخة: السيرفر مختلف عن الشغال = فيه جديد', 
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v47'/);
-  assert.match(app, /var BUILD = 'daftar-v47'/);
-  assert.equal(version.cache, 'daftar-v47');
+  assert.match(sw, /var CACHE = 'daftar-v48'/);
+  assert.match(app, /var BUILD = 'daftar-v48'/);
+  assert.equal(version.cache, 'daftar-v48');
 });
 
 /* ---------------- السبب الحقيقي للفشل ---------------- */
@@ -128,9 +128,11 @@ test('أمان: بنسأل السيرفر الأول (version.json بـno-store)
   assert.match(app, /cache: 'no-store'/);
   // forceUpdate بيتنادى من فرع «فيه نسخة جديدة» بس
   const refresh = app.slice(app.indexOf('function refresh('), app.indexOf('window.iaRefreshNow'));
-  assert.match(refresh, /if \(res\.newer\) \{ ok\(\); return; \}/);
-  const calls = app.match(/forceUpdate\(\)/g) || [];
-  assert.equal(calls.length, 1, 'forceUpdate بيتنادى من مكان واحد بس');
+  assert.match(refresh, /if \(!quiet\) \{ ok\(\); return; \}/);
+  assert.match(refresh, /فيه نسخة جديدة، بنعيد التحميل/);
+  assert.match(app, /setTimeout\(forceUpdate, OK_MS\)/, 'مسار الضغط');
+  assert.equal((app.match(/setTimeout\(forceUpdate/g) || []).length, 2,
+    'forceUpdate: مسار الضغط ومسار الفحص التلقائي بس');
 });
 
 test('أمان: مفيش إلغاء لتسجيل الـservice worker (اشتراك الإشعارات)', () => {
@@ -232,5 +234,5 @@ test('نجاح: بعد إعادة التحميل «إنت على آخر نسخة
   assert.match(app, /sessionStorage\.setItem\(JUST_KEY, '1'\)/);
   const boot = app.slice(app.indexOf('var justRefreshed = false;'));
   assert.match(boot.slice(0, 400), /removeItem\(JUST_KEY\)/, 'العلم لازم يتشال عشان تبان مرة واحدة');
-  assert.match(boot.slice(0, 400), /current\(\)/);
+  assert.match(boot.slice(0, 400), /announce\('التطبيق اتحدّث'\)/);
 });

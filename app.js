@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v47';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v48';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
@@ -216,15 +216,23 @@
   }
 
   // التحديث: فحص → (جديد: «اتحدّث» ثم إعادة تحميل) أو (نفس النسخة: «إنت على آخر نسخة») أو فشل بالسبب
-  function refresh(){
+  function refresh(opts){
+    var quiet = !!(opts && opts.quiet);   // الفحص التلقائي بيسكت خالص
     if (refreshing) return;
     refreshing = true;
-    working();
+    if (!quiet) working(); else state = R.reduce(state, { type: 'start' });
     armPullWatchdog();
     checkVersion().then(function(res){
       if (!refreshing) return;   // السقف ضرب واعتبرناه فشل — مفيش داعي نكمّل
       if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
-      if (res.newer) { ok(); return; }
+      if (res.newer) {
+        if (!quiet) { ok(); return; }
+        // فحص تلقائي لقى نسخة جديدة: رسالة واحدة واضحة وبعدها إعادة تحميل
+        if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+        announce('فيه نسخة جديدة، بنعيد التحميل');
+        setTimeout(forceUpdate, 700);
+        return;
+      }
       // نفس النسخة: مفيش مسح كاش ولا إعادة تحميل — بس بنسأل الصفحة لو ليها تحديث خاص بيها
       var hook = window.iaPageRefresh;
       if (typeof hook === 'function') {
@@ -238,16 +246,25 @@
         }
       }
       refreshing = false;
+      if (quiet) { resetPull(); return; }   // نفس النسخة في فحص تلقائي: مفيش كلام
       current();
     }, function(err){
+      if (quiet) { refreshing = false; resetPull(); return; }
       fail(err);
     });
   }
   window.iaRefreshNow = refresh;
   window.iaForceUpdate = forceUpdate;
 
+  var AUTO_KEY = 'ia.autocheck';
   function pullRefresh(){
-    refresh();
+    // الشد لتحت فحص تلقائي: مرة واحدة في الجلسة، وصامت
+    var seen = '';
+    try { seen = sessionStorage.getItem(AUTO_KEY) || ''; } catch(e){}
+    if (seen === '1') { resetPull(); return; }
+    try { sessionStorage.setItem(AUTO_KEY, '1'); } catch(e){}
+    resetPull();
+    refresh({ quiet: true });
   }
 
   /* ---------- السحب لأسفل من أول الصفحة ---------- */
@@ -329,7 +346,8 @@
     }
   } catch(e){}
   if (justRefreshed) {
-    setTimeout(function(){ current(); }, 350);
+    // إحنا اللي عملنا التحديث: سطر واحد بس، مش «إنت على آخر نسخة»
+    setTimeout(function(){ announce('التطبيق اتحدّث'); }, 350);
   }
 
   /* الشارة والإشعارات — كلها feature-detected */
