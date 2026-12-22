@@ -17,13 +17,13 @@
   /* ---------- استايل ---------- */
   var css = ''
     + '#iaBell{position:fixed;z-index:120;top:calc(env(safe-area-inset-top) + 10px);left:12px;'
-    + 'width:36px;height:36px;border-radius:12px;display:grid;place-items:center;padding:0;'
+    + 'width:44px;height:44px;border-radius:12px;display:grid;place-items:center;padding:0;'
     + 'background:rgba(20,18,16,.82);border:1px solid rgba(212,175,55,.34);color:#e2be60;'
     + '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);'
     + 'box-shadow:0 6px 16px rgba(0,0,0,.32);transition:transform .12s ease}'
     + '#iaBell:active{transform:scale(.94)}'
     + '#iaBell svg{width:19px;height:19px;display:block}'
-    + '#iaBell .ia-dot{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;'
+    + '#iaBell .ia-dot{position:absolute;top:9px;right:10px;width:7px;height:7px;border-radius:50%;'
     + 'background:#d4af37;box-shadow:0 0 0 2px rgba(20,18,16,.9);display:none}'
     + '#iaBell.has-dot .ia-dot{display:block}'
     + '#iaPanel{position:fixed;inset:0;z-index:210;display:none}'
@@ -39,7 +39,8 @@
     + '#iaPanel .ia-head{display:flex;align-items:center;gap:10px;padding:4px 16px 12px}'
     + '#iaPanel .ia-head b{flex:1;font-size:16px;font-weight:800;color:#efe8d8}'
     + '#iaPanel .ia-x{background:rgba(212,175,55,.14);color:#f0dfae;border:1px solid rgba(212,175,55,.36);'
-    + 'border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:700}'
+    + 'border-radius:10px;min-height:44px;min-width:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;'
+    + 'font:inherit;font-size:12.5px;font-weight:700}'
     + '#iaPanel ul{list-style:none;margin:0;padding:0 14px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}'
     + '#iaPanel li{display:block;background:#141210;border:1px solid rgba(226,190,96,.1);border-radius:14px;'
     + 'padding:12px 13px;margin-bottom:10px}'
@@ -51,11 +52,14 @@
     + '#iaPanel .ia-m i{width:6px;height:6px;border-radius:50%;background:#d4af37;opacity:.75;font-style:normal;display:block}'
     + '#iaPanel .ia-state{color:#a89c86;font-size:13px;line-height:1.7;padding:18px 16px;text-align:center}'
     + '#iaPanel .ia-state b{display:block;color:#e8dcc0;font-size:14px;margin-bottom:6px}'
+    + '#iaPanel .ia-state .ia-body{display:block}'
     + '#iaPanel .ia-retry{margin-top:12px;background:rgba(212,175,55,.14);color:#f0dfae;'
-    + 'border:1px solid rgba(212,175,55,.4);border-radius:11px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700}'
+    + 'border:1px solid rgba(212,175,55,.4);border-radius:11px;min-height:44px;min-width:44px;padding:11px 16px;'
+    + 'display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:13px;font-weight:700}'
     + '#iaPanel .ia-foot{padding:10px 16px 0;text-align:center}'
     + '#iaPanel .ia-foot a{color:#e2be60;font-size:12.5px;font-weight:700;text-decoration:none;'
-    + 'border-bottom:1px dashed rgba(212,175,55,.45);padding-bottom:2px}';
+    + 'min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;'
+    + 'border-bottom:1px dashed rgba(212,175,55,.45);padding:0 8px}';
   var st = document.createElement('style');
   st.id = 'iaShellStyle';
   st.appendChild(document.createTextNode(css));
@@ -125,7 +129,7 @@
   function fetchHistoryNow(limit, cb){
     var done = false;
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = setTimeout(function(){ if (ctrl) { try { ctrl.abort(); } catch(e){} } if (!done) { done = true; cb(new Error('timeout')); } }, 7000);
+    var timer = setTimeout(function(){ if (ctrl) { try { ctrl.abort(); } catch(e){} } if (!done) { done = true; var te = new Error('timeout'); te.kind = 'timeout'; cb(te); } }, 7000);
     fetch(historyURL(limit), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function(r){ if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; } return r.json(); })
       .then(function(data){ if (done) return; done = true; clearTimeout(timer); cb(null, (data && data.items) || []); })
@@ -158,6 +162,12 @@
     setSeen(newest);
   }
 
+  // رسالة الحالة على السبب الحقيقي: 401 مش «النت واقع»، والتأخير مش نفس انقطاع الشبكة
+  function describe(err){
+    if (window.iaNet && window.iaNet.kind) return window.iaNet.message(window.iaNet.kind(err));
+    return { title: 'مش قادر أجيب الإشعارات', body: 'حصل خطأ. جرّب تاني.', action: 'retry' };
+  }
+
   var loading = false;
   function load(){
     if (loading) return;
@@ -166,19 +176,26 @@
     fetchHistory(50, function(err, items){
       loading = false;
       if (err) {
-        if (err.status === 401 || err.status === 403) {
-          list.innerHTML = '<div class="ia-state"><b>السجل متاح من الأجهزة اللي فعّلت الإشعارات</b>فعّل الإشعارات من الصفحة الرئيسية مرة واحدة، وبعدها السجل يفتح هنا.</div>';
+        var info = describe(err);
+        var box = document.createElement('div');
+        box.className = 'ia-state';
+        var head = document.createElement('b'); head.textContent = info.title;
+        var body = document.createElement('span'); body.className = 'ia-body'; body.textContent = info.body;
+        box.appendChild(head);
+        box.appendChild(body);
+        if (info.action === 'activate') {
           var go = document.createElement('a');
           go.href = './'; go.className = 'ia-retry'; go.textContent = 'الصفحة الرئيسية';
-          go.style.display = 'inline-block'; go.style.textDecoration = 'none';
-          list.querySelector('.ia-state').appendChild(go);
-          return;
+          go.style.textDecoration = 'none';
+          box.appendChild(go);
+        } else {
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'ia-retry'; btn.textContent = 'جرّب تاني';
+          btn.addEventListener('click', load);
+          box.appendChild(btn);
         }
-        list.innerHTML = '<div class="ia-state"><b>مش قادر أجيب الإشعارات دلوقتي</b>يمكن النت واقف. السجل مش بيتمسح، جرّب تاني.</div>';
-        var btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'ia-retry'; btn.textContent = 'جرّب تاني';
-        btn.addEventListener('click', load);
-        list.querySelector('.ia-state').appendChild(btn);
+        list.innerHTML = '';
+        list.appendChild(box);
         return;
       }
       renderItems(items);

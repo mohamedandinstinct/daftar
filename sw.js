@@ -84,12 +84,13 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + 'text-align:center;padding:28px}h1{font-size:20px;margin:0 0 10px;color:#e2be60}'
  + 'p{color:#a89c86;font-size:14px;line-height:1.8;margin:0 0 20px}'
  + 'a{color:#100d07;background:linear-gradient(135deg,#d4af37,#e2be60);text-decoration:none;'
- + 'font-weight:800;padding:11px 20px;border-radius:12px;display:inline-block}'
+ + 'font-weight:800;padding:11px 20px;border-radius:12px;display:inline-flex;align-items:center;'
+ + 'justify-content:center;min-height:44px;min-width:44px}'
  + '</style></head><body><div><h1>مفيش نت</h1>'
  + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
  + '<a href="./">افتح التطبيق</a></div></body></html>';
 
-var CACHE = 'daftar-v28';
+var CACHE = 'daftar-v29';
 var ASSETS = [
   './',
   'index.html',
@@ -102,6 +103,9 @@ var ASSETS = [
   'app.js',
   'shell.js',
   'push.js',
+  'undo.js',
+  'net.js',
+  'backup.js',
   'manifest.webmanifest',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',

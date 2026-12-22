@@ -33,6 +33,7 @@
     text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
     background:var(--card);border:1px solid rgba(255,255,255,.07);
     padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+    min-height:44px;
   }
   .back:active{background:var(--card2)}
   .back i{font-style:normal;font-size:16px;color:var(--accent);line-height:1}
@@ -54,9 +55,11 @@
   .h-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.75}
   .state{text-align:center;color:var(--muted);padding:40px 20px;font-size:14px;line-height:1.8}
   .state b{display:block;color:#e8dcc0;font-size:15px;margin-bottom:6px}
+  .state .s-body{display:block}
   .retry{
     margin-top:14px;background:rgba(212,175,55,.14);color:#f0dfae;
-    border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:9px 18px;
+    border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:11px 18px;
+    min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;
     font:inherit;font-size:13px;font-weight:700;cursor:pointer;
   }
   .retry:active{transform:scale(.97)}
@@ -70,7 +73,8 @@
   .upd{
     pointer-events:auto; background:rgba(212,175,55,.14); color:#f0dfae;
     border:1px solid rgba(212,175,55,.34); border-radius:10px;
-    padding:5px 12px; font-size:12px; font-weight:700; line-height:1.25;
+    padding:9px 14px; min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center;
+    font-size:12px; font-weight:700; line-height:1.25;
   }
   .upd:active{transform:scale(.95)}
   .upd:disabled{opacity:.6}
@@ -93,6 +97,7 @@
 
 <footer><span class="foot"><span>IA · سجل الإشعارات</span><button class="upd" id="upd" type="button">تحديث</button></span></footer>
 
+<script src="net.js"></script>
 <script src="shell.js"></script>
 <script>
 (function(){
@@ -115,11 +120,29 @@
     } catch(e){ return ts; }
   }
 
-  function showState(html){
+  function showState(title, body, action){
     state.hidden = false;
-    state.innerHTML = html;
-    var b = state.querySelector('button');
-    if (b) b.addEventListener('click', load);
+    state.innerHTML = '';
+    var head = document.createElement('b'); head.textContent = title;
+    var bodyEl = document.createElement('span'); bodyEl.className = 's-body'; bodyEl.textContent = body;
+    state.appendChild(head);
+    state.appendChild(bodyEl);
+    if (action === 'activate') {
+      var a = document.createElement('a');
+      a.href = './'; a.className = 'retry'; a.textContent = 'الصفحة الرئيسية';
+      a.style.textDecoration = 'none';
+      state.appendChild(a);
+    } else if (action === 'retry') {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'retry'; btn.textContent = 'جرّب تاني';
+      btn.addEventListener('click', load);
+      state.appendChild(btn);
+    }
+  }
+  // رسالة الحالة على السبب الحقيقي (نفس تصنيف الدرج في shell.js)
+  function describe(err){
+    if (window.iaNet && window.iaNet.kind) return window.iaNet.message(window.iaNet.kind(err));
+    return { title: 'مش قادر أجيب سجل الإشعارات', body: 'حصل خطأ. جرّب تاني.', action: 'retry' };
   }
   function hideState(){ state.hidden = true; state.innerHTML = ''; }
 
@@ -132,42 +155,58 @@
     }
     loading = true;
     if (upd) { upd.disabled = true; upd.textContent = 'بحدّث…'; }
-    fetch(historyURL(50), { cache: 'no-store' })
+
+    var settled = false, timedOut = false;
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    function finish(){
+      loading = false;
+      if (upd) { upd.disabled = false; upd.textContent = 'تحديث'; }
+    }
+    // نفس مهلة الدرج: لو السيرفر سكت 7 ثواني، الرسالة تقول «اتأخر» مش تفضل معلقة
+    var timer = setTimeout(function(){
+      if (settled) return;
+      timedOut = true;
+      if (ctrl) { try { ctrl.abort(); } catch(e){} }
+      var info = describe({ kind: 'timeout' });
+      list.innerHTML = '';
+      showState(info.title, info.body, info.action);
+      finish();
+    }, 7000);
+
+    fetch(historyURL(50), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function(r){ if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; } return r.json(); })
       .then(function(data){
+        settled = true; clearTimeout(timer);
+        if (timedOut) return;
         var items = (data && data.items) || [];
         list.innerHTML = '';
         if (!items.length) {
-          showState('<b>مفيش إشعارات لسه</b>أول إشعار هيوصلك هيتسجل هنا.');
-        } else {
-          hideState();
-          items.forEach(function(it){
-            var li = document.createElement('li');
-            var t = document.createElement('div'); t.className = 'h-title'; t.textContent = it.title || 'IA';
-            var b = document.createElement('div'); b.className = 'h-body'; b.textContent = it.body || '';
-            var m = document.createElement('div'); m.className = 'h-time';
-            var dot = document.createElement('span'); dot.className = 'h-dot';
-            var when = document.createElement('span'); when.textContent = fmt(it.ts);
-            m.appendChild(dot); m.appendChild(when);
-            li.appendChild(t);
-            if (it.body) li.appendChild(b);
-            li.appendChild(m);
-            list.appendChild(li);
-          });
-        }
-      })
-      .catch(function(err){
-        list.innerHTML = '';
-        if (err && (err.status === 401 || err.status === 403)) {
-          showState('<b>السجل متاح من الأجهزة اللي فعّلت الإشعارات</b>افتح الصفحة الرئيسية وفعّل الإشعارات مرة واحدة، وبعدها السجل يفتح هنا.');
+          showState('مفيش إشعارات لسه', 'أول إشعار هيوصلك هيتسجل هنا.', null);
           return;
         }
-        showState('<b>مش قادر أجيب سجل الإشعارات دلوقتي</b>يمكن النت واقف. السجل مش بيتمسح، جرّب تاني.<br><button class="retry" type="button">جرّب تاني</button>');
+        hideState();
+        items.forEach(function(it){
+          var li = document.createElement('li');
+          var t = document.createElement('div'); t.className = 'h-title'; t.textContent = it.title || 'IA';
+          var b = document.createElement('div'); b.className = 'h-body'; b.textContent = it.body || '';
+          var m = document.createElement('div'); m.className = 'h-time';
+          var dot = document.createElement('span'); dot.className = 'h-dot';
+          var when = document.createElement('span'); when.textContent = fmt(it.ts);
+          m.appendChild(dot); m.appendChild(when);
+          li.appendChild(t);
+          if (it.body) li.appendChild(b);
+          li.appendChild(m);
+          list.appendChild(li);
+        });
       })
-      .then(function(){
-        loading = false;
-        if (upd) { upd.disabled = false; upd.textContent = 'تحديث'; }
-      });
+      .catch(function(err){
+        if (!settled) { settled = true; clearTimeout(timer); }
+        if (timedOut) return;
+        list.innerHTML = '';
+        var info = describe(err);
+        showState(info.title, info.body, info.action);
+      })
+      .then(finish);
   }
 
   if (upd) upd.addEventListener('click', load);

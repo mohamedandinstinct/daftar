@@ -8,10 +8,17 @@
 - شغال أوفلاين عن طريق service worker، ولو الصفحة مش متخزنة بيظهر «مفيش نت» مش الرئيسية
 - إشعارات Web Push عن طريق Worker على Cloudflare
 - واجهة عربية RTL، وضع standalone بدون شريط المتصفح
+- مسح بتراجع 6 ثواني (للملاحظة وللصورة)، وأوامر الملاحظة جوه «…»
+- كل عنصر بيتلمس مساحته 44x44 على الأقل، والـtoast متعلن لقارئ الشاشة (`role="status"`)
+- رسالة خطأ على السبب الحقيقي: رفض (401) ≠ نت واقف ≠ السيرفر اتأخر
+- كارت أول تشغيل: التثبيت، وفين البيانات، وتحذير مسح بيانات Safari، وتصدير بضغطة
 
-الملفات: `index.html` · `notes.html` · `btc.html` · `game.html` · `history.html` · `offline.html` · `sw.js` · `app.js` · `shell.js` · `push.js` · `manifest.webmanifest` · `icons/`
+الملفات: `index.html` · `notes.html` · `btc.html` · `game.html` · `history.html` · `offline.html` · `sw.js` · `app.js` · `shell.js` · `push.js` · `undo.js` · `net.js` · `backup.js` · `manifest.webmanifest` · `icons/`
 
 - `game.html` + `game.js`: لعبة الديناصور (زي لعبة أوفلاين كروم) — أيقونتها في الصفحة الرئيسية
+- `undo.js`: نافذة تراجع واحدة (6 ثواني) — اللي بعدها بيثبّت اللي قبلها
+- `net.js`: تصنيف أخطاء الشبكة ورسالة كل نوع
+- `backup.js`: تصدير النسخة الكاملة — مسار واحد للدفتر وللصفحة الرئيسية
 
 ## الاختبارات
 
@@ -21,3 +28,4 @@ node --test tests/*.test.mjs
 
 - `tests/sw.test.mjs`: الرجوع الأوفلاين في الـservice worker وتجديد الاشتراك (`pushsubscriptionchange`)
 - `tests/app.test.mjs`: فحوصات ساكنة بتمنع رجوع العيوب اللي اتصلحت (الصور المكررة، كسر عنوان الإشعار، حالة البيتكوين، التصدير والاسترجاع، تعديل الملاحظة، حماية السجل)
+- `tests/p1.test.mjs`: التراجع بعد المسح (بمؤقت وهمي)، تصنيف الأخطاء، مقاسات اللمس 44، الـtoast المتعلن، كارت أول تشغيل، نسخة الكاش
