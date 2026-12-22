@@ -64,7 +64,8 @@
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
-  var gasOn = false, brakeOn = false;     // البنزين والفرامل (مضغوطين باستمرار)
+  var gasOn = false, brakeOn = false;     // للتوافق: أي بنزين/فرامل أصلًا
+  var gasAmt = 0, brakeAmt = 0;           // 0..1 تناظري من الجويستيك
   var punchCdL = 0, punchCdR = 0, punchDir = 1;
   var kickCdL = 0, kickCdR = 0, kickT = 0, kicks = 0;
   /* scoreOf بتحسب 150 لكل خصم، والرفسة بـ100: كل رفسة بتنقص 50 */
@@ -717,10 +718,13 @@
     targetKmh = C.speedAt(distance);
     /* سايب البنزين = سرعته بتنزل لوحدها لحد ~62% من سقف الطريق،
        وضاغط = يطلع للسقف. الفرامل فوق الكل. */
+    /* تناظري: قوة البنزين والفرامل بتيجي من إزاحة الجويستيك 0..1 */
+    var gas = gasAmt > 0 ? gasAmt : (gasOn ? 1 : 0);
+    var brk = brakeAmt > 0 ? brakeAmt : (brakeOn ? 1 : 0);
     speedKmh = C.stepSpeed(speedKmh, dt, {
-      target: gasOn ? targetKmh : targetKmh * 0.62,
-      accel: gasOn ? 1 : 0.8,
-      brake: brakeOn ? 1 : 0,
+      target: targetKmh * (0.62 + 0.38 * gas),
+      accel: 0.55 + 0.45 * gas,
+      brake: brk,
       off: off,
       grade: grade
     });
@@ -1241,8 +1245,10 @@
     var ky = m > cap ? dy / m * cap : dy;
     if (knobEl) knobEl.style.transform = 'translate(' + kx.toFixed(1) + 'px,' + ky.toFixed(1) + 'px)';
     var d = C.stickToDrive(dx, dy, { max: cap, dead: 8 });
-    gasOn = d.throttle > 0.15;
-    brakeOn = d.brake > 0.15;
+    gasAmt = d.throttle;
+    brakeAmt = d.brake;
+    gasOn = d.throttle > 0.02;
+    brakeOn = d.brake > 0.02;
     var useTilt = tiltEnabled && tiltOn;
     touchSteer = useTilt ? 0 : d.steer;
   }
@@ -1250,6 +1256,8 @@
     stickPointer = null;
     gasOn = false;
     brakeOn = false;
+    gasAmt = 0;
+    brakeAmt = 0;
     touchSteer = 0;
     if (knobEl) knobEl.style.transform = 'translate(0,0)';
   }
@@ -1359,8 +1367,8 @@
     start: startRun, pause: pause, resume: resume, calibrate: calibrate,
     punch: function (side) { punch(side === undefined ? 0 : side); },
     strike: function (kind, side) { strike(kind || 'punch', side === undefined ? 0 : side); },
-    gas: function (v) { gasOn = !!v; },
-    brake: function (v) { brakeOn = !!v; },
+    gas: function (v) { gasAmt = C.clamp(Number(v) || 0, 0, 1); gasOn = gasAmt > 0; },
+    brake: function (v) { brakeAmt = C.clamp(Number(v) || 0, 0, 1); brakeOn = brakeAmt > 0; },
     stick: function (dx, dy) { stickMove({ clientX: stickEl.getBoundingClientRect().left + stickEl.getBoundingClientRect().width / 2 + (Number(dx) || 0), clientY: stickEl.getBoundingClientRect().top + stickEl.getBoundingClientRect().height / 2 + (Number(dy) || 0) }); },
     stickRelease: function () { stickRelease(); },
     steer: function (v) { touchSteer = C.clamp(Number(v) || 0, -1, 1); },
@@ -1395,7 +1403,7 @@
       return {
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps, knockouts: knockouts,
-        tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
+        gas: Number(gasAmt.toFixed(2)), brake: Number(brakeAmt.toFixed(2)), tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
         playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2))
       };
     }

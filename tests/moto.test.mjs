@@ -151,9 +151,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v67'/);
-  assert.match(app, /var BUILD = 'daftar-v67'/);
-  assert.equal(version.cache, 'daftar-v67');
+  assert.match(sw, /var CACHE = 'daftar-v68'/);
+  assert.match(app, /var BUILD = 'daftar-v68'/);
+  assert.equal(version.cache, 'daftar-v68');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -252,8 +252,9 @@ test('لعبة: جويستيك وAction Pad بدل الأزرار الستة، �
   assert.match(html, /class="stick" id="stick"/);
   assert.match(html, /class="actionpad" id="actionPad"/);
   assert.match(html, /\.azone\{[^}]*min-height:44px/s, 'مناطق الضرب أصغر من 44');
-  assert.match(js, /accel: gasOn \? 1 : 0\.8/, 'البنزين مش موصول بالفيزيق');
-  assert.match(js, /brake: brakeOn \? 1 : 0/, 'الفرملة مش موصولة بالفيزيق');
+  assert.match(js, /accel: 0\.55 \+ 0\.45 \* gas/, 'البنزين مش تناظري في الفيزيق');
+  assert.match(js, /brake: brk,/, 'الفرملة مش تناظرية في الفيزيق');
+  assert.match(js, /target: targetKmh \* \(0\.62 \+ 0\.38 \* gas\)/, 'السقف مش تابع لقوة البنزين');
   assert.match(js, /actFromZone/);
   assert.match(js, /dy > 70 && Math\.abs\(dy\) > Math\.abs\(dx\) \* 1\.6/, 'سحب الوقفة مش موجود');
 });

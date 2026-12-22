@@ -110,10 +110,16 @@
     var grip = i.off ? 0.45 : 1;
     var grade = clamp(num(i.grade), -1, 1);
     var top = target * grip;
-    v += (top - v) * 1.7 * accel * d;
+    /* الميل بيأثر فعليًا: طلعة (grade موجب) بتقلل التسارع والفرملة،
+       ونزلة بتزوّد الاتنين. -0.30 / -0.25 معاملات القوة. */
+    var pull = 1 - 0.30 * grade;
+    var bite = 1 + 0.25 * grade;   // طلعة = فرملة أحدّ، نزلة = أضعف
+    if (pull < 0.55) pull = 0.55;
+    if (bite < 0.55) bite = 0.55;
+    v += (top - v) * 1.7 * accel * pull * d;
     v -= v * 0.05 * (1 - accel) * d;
     v -= grade * 26 * grip * d;
-    v -= brake * 260 * d;
+    v -= brake * 170 * grip * bite * d;
     if (v > top) v = Math.max(top, v - 150 * d);
     return v < 0 ? 0 : v;
   }
@@ -182,11 +188,15 @@
     var x = num(dx), y = num(dy);
     var d = Math.sqrt(x * x + y * y);
     if (d < dead || max <= 0) return { throttle: 0, brake: 0, steer: 0 };
-    var k = Math.min(1, d / max);
-    var throttle = y < 0 ? Math.min(1, (-y / d) * k) : 0;
-    var brake = y > 0 ? Math.min(1, (y / d) * k) : 0;
-    var steer = Math.max(-1, Math.min(1, (x / d) * k * 1.15));
-    return { throttle: throttle, brake: brake, steer: steer };
+    /* المنطقة الميتة بتتشال من المقياس، والباقي منحنى ناعم:
+       25% إزاحة = 22% بنزين، 50% = 50%، 75% = 79%، 100% = 100%
+       (curve 1.15 = بداية هادية وبعدها قوة، والفرامل منحناها أحدّ) */
+    var k = Math.min(1, (d - dead) / Math.max(1, max - dead));
+    var up = y < 0 ? -y / d : 0, down = y > 0 ? y / d : 0;
+    var throttle = Math.min(1, up * Math.pow(k, 1.15));
+    var brake = Math.min(1, down * Math.pow(k, 1.35));
+    var steer = Math.max(-1, Math.min(1, (x / d) * Math.pow(k, 1.2) * 1.1));
+    return { throttle: throttle, brake: brake, steer: steer, k: k };
   }
 
   /* Action Pad: اتجاه اللمسة → فعل (فوق = لكم، تحت = رفس، يمين/شمال = الإيد/الرجل) */
