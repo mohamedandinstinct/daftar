@@ -190,6 +190,20 @@
     + '#lab .lab-block{margin-top:14px}'
     + '#lab .lab-h3{margin:0 0 6px;font-size:12.5px;font-weight:800;letter-spacing:.02em;color:#e8dcc0}'
     + '#lab .lab-money{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:11.5px;color:#a89c86;margin:6px 2px 0}'
+    + '#lab .algo-row{display:block;padding:9px 11px;border-bottom:1px solid rgba(226,190,96,.07)}'
+    + '#lab .algo-row code{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;'
+    + 'line-height:1.55;color:#e8dcc0;white-space:pre-wrap;word-break:break-word}'
+    + '#lab .algo-row .al{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-top:4px}'
+    + '#lab .algo-row .al span{font-size:10.5px;color:#a89c86}'
+    + '#lab .tag{font-size:9.5px;font-weight:800;letter-spacing:.04em;padding:2px 6px;border-radius:999px;'
+    + 'border:1px solid rgba(226,190,96,.28);color:#d9c68a}'
+    + '#lab .tag.run{border-color:rgba(95,208,138,.45);color:#8fd6a8}'
+    + '#lab .algo-run{background:rgba(95,208,138,.05);border-top:1px solid rgba(95,208,138,.2);border-bottom:1px solid rgba(95,208,138,.2)}'
+    + '#lab .algo-run .kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;padding:7px 11px;border-bottom:1px solid rgba(226,190,96,.06)}'
+    + '#lab .algo-run .kv b{font-size:11px;color:#e8dcc0;font-weight:700}'
+    + '#lab .algo-run .kv .v{font-size:11.5px;color:#f6ecc9;font-weight:800;text-align:end}'
+    + '#lab .algo-run .kv .m{font-size:10px;color:#8d8271;grid-column:1/3}'
+    + '#lab .algo-note{margin:10px 11px;font-size:11px;line-height:1.6;color:#e2be60}'
     + '#lab .lab-key{display:inline-flex;align-items:center;gap:6px;color:#ded3bb;font-weight:700}'
     + '#lab .mk.sq{width:9px;height:3px;background:#5fd08a;border-radius:2px}'
     + '#lab .mk.sq2{width:9px;height:3px;background:#8fd6a8;border-radius:2px}'
@@ -272,6 +286,9 @@
     + '<button class="log-toggle" type="button" id="logToggle" aria-expanded="false" aria-controls="labLog">'
     + '<span><b>Trade log</b><i id="logCount">—</i></span><span class="chev" aria-hidden="true">⌄</span></button>'
     + '<div class="lab-log" id="labLog" hidden></div>'
+    + '<button class="log-toggle" type="button" id="algoToggle" aria-expanded="false" aria-controls="algoPanel">'
+    + '<span><b>Algorithm</b><i>what this run does, line by line</i></span><span class="chev" aria-hidden="true">⌄</span></button>'
+    + '<div class="lab-log" id="algoPanel" hidden></div>'
     + '<div class="sheet" id="labSheet"><div class="bd" data-close="1"></div><div class="card">'
     + '<h3 id="sheetTitle">Pick a range</h3>'
     + '<label for="dFrom">From</label><input type="date" id="dFrom">'
@@ -286,6 +303,7 @@
     rTest: document.getElementById('rTest'), rTestT: document.getElementById('rTestT'),
     test: document.getElementById('btnTest'),
     logToggle: document.getElementById('logToggle'), logCount: document.getElementById('logCount'), status: document.getElementById('labStatus'),
+    algoToggle: document.getElementById('algoToggle'), algo: document.getElementById('algoPanel'),
     fit: document.getElementById('labFit'),
     chart: document.getElementById('labChart'), src: document.getElementById('labSrc'),
     moneyTrain: document.getElementById('moneyTrain'), moneyTest: document.getElementById('moneyTest'),
@@ -594,6 +612,77 @@
       + '<span><b>' + fmtMoney(1000) + ' → ' + (final == null ? '—' : fmtMoney(final)) + '</b></span>';
   }
 
+  /* ---------------- خوارزمية (v85) ---------------- */
+  /* السطور 1..9 نص ثابت حرفي — مش محسوب، عشان البانل ما يعرضش حاجة غير اللي المحرك بيعمله */
+  var ALGO_FIXED = [
+    ['SMA_n(t) = mean( close over last n days )', 'the three averages', 'FIXED n = 50, 100, 200'],
+    ['vote(t) = [close(t) > SMA_50(t)] + [close(t) > SMA_100(t)] + [close(t) > SMA_200(t)]', 'three votes, 0 to 3', 'FIXED'],
+    ['exposure(t) = vote(t) / 3', 'how much to hold', 'FIXED'],
+    ['exposure_final(t) = exposure(t) x gate(t),  gate(t) = 1 if ROC_30(t) > 0 else 0', 'momentum gate, off by default', 'FIXED, gate disabled'],
+    ['position(t+1) = exposure_final(t)', 'decided at close, executed at next open', 'FIXED'],
+    ['up = open(t+1) x 0.00001', 'price of one lot (0.00001 BTC)', 'FIXED'],
+    ['units(t+1) = floor( (cash + units(t) x up) x position(t+1) / up )', 'lots to hold, integer', 'FIXED'],
+    ['cost(t+1) = |units(t+1) - units(t)| x up x 0.0015', 'fee 0.10% + slippage 0.05%', 'FIXED'],
+    ['value(t) = cash(t) + units(t) x open(t)', 'account value, marked at the open', 'FIXED']
+  ];
+
+  /* أرقام الرن نفسه — بتتقرأ من النتيجة، مش مكتوبة */
+  function algoRun(){
+    var r = state.result;
+    if (!r || !r.train) return null;
+    var from = state.train.from, to = state.train.to;
+    var bars = (state.candles || []).filter(function(b){ return b.t >= from && b.t <= to; });
+    var tr = r.train;
+    var openAt = null, heldDays = 0;
+    (tr.trades || []).forEach(function(t){
+      if (t.side === 'buy') { if (openAt == null) openAt = t.t; }
+      else if (openAt != null) { heldDays += Math.round((t.t - openAt) / DAY); openAt = null; }
+    });
+    if (openAt != null) heldDays += Math.round((to - openAt) / DAY);
+    var spanDays = Math.max(1, Math.round((to - from) / DAY) + 1);
+    return {
+      variant: 'Vote (SMA 50/100/200)',
+      range: fmtDay(from) + ' to ' + fmtDay(to),
+      bars: bars.length,
+      inMarket: Math.min(100, Math.max(0, Math.round(heldDays / spanDays * 100))) + '%',
+      trades: (tr.trades || []).length,
+      ret: pct(tr.pct),
+      dd: '-' + Math.abs(tr.maxDD).toFixed(1) + '%'
+    };
+  }
+
+  function renderAlgo(){
+    if (!el.algo) return;
+    var rows = ALGO_FIXED.map(function(r){
+      return '<div class="algo-row"><code>' + r[0].replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</code>'
+        + '<div class="al"><span class="tag">' + r[2] + '</span><span>' + r[1] + '</span></div></div>';
+    }).join('');
+
+    var run = algoRun();
+    var runBlock = '<div class="algo-run">';
+    if (run) {
+      runBlock += '<div class="kv"><b>variant</b><div class="v">' + run.variant + '</div><div class="m">which variant is running</div></div>'
+        + '<div class="kv"><b>train range</b><div class="v">' + run.range + '</div><div class="m">the window he chose</div></div>'
+        + '<div class="kv"><b>bars in train range</b><div class="v">' + run.bars + '</div><div class="m">how much data it saw</div></div>'
+        + '<div class="kv"><b>days in market</b><div class="v">' + run.inMarket + '</div><div class="m">share of days with exposure</div></div>'
+        + '<div class="kv"><b>trades</b><div class="v">' + run.trades + '</div><div class="m">entries in the train range</div></div>'
+        + '<div class="kv"><b>train return</b><div class="v">' + run.ret + '</div><div class="m">what it did on that range</div></div>'
+        + '<div class="kv"><b>train max drawdown</b><div class="v">' + run.dd + '</div><div class="m">worst peak-to-trough</div></div>';
+    } else {
+      runBlock += '<div class="kv"><b>this run</b><div class="v">—</div><div class="m">run it to see the numbers for the range you picked</div></div>';
+    }
+    runBlock += '</div>';
+
+    el.algo.innerHTML = rows + runBlock
+      + '<p class="algo-note">This rule has no fitted parameters. Changing the train range does not change the algorithm; it changes the numbers reported for it.</p>';
+  }
+
+  function setAlgoOpen(open){
+    if (!el.algoToggle) return;
+    el.algoToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { renderAlgo(); el.algo.hidden = false; } else { el.algo.hidden = true; }
+  }
+
   /* ---------------- سجل الصفقات ---------------- */
   function logSection(name, res){
     var trades = (res && res.trades ? res.trades : []).slice().reverse();   // الأحدث فوق
@@ -673,6 +762,7 @@
       draw();
       el.logCount.textContent = (testRes.trades.length + (trainRes ? trainRes.trades.length : 0)) + ' trades';
       if (el.logToggle.getAttribute('aria-expanded') === 'true') renderLog(); else el.log.hidden = true;
+      if (el.algoToggle && el.algoToggle.getAttribute('aria-expanded') === 'true') renderAlgo();
       say(sourceLabel() + ' · TRAIN ' + fmtDay(state.train.from) + ' → ' + fmtDay(state.train.to)
         + ' · TEST ' + fmtDay(state.test.from) + ' → ' + fmtDay(state.test.to));
       snd('confirm');
@@ -706,6 +796,12 @@
     el.logToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) { renderLog(); } else { el.log.hidden = true; }
   }
+  if (el.algoToggle) el.algoToggle.addEventListener('click', function(){
+    var open = el.algoToggle.getAttribute('aria-expanded') !== 'true';
+    setAlgoOpen(open);
+    snd('nav');
+  });
+
   el.logToggle.addEventListener('click', function(){
     if (!state.result) { say('Run TEST first — there is nothing to list yet.'); setLogOpen(false); return; }
     var open = el.logToggle.getAttribute('aria-expanded') !== 'true';
@@ -717,5 +813,5 @@
   paintRanges();
   say('Pick the two ranges, then run it.');
   draw();
-  root.iaLab = { state: state, draw: draw, test: doTest, log: renderLog, openLog: setLogOpen };
+  root.iaLab = { state: state, draw: draw, test: doTest, log: renderLog, openLog: setLogOpen, algo: renderAlgo, openAlgo: setAlgoOpen };
 })(typeof window !== 'undefined' ? window : globalThis);
