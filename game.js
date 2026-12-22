@@ -7,6 +7,51 @@
   'use strict';
 
   var C = window.iaMotoCore;
+  /* ---------- سبرايتات مظلَّلة (bake) ---------- */
+  var SPR = { player: null, rival: null, car: null, ready: false };
+  var SPR_SRC = { player: 'assets/player.png', rival: 'assets/rival.png', car: 'assets/car.png' };
+  var SPR_FRAME = { player: { w: 240, h: 320, n: 13 }, rival: { w: 200, h: 260, n: 20 }, car: { w: 300, h: 260, n: 9 } };
+  var FRAMES = { player: [], rival: [], car: [] };
+  function sliceSheet(k, im) {
+    var f = SPR_FRAME[k];
+    for (var i = 0; i < f.n; i++) {
+      var cv2 = document.createElement('canvas');
+      cv2.width = f.w; cv2.height = f.h;
+      cv2.getContext('2d').drawImage(im, i * f.w, 0, f.w, f.h, 0, 0, f.w, f.h);
+      FRAMES[k].push(cv2);
+    }
+  }
+  function loadSprites() {
+    var keys = Object.keys(SPR_SRC), left = keys.length;
+    keys.forEach(function (k) {
+      var im = new Image();
+      im.onload = function () { sliceSheet(k, im); SPR[k] = im; if (--left === 0) SPR.ready = true; };
+      im.onerror = function () { if (--left === 0) SPR.ready = false; };
+      im.src = SPR_SRC[k];
+    });
+  }
+  window.__sprDebug = function () { return { ready: SPR.ready, p: SPR.player && SPR.player.naturalWidth, r: SPR.rival && SPR.rival.naturalWidth, c: SPR.car && SPR.car.naturalWidth }; };
+  function hashIdx(str, n) {
+    var h = 0;
+    for (var i = 0; i < String(str).length; i++) h = (h * 31 + String(str).charCodeAt(i)) & 0xffff;
+    return h % n;
+  }
+  /* يرسم فريم من شيت، والقاعدة تحت-النص */
+  function drawFrame(which, idx, x, y, targetH, rot) {
+    var list = FRAMES[which];
+    if (!list || !list.length) return false;
+    var cv2 = list[Math.max(0, Math.min(list.length - 1, idx))];
+    var f = SPR_FRAME[which];
+    var scale = targetH / f.h;
+    var w = f.w * scale, h = f.h * scale;
+    ctx.save();
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
+    ctx.drawImage(cv2, 0, 0, f.w, f.h, -w / 2, -h, w, h);
+    ctx.restore();
+    return true;
+  }
+
   var canvas = document.getElementById('game');
   var stage = document.getElementById('stage');
   var ctx = canvas.getContext('2d');
@@ -365,200 +410,64 @@
     var hm = type === 'truck' ? 3.1 : (type === 'van' ? 2.05 : 1.45);
     var w = wm * p.s, h = hm * p.s;
     if (w < 2.5) return;
-    var x = p.x - w / 2, y = p.y - h;
-
-    ctx.fillStyle = 'rgba(0,0,0,.5)';
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y, w * 0.58, Math.max(1.5, h * 0.075), 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    if (obj.roll) { ctx.translate(p.x, p.y); ctx.rotate(obj.roll); ctx.translate(-p.x, -p.y); }
-
-    ctx.fillStyle = '#0a0a0b';
-    roundRect(x + w * 0.005, y + h * 0.62, w * 0.16, h * 0.34, w * 0.04);
-    roundRect(x + w * 0.835, y + h * 0.62, w * 0.16, h * 0.34, w * 0.04);
-
-    if (type === 'truck') {
-      ctx.fillStyle = '#1b1916';
-      roundRect(x + w * 0.05, y + h * 0.26, w * 0.90, h * 0.48, w * 0.04);
-      ctx.fillStyle = 'rgba(226,190,96,.10)';
-      roundRect(x + w * 0.10, y + h * 0.34, w * 0.80, h * 0.10, w * 0.03);
-      ctx.fillStyle = obj.color;
-      roundRect(x + w * 0.01, y + h * 0.74, w * 0.98, h * 0.20, w * 0.03);
-    } else {
-      ctx.fillStyle = obj.color;
-      roundRect(x, y + h * 0.30, w, h * 0.58, w * 0.10);
-      ctx.fillStyle = 'rgba(8,8,10,.88)';
-      roundRect(x + w * 0.12, y + h * 0.08, w * 0.76, h * 0.36, w * 0.07);
-      ctx.fillStyle = 'rgba(226,190,96,.14)';
-      roundRect(x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.08, w * 0.03);
-      ctx.fillStyle = 'rgba(255,255,255,.06)';
-      roundRect(x + w * 0.05, y + h * 0.33, w * 0.90, h * 0.07, w * 0.03);
-    }
-
-    var lg = ctx.createRadialGradient(p.x, y + h * 0.74, 0, p.x, y + h * 0.74, w * 0.75);
-    lg.addColorStop(0, 'rgba(224,90,74,.30)');
-    lg.addColorStop(1, 'rgba(224,90,74,0)');
-    ctx.fillStyle = lg;
-    ctx.fillRect(x - w * 0.3, y + h * 0.55, w * 1.6, h * 0.35);
-
-    ctx.fillStyle = '#ff6a52';
-    roundRect(x + w * 0.06, y + h * 0.70, w * 0.24, h * 0.12, w * 0.03);
-    roundRect(x + w * 0.70, y + h * 0.70, w * 0.24, h * 0.12, w * 0.03);
-    ctx.fillStyle = 'rgba(240,232,214,.5)';
-    roundRect(x + w * 0.40, y + h * 0.84, w * 0.20, h * 0.06, w * 0.02);
-    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, w * 0.56, Math.max(1.4, h * 0.07), 0, 0, Math.PI * 2); ctx.fill();
+    var ti = type === 'truck' ? 2 : (type === 'van' ? 1 : 0);
+    var ci = hashIdx(obj.color || 'x', 3);
+    drawFrame('car', ti * 3 + ci, p.x, p.y, h * 1.14, obj.roll || 0);
   }
 
   function drawRival(p, obj) {
-    var h = 1.8 * p.s, w = 0.95 * p.s;
+    var h = 1.9 * p.s;
     if (h < 5) return;
-    var lean = obj.state === 'hit' ? (obj.hitDir || 1) * (0.35 + Math.min(0.6, obj.hitT * 1.6)) : (obj.lean || 0) * 0.3 + Math.sin(obj.z * 0.6 + obj.seed) * 0.03;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(lean);
+    var lean = obj.state === 'hit' ? (obj.hitDir || 1) * (0.30 + Math.min(0.55, obj.hitT * 1.5)) : (obj.lean || 0) * 0.3 + Math.sin(obj.z * 0.6 + obj.seed) * 0.03;
     ctx.fillStyle = 'rgba(0,0,0,.42)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * 0.55, Math.max(1.5, h * 0.05), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#0c0c0c';
-    roundRect(-w * 0.17, -h * 0.34, w * 0.34, h * 0.34, w * 0.11);
-    ctx.fillStyle = 'rgba(226,190,96,.20)';
-    roundRect(-w * 0.13, -h * 0.28, w * 0.26, h * 0.06, w * 0.02);
-    ctx.fillStyle = obj.color;
-    roundRect(-w * 0.32, -h * 0.56, w * 0.64, h * 0.26, w * 0.12);
-    ctx.fillStyle = '#3d352b';
-    roundRect(-w * 0.36, -h * 0.96, w * 0.72, h * 0.44, w * 0.18);
-    ctx.fillStyle = 'rgba(226,190,96,.35)';
-    roundRect(-w * 0.05, -h * 0.96, w * 0.10, h * 0.40, w * 0.03);
-    ctx.fillStyle = '#4a3f33';
-    roundRect(-w * 0.58, -h * 0.86, w * 0.24, h * 0.10, w * 0.05);
-    roundRect(w * 0.34, -h * 0.86, w * 0.24, h * 0.10, w * 0.05);
-    ctx.fillStyle = obj.helmet || '#e2be60';
-    ctx.beginPath();
-    ctx.arc(0, -h * 1.02, w * 0.26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(16,13,7,.75)';
-    roundRect(-w * 0.20, -h * 1.07, w * 0.40, h * 0.045, w * 0.02);
-    ctx.restore();
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, h * 0.30, Math.max(1.4, h * 0.045), 0, 0, Math.PI * 2); ctx.fill();
+    var col = hashIdx(obj.color || 'x', 4);
+    var li = 2 + Math.round(C.clamp(lean, -0.6, 0.6) * 2.5);
+    if (li < 0) li = 0; if (li > 4) li = 4;
+    drawFrame('rival', col * 5 + li, p.x, p.y, h * 1.10, 0);
   }
 
   /* الدراجة بتاعتك: من ورا، في نص تحت الشاشة، بتميل مع التوجيه */
   function drawPlayer() {
     var p = project(0, playerX);
-    var h = C.clamp(H * 0.21, 96, 168);   // B: 18% من ارتفاع الشاشة
-    var w = h * 0.60;
+    var h = C.clamp(H * 0.21, 96, 168);
     var crashed = state === 'crash';
     var tumble = crashed ? 1 - C.clamp(crashT / CRASH_T, 0, 1) : 0;
     tumble = tumble * 0.75;
     var leanA = crashed ? (0.5 + tumble * 1.7) : lean * 0.30;
     var bob = state === 'playing' ? Math.sin(t * 24) * h * 0.0035 + susp * h * 0.008 : 0;
-    var wheelA = wheel % (Math.PI * 2);
+    var y = H - 8 - LIFT + bob + (crashed ? tumble * h * 0.30 : 0);
 
-    ctx.save();
-    ctx.translate(p.x, H - 8 - LIFT + bob + (crashed ? tumble * h * 0.30 : 0));
-    ctx.rotate(leanA);
+    ctx.fillStyle = 'rgba(8,6,12,.40)';
+    ctx.beginPath(); ctx.ellipse(p.x, y - 2, h * 0.36, h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
 
-    ctx.fillStyle = 'rgba(0,0,0,.5)';
-    ctx.beginPath();
-    ctx.ellipse(0, -2, w * 0.62, h * 0.05, 0, 0, Math.PI * 2);
-    ctx.fill();
+    var idx = 4 + Math.round(C.clamp(lean, -1, 1) * 4);
+    if (idx < 0) idx = 0; if (idx > 8) idx = 8;
+    if (punchT > 0) idx = punchDir < 0 ? 9 : 10;
+    else if (kickT > 0) idx = punchDir < 0 ? 11 : 12;
+    drawFrame('player', idx, p.x, y, h * 1.16, leanA);
 
-    /* العجلة الخلفية: خطوط الكاوتش بتلف مع Speed */
-    ctx.save();
-    ctx.beginPath();
-    roundRect(-w * 0.18, -h * 0.34, w * 0.36, h * 0.34, w * 0.11);
-    ctx.restore();
-    ctx.fillStyle = '#08080a';
-    roundRect(-w * 0.18, -h * 0.34, w * 0.36, h * 0.34, w * 0.11);
-    ctx.fillStyle = 'rgba(226,190,96,.20)';
-    for (var k = 0; k < 3; k++) {
-      var yy = -h * 0.32 + ((wheelA / (Math.PI * 2)) * h * 0.30 + k * h * 0.10) % (h * 0.30);
-      ctx.fillRect(-w * 0.14, yy, w * 0.28, Math.max(1, h * 0.008));
-    }
-    ctx.fillStyle = 'rgba(226,190,96,.30)';
-    roundRect(-w * 0.03, -h * 0.28, w * 0.06, h * 0.24, w * 0.02);
-
-    /* الشكمان + شعلة */
-    ctx.fillStyle = '#6b6156';
-    roundRect(w * 0.14, -h * 0.30, w * 0.10, h * 0.16, w * 0.03);
-    if (state === 'playing' && speedKmh > 145) {
-      var fl = C.clamp((speedKmh - 145) / 55, 0, 1);
-      var fg = ctx.createRadialGradient(w * 0.19, -h * 0.30, 0, w * 0.19, -h * 0.30, w * 0.20 * fl);
-      fg.addColorStop(0, 'rgba(255,214,120,.9)');
-      fg.addColorStop(1, 'rgba(226,120,60,0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.arc(w * 0.19, -h * 0.30, w * 0.20 * fl, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* المقعد والذيل */
-    ctx.fillStyle = '#1b1814';
-    roundRect(-w * 0.26, -h * 0.56, w * 0.52, h * 0.14, w * 0.06);
-    ctx.fillStyle = '#e0786a';
-    roundRect(-w * 0.10, -h * 0.44, w * 0.20, h * 0.045, w * 0.02);
-    var tl = ctx.createRadialGradient(0, -h * 0.42, 0, 0, -h * 0.42, w * 0.55);
-    tl.addColorStop(0, 'rgba(224,120,106,.35)');
-    tl.addColorStop(1, 'rgba(224,120,106,0)');
-    ctx.fillStyle = tl;
-    ctx.fillRect(-w * 0.6, -h * 0.60, w * 1.2, h * 0.4);
-
-    /* جسم الراكب */
-    ctx.fillStyle = '#3a332a';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.30, -h * 0.58);
-    ctx.lineTo(-w * 0.36, -h * 0.92);
-    ctx.quadraticCurveTo(0, -h * 1.02, w * 0.36, -h * 0.92);
-    ctx.lineTo(w * 0.30, -h * 0.58);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = 'rgba(212,175,55,.95)';
-    roundRect(-w * 0.05, -h * 0.94, w * 0.10, h * 0.34, w * 0.02);
-    ctx.fillStyle = 'rgba(226,190,96,.5)';
-    roundRect(-w * 0.34, -h * 0.93, w * 0.07, h * 0.10, w * 0.02);
-    roundRect(w * 0.27, -h * 0.93, w * 0.07, h * 0.10, w * 0.02);
-
-    /* الذراعين + الPunch */
-    ctx.strokeStyle = '#2f2a22';
-    ctx.lineWidth = w * 0.13;
-    ctx.lineCap = 'round';
+    /* نجمة الارتطام وقت الضربة */
     var punchK = punchT > 0 ? Math.sin((1 - punchT / 0.3) * Math.PI) : 0;
-    var kL = punchDir < 0 ? punchK : 0, kR = punchDir > 0 ? punchK : 0;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.30, -h * 0.86);
-    ctx.lineTo(-w * (0.50 + kL * 0.34), -h * (0.62 + kL * 0.10));
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(w * 0.30, -h * 0.86);
-    ctx.lineTo(w * (0.50 + kR * 0.34), -h * (0.62 + kR * 0.10));
-    ctx.stroke();
-    ctx.strokeStyle = '#4a4234';
-    ctx.lineWidth = w * 0.05;
-    ctx.beginPath();
-    ctx.moveTo(-w * (0.44 + kL * 0.34), -h * (0.62 + kL * 0.10));
-    ctx.lineTo(-w * (0.58 + kL * 0.34), -h * (0.62 + kL * 0.10));
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(w * (0.44 + kR * 0.34), -h * (0.62 + kR * 0.10));
-    ctx.lineTo(w * (0.58 + kR * 0.34), -h * (0.62 + kR * 0.10));
-    ctx.stroke();
-
-    /* الخوذة */
-    ctx.fillStyle = '#1a1712';
-    roundRect(-w * 0.10, -h * 1.00, w * 0.20, h * 0.06, w * 0.03);
-    ctx.fillStyle = '#e2be60';
-    ctx.beginPath();
-    ctx.arc(0, -h * 1.10, w * 0.165, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,246,214,.55)';
-    ctx.beginPath();
-    ctx.arc(-w * 0.05, -h * 1.145, w * 0.055, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(16,13,7,.8)';
-    roundRect(-w * 0.145, -h * 1.145, w * 0.29, h * 0.035, w * 0.02);
-    ctx.restore();
+    if (punchK > 0.35) {
+      var sd = punchDir || 1;
+      var ix = p.x + sd * h * 0.62, iy = y - h * 0.62;
+      var R = h * 0.16 * punchK, r2 = R * 0.44;
+      ctx.save(); ctx.translate(ix, iy);
+      ctx.beginPath();
+      for (var i2 = 0; i2 < 16; i2++) {
+        var ang = (i2 / 16) * Math.PI * 2, rad = (i2 % 2 === 0) ? R : r2;
+        var px2 = Math.cos(ang) * rad, py2 = Math.sin(ang) * rad * 0.9;
+        if (i2 === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,240,180,' + (0.85 * punchK).toFixed(3) + ')'; ctx.fill();
+      ctx.lineWidth = Math.max(1, h * 0.012);
+      ctx.strokeStyle = 'rgba(255,120,60,' + (0.9 * punchK).toFixed(3) + ')'; ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawPopups(dt) {
@@ -1423,6 +1332,7 @@
   /* إيماءات التطبيق (سحب Right/Left) بتقف وقت اللعب: الأسهم هي التحكم */
   function gesturesOff() { window.iaGameNoGestures = (state === 'playing' || state === 'crash'); }
 
+  loadSprites();
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   window.addEventListener('orientationchange', function () {

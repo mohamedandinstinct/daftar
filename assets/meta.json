@@ -1,0 +1,41 @@
+{
+ "meta": {
+  "player": {
+   "count": 13,
+   "leanCount": 9,
+   "poseStart": 9
+  },
+  "rival": {
+   "count": 20,
+   "leanCount": 5
+  },
+  "car": {
+   "count": 9,
+   "types": 3,
+   "colors": 3
+  }
+ },
+ "sizes": {
+  "player": {
+   "w": 3120,
+   "h": 320,
+   "frameW": 240,
+   "frameH": 320,
+   "count": 13
+  },
+  "rival": {
+   "w": 4000,
+   "h": 260,
+   "frameW": 200,
+   "frameH": 260,
+   "count": 20
+  },
+  "car": {
+   "w": 2700,
+   "h": 260,
+   "frameW": 300,
+   "frameH": 260,
+   "count": 9
+  }
+ }
+}
