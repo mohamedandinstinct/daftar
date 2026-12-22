@@ -1,0 +1,93 @@
+/* IA — منطق لعبة «وحش الطريق» كدوال صافية (زي gestures.js و refresh.js):
+   الميل، محور الميل حسب اتجاه الشاشة، السرعة، انحناء الطريق، المسافات، والمدى.
+   game.js بيستخدمها، والاختبارات بتجرّبها لوحدها من غير DOM. */
+(function (root) {
+  if (root.iaMotoCore) return;
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+  /* الميل → إشارة توجيه في [-1, 1]
+     dead: المنطقة الميتة (درجات) عشان الإيد ما تتحركش من نفسها
+     max: أقصى ميل = توجيه كامل
+     invert: لو الشاشة مقلوبة */
+  function tiltToSteer(input) {
+    var i = input || {};
+    var dead = i.dead === undefined ? 2.5 : num(i.dead);
+    var max = i.max === undefined ? 18 : num(i.max);
+    if (max <= dead) max = dead + 1;
+    var d = (num(i.tilt) - num(i.neutral)) * (i.invert ? -1 : 1);
+    var a = Math.abs(d);
+    if (a <= dead) return 0;
+    var t = clamp((a - dead) / (max - dead), 0, 1);
+    return d < 0 ? -t : t;
+  }
+
+  /* اتجاه الشاشة (screen.orientation.angle) → محور الميل وإشارته.
+     في الوضع الرأسي الميل يمين/شمال = gamma، وفي الأفقي بيبقى beta. */
+  function axisFor(angle) {
+    var a = ((Math.round(num(angle) / 90) * 90) % 360 + 360) % 360;
+    if (a === 90) return { axis: 'beta', invert: false };
+    if (a === 180) return { axis: 'gamma', invert: true };
+    if (a === 270) return { axis: 'beta', invert: true };
+    return { axis: 'gamma', invert: false };
+  }
+
+  /* السرعة: 80 كم/س في الأول، وتزيد مع المسافة لحد 200 */
+  var START_KMH = 80, TOP_KMH = 200, RAMP_M = 25;
+  function speedAt(distanceM) {
+    return START_KMH + Math.min(TOP_KMH - START_KMH, Math.max(0, num(distanceM)) / RAMP_M);
+  }
+  /* صعوبة 0 → 1 على أول 3 كم */
+  function difficultyAt(distanceM) {
+    return clamp(Math.max(0, num(distanceM)) / 3000, 0, 1);
+  }
+
+  /* انحناء الطريق عند مسافة s — دالة ثابتة (نفس الطريق كل مرة) في [-1, 1] */
+  function curveAt(s) {
+    var x = num(s);
+    return 0.62 * Math.sin(x / 230) + 0.38 * Math.sin(x / 97 + 1.7);
+  }
+
+  /* المسافة بين عربية والتانية بالمتر — بتزيد مع السرعة وتقل مع الصعوبة */
+  function spawnGapM(speedKmh, difficulty, rnd) {
+    var r = clamp(num(rnd), 0, 1);
+    var diff = clamp(num(difficulty), 0, 1);
+    var secs = 1.15 + 0.75 * r;                 // ثواني بين الاتنين
+    var meters = (Math.max(40, num(speedKmh)) / 3.6) * secs;
+    return Math.max(24, meters * (1 - 0.28 * diff));
+  }
+
+  /* نوع اللي جاي: عربيات أكتر في الأول، خصوم أكتر مع الصعوبة */
+  function nextKind(difficulty, rnd) {
+    var diff = clamp(num(difficulty), 0, 1);
+    var r = clamp(num(rnd), 0, 1);
+    return r < (0.28 + 0.34 * diff) ? 'rival' : 'car';
+  }
+
+  /* النقاط = المسافة + 150 لكل خصم اتوقّع */
+  function scoreOf(distanceM, knockouts) {
+    return Math.floor(Math.max(0, num(distanceM))) + 150 * Math.max(0, Math.round(num(knockouts)));
+  }
+
+  /* اللكمة: الخصم لازم يبقى جنبك في المدى (فرق حارة + مسافة قدام/ورا) */
+  function inPunchReach(playerX, objX, dz) {
+    return Math.abs(num(objX) - num(playerX)) < 0.55 && num(dz) > -2.5 && num(dz) < 7;
+  }
+
+  /* التصادم: نفس الحارة تقريبًا وقريب جدًا */
+  function collides(playerX, objX, dz) {
+    return Math.abs(num(objX) - num(playerX)) < 0.42 && num(dz) > -2.2 && num(dz) < 2.4;
+  }
+
+  /* على الرمل؟ |x| > 1 يعني بره حدود الطريق */
+  function offRoad(playerX) { return Math.abs(num(playerX)) > 1; }
+
+  root.iaMotoCore = {
+    START_KMH: START_KMH, TOP_KMH: TOP_KMH,
+    clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor,
+    speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
+    spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
+    inPunchReach: inPunchReach, collides: collides, offRoad: offRoad
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

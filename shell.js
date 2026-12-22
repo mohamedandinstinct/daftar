@@ -454,6 +454,7 @@
   }
 
   document.addEventListener('touchstart', function(e){
+    if (window.iaGameNoGestures) { active = false; return; }
     if (e.touches.length !== 1) { active = false; return; }
     if (skipTarget(e.target)) { active = false; return; }
     active = true; lock = null;

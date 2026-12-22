@@ -295,8 +295,8 @@ test('P1-2: شريط التحديث العائم فوق الشريط السفل�
 
 test('P1: نسخة الكاش اتغيّرت والملفات الجديدة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v36'/);
-  assert.doesNotMatch(sw, /daftar-v35/);
+  assert.match(sw, /var CACHE = 'daftar-v37'/);
+  assert.doesNotMatch(sw, /daftar-v36/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
   }
