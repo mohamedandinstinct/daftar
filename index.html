@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -196,18 +196,18 @@
 
 <main>
   <section class="firstrun" id="firstRun" aria-labelledby="frTitle" hidden>
-    <h2 id="frTitle">قبل ما تبدأ</h2>
+    <h2 id="frTitle">Before you start</h2>
     <ol class="fr-steps">
-      <li><b>ثبّت التطبيق:</b> من Safari دوس زرار المشاركة (مربع بسهم لفوق) ← «إضافة إلى الشاشة الرئيسية» ← «إضافة». الإشعارات بتشتغل من التطبيق المثبّت بس، مش من تاب في Safari.</li>
-      <li><b>بياناتك فين:</b> الملاحظات والصور على تليفونك بس — مفيش حساب ومفيش سيرفر، ومحدش بيشوفها غيرك.</li>
-      <li><b>خد بالك:</b> لو مسحت بيانات Safari (الإعدادات ← Safari ← «مسح السجل والبيانات») أو مسحت التطبيق من الشاشة الرئيسية، كل حاجة تروح ومفيش رجوع.</li>
+      <li><b>Install the app:</b> In Safari tap Share (square with an arrow up) → "Add to Home Screen" → "Add". Notifications only work from the installed app, not a Safari tab.</li>
+      <li><b>Where your data lives:</b> Notes and photos stay on your phone only. No account, no server, nobody else sees them.</li>
+      <li><b>Heads up:</b> If you clear Safari data (Settings → Safari → Clear History and Website Data) or delete the app from the Home Screen, everything is gone for good.</li>
     </ol>
-    <p class="fr-line">خد نسخة كل فترة واحفظها في iCloud أو ابعتها لنفسك.</p>
+    <p class="fr-line">Export a backup now and then and keep it in iCloud or send it to yourself.</p>
     <div class="fr-actions">
-      <button class="fr-btn primary" id="frExport" type="button">صدّر نسخة دلوقتي</button>
-      <button class="fr-btn" id="frDone" type="button">تمام</button>
+      <button class="fr-btn primary" id="frExport" type="button">Export a backup now</button>
+      <button class="fr-btn" id="frDone" type="button">Done</button>
     </div>
-    <button class="fr-btn" id="frOpenFile" type="button" hidden>مش لاقي الملف؟ افتحه من هنا</button>
+    <button class="fr-btn" id="frOpenFile" type="button" hidden>Cannot find the file? Open it here</button>
     <p class="fr-status" id="frStatus" role="status" aria-live="polite" aria-atomic="true"></p>
   </section>
 
@@ -220,7 +220,7 @@
           <rect x="8.2" y="14.6" width="5.2" height="1.7" rx=".85"/>
         </svg>
       </span>
-      <span class="tile-name">الدفتر<small>اكتب ملاحظاتك وهي بتتحفظ على تليفونك</small></span>
+      <span class="tile-name">Notes<small>Quick notes that save on your phone</small></span>
     </a>
     <a class="tile" href="game.html">
       <span class="tile-ic" aria-hidden="true">
@@ -233,7 +233,7 @@
           <path d="M8.2 6.2h3.2"/>
         </svg>
       </span>
-      <span class="tile-name">وحش الطريق<small>موتوسيكلات — مايل بتليفونك واخبط اللي جنبك</small></span>
+      <span class="tile-name">Road Beast<small>Bikes. Tilt your phone and hit the riders beside you</small></span>
     </a>
     <a class="tile" href="btc.html">
       <span class="tile-ic" aria-hidden="true">
@@ -243,18 +243,18 @@
           <path d="M3 20.5h18"/>
         </svg>
       </span>
-      <span class="tile-name">البيتكوين<small>سعر BTC/USDT بيتحدّث لحظة بلحظة</small></span>
+      <span class="tile-name">Bitcoin<small>BTC/USDT price, live</small></span>
     </a>
 
   </section>
   <section class="push-row">
-    <button class="push-btn off" id="pushBtn" type="button"><span class="push-dot" aria-hidden="true"></span><span id="pushLabel">فعّل الإشعارات</span></button>
-    <p class="push-note" id="pushNote">اضغط هنا عشان يوصلك إشعار أول ما التطبيق يتحدّث</p>
-    <button class="fr-link" id="frOpen" type="button" hidden>إزاي أثبّت التطبيق وأحمي بياناتي؟</button>
+    <button class="push-btn off" id="pushBtn" type="button"><span class="push-dot" aria-hidden="true"></span><span id="pushLabel">Turn on notifications</span></button>
+    <p class="push-note" id="pushNote">Tap here to get a notification when the app updates</p>
+    <button class="fr-link" id="frOpen" type="button" hidden>How do I install the app and protect my data?</button>
   </section>
 </main>
 
-<footer><span class="foot"><span>IA · شغال أوفلاين</span></span></footer>
+<footer><span class="foot"><span>IA · Works offline</span></span></footer>
 
 <script src="recorder.js"></script>
 <script src="push.js"></script>
@@ -307,27 +307,27 @@
   }
 
   expBtn.addEventListener('click', function(){
-    expBtn.disabled = true; expBtn.textContent = 'بجهّز…';
+    expBtn.disabled = true; expBtn.textContent = 'Preparing…';
     if (openFile) openFile.hidden = true;
     say('');
     iaBackup.exportAll().then(function(res){
       if (!res || res.empty) {
-        expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
-        say('مفيش حاجة تتصدّر لسه — اكتب أول ملاحظة الأول.');
+        expBtn.disabled = false; expBtn.textContent = 'Export a backup now';
+        say('Nothing to export yet. Write your first note first.');
         return;
       }
       // على الآيفون رابط التحميل بيسكت من غير ملف: قائمة المشاركة هي الطريق
       return iaBackup.deliver(res).then(function(how){
-        expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
-        if (how === 'shared') { say('النسخة جاهزة — اختار «حفظ في الملفات» من قائمة المشاركة.'); return; }
-        if (how === 'cancelled') { say('اتلغى التصدير — مفيش حاجة اتحفظت.'); return; }
-        if (how === 'nothing') { say('مفيش حاجة تتصدّر لسه.'); return; }
-        say('نزلت نسخة فيها ' + res.notes + ' ملاحظة و' + res.photos + ' صورة. مش لاقي الملف؟ افتحه من الزرار اللي تحت.');
+        expBtn.disabled = false; expBtn.textContent = 'Export a backup now';
+        if (how === 'shared') { say('Backup ready. Choose "Save to Files" in the share sheet.'); return; }
+        if (how === 'cancelled') { say('Export cancelled. Nothing was saved.'); return; }
+        if (how === 'nothing') { say('Nothing to export yet.'); return; }
+        say('Exported ' + res.notes + ' notes and ' + res.photos + ' photos. Cannot find the file? Open it from the button below.');
         if (openFile) openFile.hidden = false;
       });
     }).catch(function(){
-      expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
-      say('مش قادر أجهّز النسخة دلوقتي. جرّب تاني.');
+      expBtn.disabled = false; expBtn.textContent = 'Export a backup now';
+      say('Could not prepare the backup right now. Try again.');
     });
   });
 })();

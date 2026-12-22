@@ -109,7 +109,7 @@
   var bell = document.createElement('button');
   bell.id = 'iaBell';
   bell.type = 'button';
-  bell.setAttribute('aria-label', 'الإشعارات');
+  bell.setAttribute('aria-label', 'Notifications');
   bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M12 3.2a5.2 5.2 0 0 0-5.2 5.2c0 3.4-1.3 4.6-2 5.4h14.4c-.7-.8-2-2-2-5.4A5.2 5.2 0 0 0 12 3.2z"/>'
     + '<path d="M10.1 17.3a2 2 0 0 0 3.8 0"/></svg><span class="ia-dot" aria-hidden="true"></span>';
@@ -120,18 +120,18 @@
   panel.id = 'iaPanel';
   panel.setAttribute('aria-hidden', 'true');
   panel.innerHTML = '<div class="ia-bd" data-close="1"></div>'
-    + '<div class="ia-card" role="dialog" aria-label="الإشعارات">'
-    + '<div class="ia-head"><b>الإشعارات</b><button class="ia-x" type="button" data-close="1">اقفل</button></div>'
+    + '<div class="ia-card" role="dialog" aria-label="Notifications">'
+    + '<div class="ia-head"><b>Notifications</b><button class="ia-x" type="button" data-close="1">Close</button></div>'
     + '<ul></ul>'
-    + '<div class="ia-rec"><b class="ia-rec-t">سجّل الجلسة</b>'
-    + '<p class="ia-rec-p">بيسجل اللي بتعمله جوه التطبيق على الجهاز بس، ومش بيتبعت لأي حد. لو حصلت مشكلة، وقّف التسجيل وصدّر الملف وابعته.</p>'
+    + '<div class="ia-rec"><b class="ia-rec-t">Record session</b>'
+    + '<p class="ia-rec-p">Records what you do in the app on this phone only. Nothing is sent anywhere. If something goes wrong, stop recording, export the file and send it.</p>'
     + '<div class="ia-rec-row">'
-    + '<button class="ia-rec-b" type="button" data-rec="toggle">سجّل الجلسة</button>'
-    + '<button class="ia-rec-b ghost" type="button" data-rec="export" hidden>صدّر الجلسة</button>'
+    + '<button class="ia-rec-b" type="button" data-rec="toggle">Record session</button>'
+    + '<button class="ia-rec-b ghost" type="button" data-rec="export" hidden>Export session</button>'
     + '</div>'
-    + '<span class="ia-rec-s" role="status">مفيش تسجيل شغال</span></div>'
-    + '<div class="ia-foot"><a href="history.html">السجل الكامل</a>'
-    + '<button class="ia-refresh" type="button" data-refresh="1">حدّث التطبيق</button></div>'
+    + '<span class="ia-rec-s" role="status">Not recording</span></div>'
+    + '<div class="ia-foot"><a href="history.html">Full log</a>'
+    + '<button class="ia-refresh" type="button" data-refresh="1">Check for updates</button></div>'
     + '</div>';
   document.body.appendChild(panel);
   var list = panel.querySelector('ul');
@@ -145,13 +145,13 @@
     var on = !!(R && R.isOn());
     var n = (R && R.count) ? R.count() : 0;
     var done = !!(R && R.hasSession && R.hasSession());
-    recBtn.textContent = on ? 'وقّف التسجيل' : 'سجّل الجلسة';
+    recBtn.textContent = on ? 'Stop recording' : 'Record session';
     if (on) recBtn.classList.add('on'); else recBtn.classList.remove('on');
     recExp.hidden = !(done && !on);
-    recState.textContent = on ? ('بيسجل · ' + n + ' حدث') : (done ? 'فيه جلسة متسجلة، تقدر تصدّرها' : 'مفيش تسجيل شغال');
+    recState.textContent = on ? ('Recording · ' + n + ' events') : (done ? 'A session is saved. You can export it.' : 'Not recording');
   }
   recBtn.addEventListener('click', function(){
-    if (!window.iaRec) { recState.textContent = 'التسجيل مش متحمّل'; return; }
+    if (!window.iaRec) { recState.textContent = 'Recorder is not loaded'; return; }
     window.iaRec.toggle();
     paintRec();
   });
@@ -161,13 +161,13 @@
     window.iaRec.share().then(function(how){
       recExp.disabled = false;
       paintRec();
-      recState.textContent = how === 'shared' ? 'الملف جاهز، اختار «حفظ في الملفات»'
-        : how === 'cancelled' ? 'اتلغى التصدير، مفيش حاجة اتحفظت'
-        : how === 'empty' ? 'مفيش جلسة تتصدّر'
-        : 'الملف اتنزّل';
+      recState.textContent = how === 'shared' ? 'File ready. Choose "Save to Files"'
+        : how === 'cancelled' ? 'Export cancelled. Nothing was saved.'
+        : how === 'empty' ? 'No session to export'
+        : 'File downloaded';
     }).catch(function(){
       recExp.disabled = false;
-      recState.textContent = 'مش قادر أجهّز الملف، جرّب تاني';
+      recState.textContent = 'Could not prepare the file. Try again.';
     });
   });
   document.addEventListener('ia:rec', paintRec);
@@ -175,20 +175,20 @@
 
   /* ---------- لوحة الاختيارات (سحب شمال جوه أي ميزة) ---------- */
   var FEATURES = [
-    { href: 'notes.html', name: 'الدفتر', hint: 'ملاحظاتك وصورك' },
-    { href: 'game.html', name: 'وحش الطريق', hint: 'موتوسيكلات وتليفونك' },
-    { href: 'btc.html', name: 'البيتكوين', hint: 'السعر والشارت' },
-    { href: 'history.html', name: 'سجل الإشعارات', hint: 'كل اللي وصلك' },
-    { href: './', name: 'الرئيسية', hint: 'كل الميزات' }
+    { href: 'notes.html', name: 'Notes', hint: 'Your notes and photos' },
+    { href: 'game.html', name: 'Road Beast', hint: 'Bikes and your phone' },
+    { href: 'btc.html', name: 'Bitcoin', hint: 'Price and chart' },
+    { href: 'history.html', name: 'Notification log', hint: 'Everything you got' },
+    { href: './', name: 'Home', hint: 'All features' }
   ];
   var sheet = document.createElement('div');
   sheet.id = 'iaSheet';
   sheet.setAttribute('aria-hidden', 'true');
   sheet.innerHTML = '<div class="ia-sbd" data-sclose="1"></div>'
-    + '<div class="ia-scard" role="dialog" aria-label="تروح فين؟">'
-    + '<b class="ia-st">تروح فين؟</b>'
+    + '<div class="ia-scard" role="dialog" aria-label="Go to">'
+    + '<b class="ia-st">Go to</b>'
     + '<div class="ia-slist"></div>'
-    + '<button class="ia-sclose" type="button" data-sclose="1">اقفل</button>'
+    + '<button class="ia-sclose" type="button" data-sclose="1">Close</button>'
     + '</div>';
   document.body.appendChild(sheet);
 
@@ -215,8 +215,8 @@
     var bellBtn = document.createElement('button');
     bellBtn.type = 'button';
     bellBtn.className = 'ia-sbtn';
-    var bl = document.createElement('span'); bl.textContent = 'الإشعارات';
-    var bh = document.createElement('small'); bh.textContent = 'افتح الدرج';
+    var bl = document.createElement('span'); bl.textContent = 'Notifications';
+    var bh = document.createElement('small'); bh.textContent = 'Open the drawer';
     bellBtn.appendChild(bl); bellBtn.appendChild(bh);
     bellBtn.addEventListener('click', function(){ closeSheet(); openPanel(); });
     wrap.insertBefore(bellBtn, wrap.firstChild);
@@ -224,8 +224,8 @@
     var refBtn = document.createElement('button');
     refBtn.type = 'button';
     refBtn.className = 'ia-sbtn';
-    var rl = document.createElement('span'); rl.textContent = 'حدّث التطبيق';
-    var rh = document.createElement('small'); rh.textContent = 'لو الشد مش شغال';
+    var rl = document.createElement('span'); rl.textContent = 'Check for updates';
+    var rh = document.createElement('small'); rh.textContent = 'If pulling does not work';
     refBtn.appendChild(rl); refBtn.appendChild(rh);
     refBtn.addEventListener('click', function(){ closeSheet(); runRefresh(); });
     wrap.appendChild(refBtn);
@@ -321,7 +321,7 @@
   function renderItems(items){
     list.innerHTML = '';
     if (!items.length) {
-      list.innerHTML = '<div class="ia-state"><b>مفيش إشعارات لسه</b>أول إشعار هيوصلك هيتسجل هنا.</div>';
+      list.innerHTML = '<div class="ia-state"><b>No notifications yet</b>The first one you get will show up here.</div>';
       return;
     }
     var seenBefore = getSeen();
@@ -334,7 +334,7 @@
       var t = document.createElement('div'); t.className = 'ia-t'; t.textContent = it.title || 'IA';
       var badge = document.createElement('span');
       badge.className = 'ia-badge';
-      badge.textContent = fresh ? 'جديد' : 'أقدم';
+      badge.textContent = fresh ? 'New' : 'Older';
       t.appendChild(badge);
       li.appendChild(t);
       if (it.body) {
@@ -354,14 +354,14 @@
   // رسالة الحالة على السبب الحقيقي: 401 مش «النت واقع»، والتأخير مش نفس انقطاع الشبكة
   function describe(err){
     if (window.iaNet && window.iaNet.kind) return window.iaNet.message(window.iaNet.kind(err));
-    return { title: 'مش قادر أجيب الإشعارات', body: 'حصل خطأ. جرّب تاني.', action: 'retry' };
+    return { title: 'Could not load notifications', body: 'Something went wrong. Try again.', action: 'retry' };
   }
 
   var loading = false;
   function load(){
     if (loading) return;
     loading = true;
-    list.innerHTML = '<div class="ia-state">بجيب الإشعارات…</div>';
+    list.innerHTML = '<div class="ia-state">Loading notifications…</div>';
     fetchHistory(50, function(err, items){
       loading = false;
       if (err) {
@@ -374,12 +374,12 @@
         box.appendChild(body);
         if (info.action === 'activate') {
           var go = document.createElement('a');
-          go.href = './'; go.className = 'ia-retry'; go.textContent = 'الصفحة الرئيسية';
+          go.href = './'; go.className = 'ia-retry'; go.textContent = 'Home';
           go.style.textDecoration = 'none';
           box.appendChild(go);
         } else {
           var btn = document.createElement('button');
-          btn.type = 'button'; btn.className = 'ia-retry'; btn.textContent = 'جرّب تاني';
+          btn.type = 'button'; btn.className = 'ia-retry'; btn.textContent = 'Try again';
           btn.addEventListener('click', load);
           box.appendChild(btn);
         }

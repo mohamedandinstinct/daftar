@@ -4,7 +4,7 @@ self.addEventListener('push', function(e){
     try { data = { body: e.data ? e.data.text() : '' }; } catch (e2) { data = {}; }
   }
   var title = data.title || 'IA';
-  var body = data.body || 'التطبيق اتحدّث. افتح تشوف الجديد.';
+  var body = data.body || 'The app updated. Open it to see what is new.';
   var url = data.url || './';
   var tag = data.tag || 'ia-update';
   var full = { body: body, tag: tag, data: { url: url }, icon: 'icons/icon-192.png', dir: 'rtl', lang: 'ar' };
@@ -78,7 +78,7 @@ self.addEventListener('pushsubscriptionchange', function(e){
 });
 var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">'
  + '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
- + '<meta name="theme-color" content="#030304"><title>مفيش نت — IA</title><style>'
+ + '<meta name="theme-color" content="#030304"><title>No connection · IA</title><style>'
  + 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#030304;color:#efe8d8;'
  + 'font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;'
  + 'text-align:center;padding:28px}h1{font-size:20px;margin:0 0 10px;color:#e2be60}'
@@ -86,9 +86,9 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + 'a{color:#100d07;background:linear-gradient(135deg,#d4af37,#e2be60);text-decoration:none;'
  + 'font-weight:800;padding:11px 20px;border-radius:12px;display:inline-flex;align-items:center;'
  + 'justify-content:center;min-height:44px;min-width:44px}'
- + '</style></head><body><div><h1>مفيش نت</h1>'
- + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
- + '<a href="./">افتح التطبيق</a></div></body></html>';
+ + '</style></head><body><div><h1>No connection</h1>'
+ + '<p>This page is not stored on your phone.<br>Check your connection and try again.</p>'
+ + '<a href="./">Open the app</a></div></body></html>';
 
 var CACHE = 'daftar-v50';
 var ASSETS = [

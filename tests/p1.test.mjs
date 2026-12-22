@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
-// بيدوّر على قاعدة CSS بالاسم ويرجّع جسمها (لحد أول })
+// بيدوّر على قاعدة CSS بالاسم ويUndo جسمها (لحد أول })
 function rule(src, selector) {
   const i = src.indexOf(selector + '{');
   if (i < 0) return '';
@@ -50,7 +50,7 @@ test('undo: العملية بتتثبت لوحدها بعد ما النافذة 
   assert.equal(reverted, 0);
 });
 
-test('undo: «رجّع» بيرجّع الحاجة وبيمنع التثبيت', () => {
+test('undo: «Undo» بيUndo الحاجة وبيمنع التثبيت', () => {
   const clock = fakeClock();
   let committed = 0, reverted = 0;
   const u = createUndo({ ms: 6000, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout });
@@ -84,7 +84,7 @@ test('undo: commitNow بتثبّت المستني (قفل الصفحة)', () => 
   assert.equal(u.isPending(), false);
 });
 
-test('undo: التراجع من غير حاجة مستنية بيرجّع false', () => {
+test('undo: التراجع من غير حاجة مستنية بيUndo false', () => {
   const u = createUndo({ ms: 6000 });
   assert.equal(u.undo(), false);
 });
@@ -122,11 +122,11 @@ test('net: الرسايل مختلفة وكل واحدة ليها زرار', () 
 
 test('net: رسالة التأخير مش بتقول إن النت واقع', () => {
   const t = message('timeout');
-  assert.doesNotMatch(t.title + t.body, /النت واقف/);
-  assert.match(message('offline').title, /النت واقف/);
+  assert.doesNotMatch(t.title + t.body, /No internet/);
+  assert.match(message('offline').title, /No internet/);
 });
 
-/* ---------------- التراجع مربوط بالمسح في الدفتر ---------------- */
+/* ---------------- التراجع مربوط بالمسح في Notes ---------------- */
 
 test('P1-1: مسح الملاحظة بيرجع بتراجع، والصور بتتشال بعد النافذة', () => {
   const notes = read('notes.html');
@@ -146,7 +146,7 @@ test('P1-1: مسح الصورة من العارض كمان ليه تراجع', (
   const body = vdel.slice(0, vdel.indexOf('toast('));
   assert.match(body, /undo\.schedule\(/);
   assert.match(body, /revert: function\(\)/);
-  assert.match(vdel, /اتمسحت الصورة/);
+  assert.match(vdel, /Photo deleted/);
 });
 
 test('P1-1: قفل الصفحة بيثبّت المسح المستني', () => {
@@ -170,7 +170,7 @@ for (const [file, selectors] of CASES) {
     for (const sel of selectors) {
       const body = rule(src, sel);
       assert.ok(body, file + ': مفيش قاعدة ' + sel);
-      assert.match(body, /min-height:\s*44px/, file + ' → ' + sel + ' لسه أصغر من 44');
+      assert.match(body, /min-height:\s*44px/, file + ' → ' + sel + ' still أصغر من 44');
     }
   });
 }
@@ -178,14 +178,14 @@ for (const [file, selectors] of CASES) {
 test('P1-2: أزرار الأيقونات (الجرس، إغلاق اللوحة، إعادة المحاولة) 44', () => {
   const shell = read('shell.js');
   const bell = shell.slice(shell.indexOf("'#iaBell{"));
-  assert.match(bell.slice(0, 400), /width:44px;height:44px/, 'الجرس لسه 36');
+  assert.match(bell.slice(0, 400), /width:44px;height:44px/, 'الجرس still 36');
   const x = shell.slice(shell.indexOf("'#iaPanel .ia-x{"));
   assert.match(x.slice(0, 400), /min-height:44px/);
   const retry = shell.slice(shell.indexOf("'#iaPanel .ia-retry{"));
   assert.match(retry.slice(0, 400), /min-height:44px/);
 });
 
-test('P1-2: أزرار صفحة «مفيش نت» في الـservice worker كمان 44', () => {
+test('P1-2: أزرار صفحة «No connection» في الـservice worker كمان 44', () => {
   const sw = read('sw.js');
   const off = sw.slice(sw.indexOf('var OFFLINE_HTML'));
   assert.match(off.slice(0, 1200), /min-height:44px/);
@@ -197,8 +197,8 @@ test('P1-2: المسح بقى جوه «…» مش زرار لوحده على ك�
   assert.match(notes, /aria-haspopup/);
   assert.match(notes, /\.more\{[\s\S]*?width:44px; height:44px/);
   assert.match(notes, /\.menu button\{[\s\S]*?min-height:44px/);
-  assert.doesNotMatch(notes, /del\.className = 'del'/, 'زرار المسح القديم لسه موجود');
-  assert.doesNotMatch(notes, /\.del\{/, 'ستايل زرار المسح القديم لسه موجود');
+  assert.doesNotMatch(notes, /del\.className = 'del'/, 'زرار المسح القديم still موجود');
+  assert.doesNotMatch(notes, /\.del\{/, 'ستايل زرار المسح القديم still موجود');
 });
 
 /* ---------------- الـtoast المتعلن ---------------- */
@@ -217,10 +217,10 @@ test('P1-3: الـtoast role=status و aria-live=polite', () => {
 
 test('P1-3: الحفظ والتصدير والمسح كلهم بيعلموا بالـtoast', () => {
   const notes = read('notes.html');
-  assert.match(notes, /'اتحفظت الملاحظة'/);
-  assert.match(notes, /'الملاحظة اتعدّلت'/);
-  assert.match(notes, /'نزلت النسخة: '/);
-  assert.match(notes, /اتمسحت الملاحظة/);
+  assert.match(notes, /Note saved/);
+  assert.match(notes, /Note updated/);
+  assert.match(notes, /Exported /);
+  assert.match(notes, /Note deleted/);
 });
 
 /* ---------------- رسالة الخطأ الصح ---------------- */
@@ -228,7 +228,7 @@ test('P1-3: الحفظ والتصدير والمسح كلهم بيعلموا ب�
 test('P1-4: الدرج مبقاش يقول «يمكن النت واقف» على كل حاجة', () => {
   for (const f of ['shell.js', 'history.html']) {
     const src = read(f);
-    assert.doesNotMatch(src, /يمكن النت واقف/, f + ' لسه بيقول الرسالة الغلط');
+    assert.doesNotMatch(src, /يمكن النت واقف/, f + ' still بيقول الرسالة الغلط');
     assert.match(src, /iaNet/, f + ' مش بيستخدم تصنيف الأخطاء');
   }
 });
@@ -244,7 +244,7 @@ test('P1-4: صفحة السجل ليها نفس مهلة الـ7 ثواني ور
   assert.match(h, /timedOut/);
 });
 
-test('P1-2: لينك «السجل الكامل» في اللوحة مساحته 44', () => {
+test('P1-2: لينك «Full log» في اللوحة مساحته 44', () => {
   const shell = read('shell.js');
   const foot = shell.slice(shell.indexOf("'#iaPanel .ia-foot a{"));
   assert.match(foot.slice(0, 400), /min-height:44px/);
@@ -255,13 +255,13 @@ test('P1-2: لينك «السجل الكامل» في اللوحة مساحته 
 test('P1-5: الكارت فيه التثبيت، وفين البيانات، وتحذير المسح، ونسخة بضغطة', () => {
   const index = read('index.html');
   assert.match(index, /id="firstRun"/);
-  assert.match(index, /إضافة إلى الشاشة الرئيسية/);
-  assert.match(index, /الإشعارات بتشتغل من التطبيق المثبّت بس/);
-  assert.match(index, /مسح السجل والبيانات/);
-  assert.match(index, /كل حاجة تروح ومفيش رجوع/);
+  assert.match(index, /Add to Home Screen/);
+  assert.match(index, /installed app/);
+  assert.match(index, /Clear History and Website Data/);
+  assert.match(index, /gone for good/);
   assert.match(index, /id="frExport"/);
   assert.match(index, /ia\.firstrun\.v1/);
-  assert.match(index, /role="status"/, 'حالة التصدير لازم تتعلن');
+  assert.match(index, /role="status"/, 'export status must be announced');
 });
 
 test('P1-5: التصدير مسار واحد للدفتر وللكارت', () => {
@@ -276,11 +276,11 @@ test('P1-2: الشريط السفلي معتم ومش بيغطي نص الصفح
   for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html']) {
     const src = read(f);
     const foot = rule(src, 'footer');
-    assert.match(foot, /background:\s*#030304/, f + ': الشريط لسه شفاف');
-    assert.doesNotMatch(foot, /rgba\(3,3,4,0\)/, f + ': الشريط لسه بتدرّج شفاف');
+    assert.match(foot, /background:\s*#030304/, f + ': الشريط still شفاف');
+    assert.doesNotMatch(foot, /rgba\(3,3,4,0\)/, f + ': الشريط still بتدرّج شفاف');
     // الصفحة لازم تطول مع المحتوى، عشان مساحة تحت المحتوى تفضل موجودة
     assert.match(src, /body\{min-height:100%\}/, f + ': body بـheight:100% فالمحتوى بيتعدّى المساحة');
-    assert.doesNotMatch(src, /html,body\{height:100%\}/, f + ': body لسه height:100%');
+    assert.doesNotMatch(src, /html,body\{height:100%\}/, f + ': body still height:100%');
   }
 });
 
@@ -288,12 +288,12 @@ test('P1-2: شريط التحديث العائم فوق الشريط السفل�
   const app = read('app.js');
   const m = app.match(/bottom:calc\((\d+)px \+ env\(safe-area-inset-bottom\)\);z-index:98/);
   assert.ok(m, 'مفيش شريط تحديث عائم');
-  assert.ok(Number(m[1]) >= 80, 'شريط التحديث العائم لسه بينزل على الشريط السفلي');
+  assert.ok(Number(m[1]) >= 80, 'شريط التحديث العائم still بينزل على الشريط السفلي');
   const toast = rule(read('notes.html'), '.toast');
   assert.match(toast, /bottom:calc\(env\(safe-area-inset-bottom\) \+ 84px\)/);
 });
 
-test('P1: نسخة الكاش اتغيّرت والملفات الجديدة متخزنة', () => {
+test('P1: نسخة الكاش اتغيّرت والملفات الNewة متخزنة', () => {
   const sw = read('sw.js');
   assert.match(sw, /var CACHE = 'daftar-v50'/);
   assert.doesNotMatch(sw, /daftar-v42/);

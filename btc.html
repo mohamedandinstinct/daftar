@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>البيتكوين — IA</title>
+<title>Bitcoin · IA</title>
 <meta name="theme-color" content="#030304">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -124,8 +124,8 @@
 <header class="page-head">
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="pt">
-    <h1>البيتكوين</h1>
-    <p>BTC/USDT · بيتحدّث لوحده</p>
+    <h1>Bitcoin</h1>
+    <p>BTC/USDT · Updates on its own</p>
   </div>
 </header>
 
@@ -137,21 +137,21 @@
       <span class="chg" id="chg">—</span>
     </div>
     <div class="periods" id="periods">
-      <button type="button" data-p="1h">ساعة</button>
-      <button type="button" data-p="24h" class="on">24 ساعة</button>
-      <button type="button" data-p="7d">7 أيام</button>
-      <button type="button" data-p="30d" class="wide">30 يوم</button>
+      <button type="button" data-p="1h">1H</button>
+      <button type="button" data-p="24h" class="on">24H</button>
+      <button type="button" data-p="7d">7D</button>
+      <button type="button" data-p="30d" class="wide">30D</button>
     </div>
     <div class="chart-wrap">
       <canvas id="chart"></canvas>
       <div id="tip"><div class="tp"><span id="tipP">—</span><span class="tu">USDT</span></div><div class="tt" id="tipT">—</div></div>
       <div class="axis"><span id="t0">—</span><span id="t1">—</span></div>
     </div>
-    <div class="status" id="status"><span class="live" id="dot"></span><span id="statusText">بجيب السعر…</span></div>
+    <div class="status" id="status"><span class="live" id="dot"></span><span id="statusText">Fetching price…</span></div>
   </section>
 </main>
 
-<footer><span class="foot"><span>IA · شغال أوفلاين</span></span></footer>
+<footer><span class="foot"><span>IA · Works offline</span></span></footer>
 
 <script>
 (function(){
@@ -213,13 +213,13 @@
   // الحالة المعروضة لازم تطابق الواقع: socket شغال = مباشر، polling = REST،
   // ومفيش اتصال = آخر تحديث. بتتنادى بعد كل تحميل، مش بس أول مرة.
   function syncStatus(){
-    if (live) { setStatus('مباشر — السعر بيتحدّث مع كل صفقة', false); return; }
-    if (timer) { setStatus('مباشر عبر REST — كل ' + Math.round(BASE_MS / 1000) + ' ثواني', false); return; }
+    if (live) { setStatus('Live. Price updates with every trade.', false); return; }
+    if (timer) { setStatus('Live over REST. Every ' + Math.round(BASE_MS / 1000) + 's', false); return; }
     if (series.length) {
-      setStatus('آخر تحديث ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
+      setStatus('Last update ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), false);
       return;
     }
-    setStatus('بجيب السعر…', false);
+    setStatus('Fetching price…', false);
   }
 
   function showSel(i){
@@ -475,9 +475,9 @@
       }
       function fail(){
         delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
-        if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
-        else if (series.length) setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
-        else setStatus('مفيش اتصال بالسوق — بجرب تاني…', true);
+        if (throttled) setStatus('Market is rejecting requests. Retrying in ' + Math.round(delay / 1000) + 's', true);
+        else if (series.length) setStatus('Offline. Showing the last data.', true);
+        else setStatus('No connection to the market. Retrying…', true);
         done(false);
       }
       next();
@@ -527,7 +527,7 @@
       wsTries = 0;
       live = true;
       stopPolling();
-      setStatus('مباشر — السعر بيتحدّث مع كل صفقة', false);
+      setStatus('Live. Price updates with every trade.', false);
     };
     ws.onmessage = function(ev){
       var d;
@@ -558,13 +558,13 @@
     if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
     ticker().then(function(){
       delay = BASE_MS;
-      setStatus('مباشر عبر REST — كل ' + Math.round(BASE_MS / 1000) + ' ثواني', false);
+      setStatus('Live over REST. Every ' + Math.round(BASE_MS / 1000) + 's', false);
       timer = setTimeout(pollOnce, delay);
     }).catch(function(err){
       delay = Math.min(Math.max(delay * 2, BASE_MS * 2), MAX_MS);
       var throttled = err && (err.status === 429 || err.status === 403);
-      if (throttled) setStatus('السوق بيرفض الطلبات — هجرب تاني بعد ' + Math.round(delay / 1000) + ' ثانية', true);
-      else setStatus('مفيش اتصال — آخر بيانات ظاهرة', true);
+      if (throttled) setStatus('Market is rejecting requests. Retrying in ' + Math.round(delay / 1000) + 's', true);
+      else setStatus('Offline. Showing the last data.', true);
       timer = setTimeout(pollOnce, delay);
     });
   }
@@ -591,7 +591,7 @@
     elChg.textContent = '—';
     elT0.textContent = '—';
     elT1.textContent = '—';
-    setStatus('بجيب السعر…', false);
+    setStatus('Fetching price…', false);
     load().then(function(ok){
       // fail() بيسيب رسالة الخطأ في حالتها؛ غير كده الحالة لازم تتظبط على الواقع
       if (!ok && !live && !series.length) return;
@@ -611,11 +611,11 @@
       wsStop();          // الـsocket يتقفل في الخلفية
       stopPolling();
       if (chartTimer) { clearTimeout(chartTimer); chartTimer = null; }
-      setStatus('واقف لحد ما ترجع للصفحة', false);
+      setStatus('Paused until you come back', false);
     }
   });
   window.addEventListener('online', function(){ load(); chartLoop(); wsStart(); });
-  window.addEventListener('offline', function(){ wsStop(); stopPolling(); setStatus('النت واقف — آخر بيانات ظاهرة', true); });
+  window.addEventListener('offline', function(){ wsStop(); stopPolling(); setStatus('No internet. Showing the last data.', true); });
   window.addEventListener('resize', function(){ draw(); });
 
   load();

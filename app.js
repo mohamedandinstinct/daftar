@@ -15,7 +15,7 @@
     THRESH: 72,
     pull: function(){ return 'none'; },
     isNewer: function(a, b){ return !!b && String(a) !== String(b); },
-    cause: function(){ return 'السبب مش معروف'; },
+    cause: function(){ return 'Unknown reason'; },
     reduce: function(s){ return s; }
   };
   var THRESH = R.THRESH;
@@ -121,21 +121,21 @@
   function working(){
     state = R.reduce(state, { type: 'start' });
     slide(46);
-    paint('<span class="ia-spin" aria-hidden="true"></span>بحدّث…', 0, 1);
-    announce('بحدّث…');
+    paint('<span class="ia-spin" aria-hidden="true"></span>Checking…', 0, 1);
+    announce('Checking…');
   }
   function ok(){
     state = R.reduce(state, { type: 'newer' });
     if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
-    paint('<i class="ia-ic" aria-hidden="true">✓</i>اتحدّث', 0, 1);
-    announce('اتحدّث، بنعيد التحميل');
+    paint('<i class="ia-ic" aria-hidden="true">✓</i>Updated', 0, 1);
+    announce('Updated. Reloading.');
     setTimeout(forceUpdate, OK_MS);   // «اتحدّث» تفضل 1.8 ثانية وبعدها إعادة التحميل
   }
   function current(){
     state = R.reduce(state, { type: 'same' });
     if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
-    paint('<i class="ia-ic" aria-hidden="true">✓</i>إنت على آخر نسخة', 0, 1);
-    announce('إنت على آخر نسخة');
+    paint('<i class="ia-ic" aria-hidden="true">✓</i>You are up to date', 0, 1);
+    announce('You are up to date');
     setTimeout(function(){ if (state === 'current') resetPull(); }, OK_MS + 600);
   }
   function fail(err){
@@ -144,9 +144,9 @@
     if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
     refreshing = false;                 // المحاولة التانية مسموحة على طول
     var why = R.cause(kindOf(err));
-    paint('<i class="ia-ic" aria-hidden="true">⚠</i>معرفناش نحدّث، النسخة اللي معاك شغالة'
+    paint('<i class="ia-ic" aria-hidden="true">⚠</i>Could not update, your version still works'
       + '<span class="ia-why">' + why + '</span>', 0, 1);
-    announce('معرفناش نحدّث، النسخة اللي معاك شغالة. ' + why);
+    announce('Could not update, your version still works. ' + why);
     setTimeout(function(){
       if (state === 'fail') { resetPull(); }
     }, FAIL_MS);
@@ -229,7 +229,7 @@
         if (!quiet) { ok(); return; }
         // فحص تلقائي لقى نسخة جديدة: رسالة واحدة واضحة وبعدها إعادة تحميل
         if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
-        announce('فيه نسخة جديدة، بنعيد التحميل');
+        announce('New version found. Reloading.');
         setTimeout(forceUpdate, 700);
         return;
       }
@@ -316,7 +316,7 @@
     pulling = true;
     var off = Math.min(dy * 0.5, 56);
     slide(off);
-    paint(verdict === 'ready' ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(0, off - 40), Math.min(1, off / 26));
+    paint(verdict === 'ready' ? 'Release to check' : 'Pull to check', Math.min(0, off - 40), Math.min(1, off / 26));
   }, { passive: false });
 
   document.addEventListener('touchend', function(){
@@ -347,7 +347,7 @@
   } catch(e){}
   if (justRefreshed) {
     // إحنا اللي عملنا التحديث: سطر واحد بس، مش «إنت على آخر نسخة»
-    setTimeout(function(){ announce('التطبيق اتحدّث'); }, 350);
+    setTimeout(function(){ announce('App updated'); }, 350);
   }
 
   /* الشارة والإشعارات — كلها feature-detected */
@@ -381,7 +381,7 @@
     if (withButton && 'Notification' in window && Notification.permission === 'default') {
       var b = document.createElement('button');
       b.type = 'button';
-      b.textContent = 'فعّل الإشعارات';
+      b.textContent = 'Turn on notifications';
       b.style.cssText = 'background:rgba(212,175,55,.16);color:#f0dfae;border:1px solid rgba(212,175,55,.4);border-radius:10px;padding:6px 12px;font:700 12px/1.2 inherit;cursor:pointer';
       b.addEventListener('click', function(){
         try {
@@ -400,7 +400,7 @@
     bannerTimer = setTimeout(function(){ bannerTimer = null; if (el.parentNode) el.remove(); }, BANNER_MS);
   }
   function notifyUpdate(n){
-    var body = 'التطبيق اتحدّث' + (n > 1 ? ' — ' + n + ' تحديثات' : '') + '. افتح التطبيق تشوف الجديد.';
+    var body = 'App updated' + (n > 1 ? ' — ' + n + ' updates' : '') + '. Open the app to see what is new.';
     var shown = false;
     try {
       if ('Notification' in window && Notification.permission === 'granted') {
@@ -408,12 +408,12 @@
         shown = true;
       }
     } catch(e){}
-    if (!shown) banner('التطبيق اتحدّث' + (n > 1 ? ' (' + n + ' تحديثات)' : '') + ' — الإشعارات بتوصلك لما تفتح التطبيق', true);
+    if (!shown) banner('App updated' + (n > 1 ? ' (' + n + ' updates)' : '') + ' — you get notifications when you open the app', true);
   }
   var pendingUpdates = readCount();
   if (pendingUpdates > 0 && !justRefreshed) {
     setBadge(pendingUpdates);
-    banner('التطبيق اتحدّث' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' تحديثات' : '') + '. أنت على آخر نسخة دلوقتي.', false);
+    banner('App updated' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' updates' : '') + '. You are up to date now.', false);
     setTimeout(function(){ setBadge(0); writeCount(0); }, 4000);
   } else {
     setBadge(0);

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>الدفتر — IA</title>
+<title>Notes · IA</title>
 <meta name="theme-color" content="#030304">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -232,56 +232,56 @@
 <header class="page-head">
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="pt">
-    <h1>الدفتر</h1>
-    <p>ملاحظاتك السريعة</p>
+    <h1>Notes</h1>
+    <p>Your quick notes</p>
   </div>
 </header>
 
 <main>
   <section class="composer">
-    <textarea id="input" placeholder="اكتب ملاحظة…" enterkeyhint="done"></textarea>
+    <textarea id="input" placeholder="Write a note…" enterkeyhint="done"></textarea>
     <div class="pending" id="pending"></div>
     <div class="row">
       <button class="shot" id="cam" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7l1.1-1.6A1.6 1.6 0 0 1 9.6 3.7h4.8c.5 0 1 .2 1.3.7L16.8 6h1.7A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
-        صوّر
+        Camera
       </button>
-      <button class="shot ghost" id="lib" type="button">من المعرض</button>
+      <button class="shot ghost" id="lib" type="button">Photo library</button>
       <span class="spacer"></span>
-      <button class="add" id="add" disabled>أضف</button>
+      <button class="add" id="add" disabled>Add</button>
     </div>
-    <div class="editing-bar" id="editBar"><span id="editWhat"></span><button type="button" id="editCancel">إلغاء</button></div>
+    <div class="editing-bar" id="editBar"><span id="editWhat"></span><button type="button" id="editCancel">Cancel</button></div>
     <div class="tools">
-      <button class="tool" id="expBtn" type="button">تصدير نسخة</button>
-      <button class="tool" id="impBtn" type="button">استرجاع نسخة</button>
+      <button class="tool" id="expBtn" type="button">Export backup</button>
+      <button class="tool" id="impBtn" type="button">Restore backup</button>
     </div>
-    <div class="hintline">بتتحفظ على تليفونك بس</div>
+    <div class="hintline">Saved on your phone only</div>
     <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden-input">
     <input type="file" id="libInput" accept="image/*" multiple class="hidden-input">
     <input type="file" id="impInput" accept="application/json,.json" class="hidden-input">
   </section>
 
   <div class="section">
-    <span id="count">مفيش ملاحظات</span>
-    <span>الأحدث فوق</span>
+    <span id="count">No notes</span>
+    <span>Newest first</span>
   </div>
 
   <ul id="list"></ul>
   <div class="empty" id="empty">
-    <b>لسه فاضي</b>
-    اكتب أول ملاحظة فوق واضغط «أضف»،<br>وهتلاقيها هنا كل مرة تفتح التطبيق.
+    <b>Nothing here yet</b>
+    Write your first note above and tap "Add",<br>and it will be here every time you open the app.
   </div>
 </main>
 <div class="viewer" id="viewer">
   <img id="viewerImg" alt="">
   <div class="vbar">
-    <button class="vbtn" id="vclose" type="button">اقفل</button>
-    <button class="vbtn danger" id="vdel" type="button">امسح الصورة</button>
+    <button class="vbtn" id="vclose" type="button">Close</button>
+    <button class="vbtn danger" id="vdel" type="button">Delete photo</button>
   </div>
 </div>
 <div class="toast" id="toast">
   <span class="toast-msg" id="toastMsg" role="status" aria-live="polite" aria-atomic="true"></span>
-  <button class="toast-act" id="toastAct" type="button" hidden>رجّع</button>
+  <button class="toast-act" id="toastAct" type="button" hidden>Undo</button>
 </div>
 
 <script src="recorder.js"></script>
@@ -290,7 +290,7 @@
 <script src="net.js"></script>
 
 
-<footer><span class="foot"><span>IA · شغال أوفلاين</span></span></footer>
+<footer><span class="foot"><span>IA · Works offline</span></span></footer>
 
 <script>
 (function(){
@@ -329,7 +329,7 @@
     toastMsg.textContent = msg;
     if (action) {
       toastAct.hidden = false;
-      toastAct.textContent = action.label || 'رجّع';
+      toastAct.textContent = action.label || 'Undo';
       toastAct.onclick = function(){ hideToast(); if (action.run) action.run(); };
     } else {
       toastAct.hidden = true;
@@ -361,9 +361,9 @@
     var time = d.toLocaleTimeString('ar-EG-u-nu-latn', {hour:'2-digit', minute:'2-digit'});
     var today = new Date();
     var sameDay = d.toDateString() === today.toDateString();
-    if (sameDay) return 'النهاردة ' + time;
+    if (sameDay) return 'Today ' + time;
     var y = new Date(today.getTime() - 86400000);
-    if (d.toDateString() === y.toDateString()) return 'امبارح ' + time;
+    if (d.toDateString() === y.toDateString()) return 'Yesterday ' + time;
     return d.toLocaleDateString('ar-EG-u-nu-latn', {day:'numeric', month:'long'}) + ' · ' + time;
   }
 
@@ -432,7 +432,7 @@
     if (!err) return false;
     return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014;
   }
-  var QUOTA_MSG = 'مساحة التليفون خلصت. امسح كام صورة قديمة أو ملاحظة وجرب تاني.';
+  var QUOTA_MSG = 'Phone storage is full. Delete a few old photos or a note and try again.';
 
   /* ---------- تصغير الصورة وتحويلها JPEG ---------- */
   function loadImg(file){
@@ -516,7 +516,7 @@
   function missingThumb(){
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" width="66" height="66"><rect width="66" height="66" fill="#141210"/>' +
-      '<text x="33" y="41" font-size="18" fill="#8d8271" text-anchor="middle" font-family="sans-serif">؟</text></svg>');
+      '<text x="33" y="41" font-size="18" fill="#8d8271" text-anchor="middle" font-family="sans-serif">?</text></svg>');
   }
   function renderPending(){
     pendingBox.innerHTML = '';
@@ -535,7 +535,7 @@
       var xg = document.createElement('span');
       xg.textContent = '×';
       x.appendChild(xg);
-      x.setAttribute('aria-label', 'شيل الصورة');
+      x.setAttribute('aria-label', 'Remove photo');
       x.addEventListener('click', function(){
         pending = pending.filter(function(q){ return q.id !== p.id; });
         // صور الملاحظة المحفوظة بتشيلها من الملاحظة وقت الحفظ، مش من التخزين على طول
@@ -554,18 +554,18 @@
     var picked = Array.prototype.slice.call(files || []);
     if (!picked.length) return;
     var room = MAX_PHOTOS - pending.length;
-    if (room <= 0) { toast('خلاص، ' + MAX_PHOTOS + ' صور أقصى حاجة للملاحظة الواحدة'); return; }
+    if (room <= 0) { toast('Max ' + MAX_PHOTOS + ' photos per note'); return; }
     picked.slice(0, room).forEach(function(f){
       if (!f || (f.type && f.type.indexOf('image/') !== 0)) return;
       compress(f).then(function(img){
-        if (!img || !img.buf) { toast('مش عارف أقرا الصورة دي'); return; }
+        if (!img || !img.buf) { toast('Cannot read this photo'); return; }
         var preview = new Blob([img.buf], { type: 'image/jpeg' });
         pending.push({ id: uid(), buf: img.buf, size: img.size, w: img.w, h: img.h, url: URL.createObjectURL(preview) });
         askPersist();
         renderPending(); syncAdd();
-      }).catch(function(){ toast('مش عارف أقرا الصورة دي'); });
+      }).catch(function(){ toast('Cannot read this photo'); });
     });
-    if (picked.length > room) toast('زوّدت عن ' + MAX_PHOTOS + ' صور، خدت أول ' + room);
+    if (picked.length > room) toast('You picked more than ' + MAX_PHOTOS + ' photos, kept the first ' + room);
   }
   camBtn.addEventListener('click', function(){ camInput.click(); });
   libBtn.addEventListener('click', function(){ libInput.click(); });
@@ -599,7 +599,7 @@
       if (editId) {
         var target = null;
         notes.forEach(function(n){ if (n.id === editId) target = n; });
-        if (!target) { toast('الملاحظة دي مش موجودة'); resetComposer(); render(); return; }
+        if (!target) { toast('That note is gone'); resetComposer(); render(); return; }
         (target.photos || []).forEach(function(pid){
           if (keep.indexOf(pid) < 0) { idbDel(pid).catch(function(){}); lsDel(pid); dropURL(pid); }
         });
@@ -621,10 +621,10 @@
       resetComposer();
       render();
       input.focus();
-      toast(wasEdit ? 'الملاحظة اتعدّلت' : 'اتحفظت الملاحظة');
+      toast(wasEdit ? 'Note updated' : 'Note saved');
     }).catch(function(err){
       fresh.forEach(function(p){ idbDel(p.id).catch(function(){}); });
-      toast(isQuota(err) ? QUOTA_MSG : 'الصورة متحفظتش، جرب تاني');
+      toast(isQuota(err) ? QUOTA_MSG : 'Photo did not save. Try again.');
     });
   }
   addBtn.addEventListener('click', add);
@@ -642,7 +642,7 @@
   }
   function undoLast(){
     if (undo.undo()) return;
-    toast('مفيش حاجة مستنية تترجّع');
+    toast('Nothing to undo');
   }
 
   // المسح بيتم على طول، وصور الملاحظة بتتشال من التخزين بعد ما نافذة التراجع تقفل،
@@ -651,7 +651,7 @@
     var all = load();
     var note = null, idx = 0;
     all.forEach(function(x, i){ if (x.id === id) { note = x; idx = i; } });
-    if (!note) { toast('الملاحظة دي مش موجودة'); return; }
+    if (!note) { toast('That note is gone'); return; }
     var photos = (note.photos || []).slice();
     save(all.filter(function(x){ return x.id !== id; }));
     render();
@@ -664,10 +664,10 @@
         var exists = cur.some(function(x){ return x.id === note.id; });
         if (!exists) { cur.splice(Math.min(idx, cur.length), 0, note); save(cur); }
         render();
-        toast('رجعت الملاحظة');
+        toast('Note restored');
       }
     });
-    toast('اتمسحت الملاحظة — تقدر ترجّعها', { label: 'رجّع', run: undoLast });
+    toast('Note deleted. You can undo.', { label: 'Undo', run: undoLast });
   }
 
   /* ---------- عرض الملاحظات ---------- */
@@ -712,17 +712,17 @@
         pids.forEach(function(pid){
           var img = document.createElement('img');
           img.className = 'thumb loading';
-          img.alt = 'صورة في الملاحظة';
+          img.alt = 'Photo in note';
           img.addEventListener('click', function(){ openViewer(n.id, pid); });
           row.appendChild(img);
           photoURL(pid).then(function(u){
             img.classList.remove('loading');
             if (u) { img.src = u; return; }
             img.classList.add('missing');
-            img.alt = 'الصورة مش موجودة';
+            img.alt = 'Photo missing';
             img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(
               '<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86"><rect width="86" height="86" fill="#141210"/>' +
-              '<text x="43" y="53" font-size="24" fill="#8d8271" text-anchor="middle" font-family="sans-serif">؟</text></svg>');
+              '<text x="43" y="53" font-size="24" fill="#8d8271" text-anchor="middle" font-family="sans-serif">?</text></svg>');
           });
         });
         body.appendChild(row);
@@ -730,7 +730,7 @@
 
       var time = document.createElement('div');
       time.className = 'note-time';
-      time.textContent = fmt(n.ts) + (pids.length ? ' · ' + (pids.length === 1 ? 'صورة واحدة' : pids.length + ' صور') : '');
+      time.textContent = fmt(n.ts) + (pids.length ? ' · ' + (pids.length === 1 ? '1 photo' : pids.length + ' photos') : '');
       body.appendChild(time);
 
       var acts = document.createElement('div');
@@ -739,25 +739,25 @@
 
       var more = document.createElement('button');
       more.type = 'button'; more.className = 'more'; more.textContent = '⋯';
-      more.setAttribute('aria-label', 'خيارات الملاحظة');
+      more.setAttribute('aria-label', 'Note options');
       more.setAttribute('aria-haspopup', 'menu');
       more.setAttribute('aria-expanded', 'false');
 
       var menu = document.createElement('div');
       menu.className = 'menu';
       menu.setAttribute('role', 'menu');
-      menu.setAttribute('aria-label', 'خيارات الملاحظة');
+      menu.setAttribute('aria-label', 'Note options');
 
       var edit = document.createElement('button');
       edit.type = 'button';
       edit.setAttribute('role', 'menuitem');
-      edit.textContent = 'عدّل الملاحظة';
+      edit.textContent = 'Edit note';
       edit.addEventListener('click', function(){ closeMenus(); startEdit(n); });
 
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'danger';
       del.setAttribute('role', 'menuitem');
-      del.textContent = 'امسح الملاحظة';
+      del.textContent = 'Delete note';
       del.addEventListener('click', function(){ closeMenus(); deleteNote(n.id); });
 
       menu.appendChild(edit); menu.appendChild(del);
@@ -774,7 +774,7 @@
     });
 
     var n = notes.length;
-    count.textContent = n === 0 ? 'مفيش ملاحظات' : (n === 1 ? 'ملاحظة واحدة' : n + ' ملاحظات');
+    count.textContent = n === 0 ? 'No notes' : (n === 1 ? '1 note' : n + ' notes');
     empty.style.display = n ? 'none' : 'block';
   }
 
@@ -785,7 +785,7 @@
     viewerImg.removeAttribute('src');
     photoURL(pid).then(function(u){
       if (u) viewerImg.src = u;
-      else { toast('الصورة مش موجودة'); closeViewer(); }
+      else { toast('Photo missing'); closeViewer(); }
     });
     viewer.classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -821,10 +821,10 @@
           save(cur);
         }
         render();
-        toast('رجعت الصورة');
+        toast('Photo restored');
       }
     });
-    toast('اتمسحت الصورة — تقدر ترجّعها', { label: 'رجّع', run: undoLast });
+    toast('Photo deleted. You can undo.', { label: 'Undo', run: undoLast });
   });
   viewer.addEventListener('click', function(e){
     if (e.target === viewer) closeViewer();
@@ -844,9 +844,9 @@
     pending = (n.photos || []).map(function(pid){ return { id: pid, existing: true, url: null }; });
     renderPending();
     syncAdd();
-    editWhat.textContent = 'بتعدّل ملاحظة من ' + fmt(n.ts);
+    editWhat.textContent = 'Editing a note from ' + fmt(n.ts);
     editBar.classList.add('on');
-    addBtn.textContent = 'حفظ التعديل';
+    addBtn.textContent = 'Save changes';
     try { input.focus({ preventScroll: true }); } catch(e){ input.focus(); }
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e){ window.scrollTo(0, 0); }
   }
@@ -857,7 +857,7 @@
     input.value = '';
     renderPending();
     editBar.classList.remove('on');
-    addBtn.textContent = 'أضف';
+    addBtn.textContent = 'Add';
     syncAdd();
   }
   editCancel.addEventListener('click', function(){ resetComposer(); });
@@ -865,34 +865,34 @@
   /* ---------- تصدير واسترجاع نسخة (REQ-06) ---------- */
   // التصدير نفسه في backup.js: نفس المسار من الدفتر ومن كارت أول تشغيل
   function exportAll(){
-    if (!load().length) { toast('مفيش حاجة تتصدّر لسه'); return; }
-    expBtn.disabled = true; expBtn.textContent = 'بجهّز…';
+    if (!load().length) { toast('Nothing to export yet'); return; }
+    expBtn.disabled = true; expBtn.textContent = 'Preparing…';
     iaBackup.exportAll().then(function(res){
       if (!res || res.empty) {
-        expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
-        toast('مفيش حاجة تتصدّر لسه');
+        expBtn.disabled = false; expBtn.textContent = 'Export backup';
+        toast('Nothing to export yet');
         return;
       }
       // التسليم نفسه في backup.js: على الآيفون قائمة المشاركة، وغير كده تنزيل عادي
       return iaBackup.deliver(res).then(function(how){
-        expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
-        if (how === 'shared') { toast('النسخة جاهزة — اختار «حفظ في الملفات» من قائمة المشاركة'); return; }
-        if (how === 'cancelled') { toast('اتلغى التصدير — مفيش حاجة اتحفظت'); return; }
-        if (how === 'nothing') { toast('مفيش حاجة تتصدّر لسه'); return; }
-        toast('نزلت النسخة: ' + res.notes + ' ملاحظة و' + res.photos + ' صورة', {
-          label: 'افتح الملف',
+        expBtn.disabled = false; expBtn.textContent = 'Export backup';
+        if (how === 'shared') { toast('Backup ready. Choose "Save to Files" in the share sheet'); return; }
+        if (how === 'cancelled') { toast('Export cancelled. Nothing was saved'); return; }
+        if (how === 'nothing') { toast('Nothing to export yet'); return; }
+        toast('Exported ' + res.notes + ' notes and ' + res.photos + ' photos', {
+          label: 'Open file',
           run: function(){ iaBackup.openLast(); }
         });
       });
     }).catch(function(){
-      expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
-      toast('مش قادر أجهّز النسخة، جرب تاني');
+      expBtn.disabled = false; expBtn.textContent = 'Export backup';
+      toast('Could not prepare the backup. Try again.');
     });
   }
 
   function importData(data){
     if (!data || data.app !== 'daftar' || !Array.isArray(data.notes)) {
-      toast('الملف ده مش نسخة من الدفتر');
+      toast('That file is not a Notes backup');
       return;
     }
     var notes = load();
@@ -926,22 +926,22 @@
     chain.then(function(){
       if (added) save(notes);
       render();
-      if (added) toast('اتضافت ' + added + ' ملاحظة' + (skipped ? '، و' + skipped + ' كانت موجودة' : ''));
-      else toast('مفيش حاجة جديدة — كل الملاحظات موجودة');
+      if (added) toast('Added ' + added + (added === 1 ? ' note' : ' notes') + (skipped ? ', ' + skipped + ' already existed' : ''));
+      else toast('Nothing new. All notes are already here.');
     });
   }
 
   function importFile(file){
-    if (!file) { toast('مفيش ملف اتختار'); return; }
-    toast('بقرا الملف…');
-    if (file.size > 80 * 1024 * 1024) { toast('الملف كبير أوي'); return; }
+    if (!file) { toast('No file selected'); return; }
+    toast('Reading file…');
+    if (file.size > 80 * 1024 * 1024) { toast('File is too big'); return; }
     var fr = new FileReader();
     fr.onload = function(){
       var data = null;
-      try { data = JSON.parse(fr.result); } catch(e){ toast('الملف مش مقروء'); return; }
+      try { data = JSON.parse(fr.result); } catch(e){ toast('File is not readable'); return; }
       importData(data);
     };
-    fr.onerror = function(){ toast('مش قادر أقرا الملف'); };
+    fr.onerror = function(){ toast('Could not read the file'); };
     fr.readAsText(file);
   }
 
@@ -977,7 +977,7 @@
       });
     });
     chain.then(function(){
-      if (moved) toast('نقلت ' + moved + ' صورة للتخزين الصح — مساحة الدفتر بقت أكبر');
+      if (moved) toast('Moved ' + moved + ' photos to better storage. Notes have more room now.');
     });
   }
 

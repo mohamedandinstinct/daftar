@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>الإشعارات — IA</title>
+<title>Notifications · IA</title>
 <meta name="theme-color" content="#030304">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -79,10 +79,10 @@
 <body>
 
 <header class="page-head">
-  <a class="back" href="index.html"><i>›</i> رجوع</a>
+  <a class="back" href="index.html"><i>›</i> Back</a>
   <div class="pt">
-    <h1>الإشعارات</h1>
-    <p>كل الإشعارات اللي اتبعتت للتطبيق</p>
+    <h1>Notifications</h1>
+    <p>Every notification sent to the app</p>
   </div>
 </header>
 
@@ -91,7 +91,7 @@
   <div class="state" id="state" hidden></div>
 </main>
 
-<footer><span class="foot"><span>IA · سجل الإشعارات</span></span></footer>
+<footer><span class="foot"><span>IA · Notification log</span></span></footer>
 
 <script src="recorder.js"></script>
 <script src="net.js"></script>
@@ -128,12 +128,12 @@
     state.appendChild(bodyEl);
     if (action === 'activate') {
       var a = document.createElement('a');
-      a.href = './'; a.className = 'retry'; a.textContent = 'الصفحة الرئيسية';
+      a.href = './'; a.className = 'retry'; a.textContent = 'Home';
       a.style.textDecoration = 'none';
       state.appendChild(a);
     } else if (action === 'retry') {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'retry'; btn.textContent = 'جرّب تاني';
+      btn.type = 'button'; btn.className = 'retry'; btn.textContent = 'Try again';
       btn.addEventListener('click', load);
       state.appendChild(btn);
     }
@@ -141,7 +141,7 @@
   // رسالة الحالة على السبب الحقيقي (نفس تصنيف الدرج في shell.js)
   function describe(err){
     if (window.iaNet && window.iaNet.kind) return window.iaNet.message(window.iaNet.kind(err));
-    return { title: 'مش قادر أجيب سجل الإشعارات', body: 'حصل خطأ. جرّب تاني.', action: 'retry' };
+    return { title: 'Could not load the notification log', body: 'Something went wrong. Try again.', action: 'retry' };
   }
   function hideState(){ state.hidden = true; state.innerHTML = ''; }
 
@@ -177,7 +177,7 @@
         var items = (data && data.items) || [];
         list.innerHTML = '';
         if (!items.length) {
-          showState('مفيش إشعارات لسه', 'أول إشعار هيوصلك هيتسجل هنا.', null);
+          showState('No notifications yet', 'The first one you get will show up here.', null);
           return;
         }
         hideState();

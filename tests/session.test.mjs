@@ -1,4 +1,4 @@
-// فحوصات «سجّل الجلسة»: دوال التقرير الصافية + فحوصات ساكنة على الصفحات والكاش
+// فحوصات «Record session»: دوال التقرير الصافية + فحوصات ساكنة على الصفحات والكاش
 // التشغيل: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,14 +24,14 @@ test('تنسيق الوقت بالمللي ثانية', () => {
 });
 
 test('السطور المقروءة فيها النوع والتفاصيل', () => {
-  assert.match(C.line({t: 1500, k: 'tap', el: '#add', txt: 'أضف'}), /0:01\.500 · دوس · #add · «أضف»/);
-  assert.match(C.line({t: 0, k: 'input', el: '#input', len: 12, val: 'ملاحظة'}), /كتب · #input · 12 حرف/);
-  assert.match(C.line({t: 0, k: 'error', msg: 'x is not defined', src: 'app.js', line: 12}), /خطأ · x is not defined \(app\.js:12\)/);
-  assert.match(C.line({t: 0, k: 'state', name: 'game-start', data: {tilt: true}}), /حالة · game-start/);
-  assert.match(C.line({t: 0, k: 'toast', msg: 'اتحفظت الملاحظة'}), /رسالة · اتحفظت الملاحظة/);
+  assert.match(C.line({t: 1500, k: 'tap', el: '#add', txt: 'Add'}), /0:01\.500 · tap · #add/);
+  assert.match(C.line({t: 0, k: 'input', el: '#input', len: 12, val: 'note'}), /typed · #input · 12 chars/);
+  assert.match(C.line({t: 0, k: 'error', msg: 'x is not defined', src: 'app.js', line: 12}), /error · x is not defined/);
+  assert.match(C.line({t: 0, k: 'state', name: 'game-start', data: {tilt: true}}), /state · game-start/);
+  assert.match(C.line({t: 0, k: 'toast', msg: 'Note saved'}), /message · Note saved/);
 });
 
-test('عدّ الأحداث بالنوع', () => {
+test('عدّ Events بالنوع', () => {
   const c = C.counts([{k: 'tap'}, {k: 'tap'}, {k: 'error'}]);
   assert.deepEqual(c, {tap: 2, error: 1});
 });
@@ -41,7 +41,7 @@ test('اسم الملف فيه التاريخ', () => {
   assert.equal(name, '2026-12-22-0415');
 });
 
-test('مفيش إرسال تلقائي: السجل بيسجل محلي وبس', () => {
+test('مفيش إرسال تلقائي: السجل Recording محلي وبس', () => {
   const src = read('recorder.js');
   assert.doesNotMatch(src, /fetch\(/, 'recorder must not send anything');
   assert.doesNotMatch(src, /XMLHttpRequest/);
@@ -49,7 +49,7 @@ test('مفيش إرسال تلقائي: السجل بيسجل محلي وبس', 
   assert.match(src, /localStorage\.setItem\(KEY/);
 });
 
-test('بيسجل الضغط والكتابة والأخطاء والرسائل', () => {
+test('Recording الضغط والكتابة والأخطاء والرسائل', () => {
   const src = read('recorder.js');
   assert.match(src, /addEventListener\('click', onTap, true\)/);
   assert.match(src, /addEventListener\('input', onInput, true\)/);
@@ -77,9 +77,9 @@ test('الكاش فيه recorder.js والنسخة متطابقة', () => {
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {
-  assert.match(shell, /سجّل الجلسة/);
-  assert.match(shell, /وقّف التسجيل/);
-  assert.match(shell, /صدّر الجلسة/);
+  assert.match(shell, /Record session/);
+  assert.match(shell, /Stop recording/);
+  assert.match(shell, /Export session/);
   assert.match(shell, /iaRec\.share\(\)/);
   assert.match(shell, /data-rec="toggle"/);
   assert.match(shell, /data-rec="export"/);
@@ -103,9 +103,9 @@ test('الجلسة بتفضل بين الصفحات (تخزين واحد)', () =
 
 test('سطور رأس الملف مكتوبة بلابل واضحة', () => {
   const src = read('recorder.js');
-  assert.match(src, /الشاشة \(screen\)/);
-  assert.match(src, /الجهاز \(UA\)/);
-  assert.match(src, /المدة \(duration\)/);
+  assert.ok(src.indexOf('Screen: ') > 0, 'screen line missing');
+  assert.ok(src.indexOf('Device (UA): ') > 0, 'device line missing');
+  assert.ok(src.indexOf('Duration: ') > 0, 'duration line missing');
 });
 
 test('مؤشر التسجيل بيختفي مع السكرول أو لما الدرج يفتح', () => {
@@ -123,10 +123,10 @@ test('الفحص التلقائي صامت ومرة واحدة في الجلسة
   assert.match(app, /var AUTO_KEY = 'ia\.autocheck'/);
 });
 
-test('اللعبة اسمها «وحش الطريق» في الدرج ولوحة الاختيارات', () => {
+test('اللعبة اسمها «Road Beast» في الدرج ولوحة الاختيارات', () => {
   const shell = read('shell.js');
   assert.doesNotMatch(shell, /الديناصور/);
-  assert.match(shell, /name: 'وحش الطريق'/);
+  assert.match(shell, /name: 'Road Beast'/);
 });
 
 test('الجلسة بتدمج بين الصفحات بدل ما تكتب فوق بعض', () => {

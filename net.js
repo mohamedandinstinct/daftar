@@ -17,43 +17,43 @@
 
   var MSG = {
     unauthorized: {
-      title: 'السجل بيتفتح من الأجهزة اللي فعّلت الإشعارات',
-      body: 'فعّل الإشعارات من الصفحة الرئيسية مرة واحدة، وبعدها السجل يفتح هنا.',
+      title: 'The log opens on devices with notifications on',
+      body: 'Turn on notifications from the home screen once, then this log opens here.',
       action: 'activate'
     },
     offline: {
-      title: 'النت واقف على الجهاز ده',
-      body: 'الطلب أصلًا مخرجش من التليفون. اتأكد من الاتصال وجرّب تاني.',
+      title: 'No internet on this device',
+      body: 'The request never left your phone. Check your connection and try again.',
       action: 'retry'
     },
     network: {
-      title: 'الطلب مخرجش من التليفون',
-      body: 'الاتصال اتقطع قبل ما الطلب يوصل للسيرفر. جرّب تاني.',
+      title: 'Request did not leave your phone',
+      body: 'The connection dropped before the request reached the server. Try again.',
       action: 'retry'
     },
     timeout: {
-      title: 'السيرفر اتأخر في الرد',
-      body: 'الطلب راح ومجاش رد في الوقت المسموح. جرّب تاني بعد لحظة.',
+      title: 'Server took too long to answer',
+      body: 'No answer in time. Try again in a moment.',
       action: 'retry'
     },
     server: {
-      title: 'سيرفر الإشعارات بيرفض الطلبات دلوقتي',
-      body: 'المشكلة في السيرفر مش في تليفونك. جرّب تاني بعد شوية.',
+      title: 'The notification server is rejecting requests',
+      body: 'The problem is on the server, not your phone. Try again shortly.',
       action: 'retry'
     },
     busy: {
-      title: 'طلبات كتير على السجل',
-      body: 'استنى شوية صغيرة وجرّب تاني.',
+      title: 'Too many requests',
+      body: 'Wait a little and try again.',
       action: 'retry'
     },
     rejected: {
-      title: 'السيرفر رفض الطلب',
-      body: 'الطلب وصل والسيرفر رفضه. جرّب تاني.',
+      title: 'Server rejected the request',
+      body: 'The request arrived and the server refused it. Try again.',
       action: 'retry'
     },
     unknown: {
-      title: 'مش قادر أجيب الإشعارات',
-      body: 'حصل خطأ مش معروف. جرّب تاني.',
+      title: 'Could not load notifications',
+      body: 'Something unknown went wrong. Try again.',
       action: 'retry'
     }
   };

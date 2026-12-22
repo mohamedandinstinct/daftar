@@ -40,10 +40,10 @@ test('سحب: لفوق أو من غير حركة = مفيش حاجة', () => {
 
 /* ---------------- مقارنة النسخة ---------------- */
 
-test('نسخة: السيرفر مختلف عن الشغال = فيه جديد', () => {
+test('نسخة: السيرفر مختلف عن الشغال = فيه New', () => {
   assert.equal(isNewer('daftar-v36', 'daftar-v37'), true);
   assert.equal(isNewer('daftar-v36', 'daftar-v36'), false);
-  assert.equal(isNewer('daftar-v36', ''), false, 'رد فاضي مش «فيه جديد»');
+  assert.equal(isNewer('daftar-v36', ''), false, 'رد فاضي مش «فيه New»');
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
@@ -74,10 +74,10 @@ test('حالة: working → ok / current / fail → idle', () => {
 });
 
 test('حالة: النصوص مختلفة والشكل مختلف بالأيقونة مش باللون', () => {
-  assert.match(app, /بحدّث…/);
-  assert.match(app, /اتحدّث/);
-  assert.match(app, /إنت على آخر نسخة/);
-  assert.match(app, /معرفناش نحدّث، النسخة اللي معاك شغالة/);
+  assert.match(app, /Checking…/);
+  assert.match(app, /Updated/);
+  assert.match(app, /You are up to date/);
+  assert.match(app, /Could not update/);
   assert.match(app, /ia-spin/, 'مفيش سبينر في حالة الشغل');
   assert.match(app, /✓/, 'مفيش علامة نجاح');
   assert.match(app, /⚠/, 'مفيش علامة فشل');
@@ -91,13 +91,13 @@ test('حالة: مفيش لون بيفرّق — المؤشر ليه لون وا
 
 /* ---------------- التيمايت ---------------- */
 
-test('وقت: سقف «بحدّث…» 8 ثواني وبعده فشل', () => {
+test('وقت: سقف «Checking…» 8 ثواني وبعده فشل', () => {
   assert.match(app, /var PULL_MS = 8000/);
   const wd = app.slice(app.indexOf('function armPullWatchdog('));
   assert.match(wd.slice(0, 500), /fail\(\{ kind: 'timeout' \}\)/);
 });
 
-test('وقت: «اتحدّث» بين 1.5 و2 ثانية قبل إعادة التحميل', () => {
+test('وقت: «Updated» بين 1.5 و2 ثانية قبل إعادة التحميل', () => {
   const m = app.match(/var OK_MS = (\d+)/);
   assert.ok(m, 'مفيش OK_MS');
   const ms = Number(m[1]);
@@ -113,11 +113,11 @@ test('وقت: الفشل 5 ثواني والمؤشر يرجع لوضعه', () =>
   assert.match(fail.slice(0, 900), /FAIL_MS/);
 });
 
-test('وقت: الإلغاء صامت وبيرجع في 150–200 مللي', () => {
+test('وقت: الCancel صامت وبيرجع في 150–200 مللي', () => {
   assert.match(app, /transition:transform \.18s ease,opacity \.18s ease/, 'حركة المؤشر مش 180 مللي');
   assert.match(app, /hdr\.style\.transition = 'transform \.18s ease'/);
   const reset = app.slice(app.indexOf('function resetPull('));
-  assert.doesNotMatch(reset.slice(0, 400), /announce\(/, 'الإلغاء لازم يبقى صامت');
+  assert.doesNotMatch(reset.slice(0, 400), /announce\(/, 'الCancel لازم يبقى صامت');
 });
 
 /* ---------------- مسح الكاش بعد التأكد بس ---------------- */
@@ -126,18 +126,18 @@ test('أمان: بنسأل السيرفر الأول (version.json بـno-store)
   assert.match(app, /var VERSION_URL = 'version\.json'/);
   assert.match(app, /fetch\(VERSION_URL \+ '\?t=' \+ Date\.now\(\), \{/);
   assert.match(app, /cache: 'no-store'/);
-  // forceUpdate بيتنادى من فرع «فيه نسخة جديدة» بس
+  // forceUpdate بيتنادى من فرع «فيه نسخة Newة» بس
   const refresh = app.slice(app.indexOf('function refresh('), app.indexOf('window.iaRefreshNow'));
   assert.match(refresh, /if \(!quiet\) \{ ok\(\); return; \}/);
-  assert.match(refresh, /فيه نسخة جديدة، بنعيد التحميل/);
+  assert.match(refresh, /New version found. Reloading./);
   assert.match(app, /setTimeout\(forceUpdate, OK_MS\)/, 'مسار الضغط');
   assert.equal((app.match(/setTimeout\(forceUpdate/g) || []).length, 2,
     'forceUpdate: مسار الضغط ومسار الفحص التلقائي بس');
 });
 
-test('أمان: مفيش إلغاء لتسجيل الـservice worker (اشتراك الإشعارات)', () => {
-  assert.doesNotMatch(app, /\.unregister\(/, 'إلغاء التسجيل ممكن يضيّع اشتراك الإشعارات');
-  assert.doesNotMatch(app, /\.unregister\(/, 'unregister لسه موجود');
+test('أمان: مفيش Cancel لتسجيل الـservice worker (اشتراك Notifications)', () => {
+  assert.doesNotMatch(app, /\.unregister\(/, 'Cancel التسجيل ممكن يضيّع اشتراك Notifications');
+  assert.doesNotMatch(app, /\.unregister\(/, 'unregister still موجود');
 });
 
 test('أمان: لو الفحص فشل مفيش حاجة بتتمسح', () => {
@@ -160,9 +160,9 @@ test('إعلان: role=status منفصلة، والمؤشر aria-hidden', () => 
   assert.match(app, /el\.setAttribute\('aria-live', 'polite'\)/);
   assert.match(app, /el\.setAttribute\('aria-atomic', 'true'\)/);
   assert.match(app, /pill\.setAttribute\('aria-hidden', 'true'\)/);
-  assert.match(app, /announce\('بحدّث…'\)/);
-  assert.match(app, /announce\('إنت على آخر نسخة'\)/);
-  assert.match(app, /announce\('معرفناش نحدّث، النسخة اللي معاك شغالة\. ' \+ why\)/);
+  assert.match(app, /announce\('Checking…'\)/);
+  assert.match(app, /announce\('You are up to date'\)/);
+  assert.match(app, /announce\('Could not update\. ' \+ why\)/);
 });
 
 /* ---------------- أسباب فشل السحب على الآيفون ---------------- */
@@ -175,7 +175,7 @@ test('iOS: touchmove بـpassive:false وبيلغي سحب النظام', () => 
 
 test('iOS: السحب بيتحسب حتى لو scrollY كسر عشري', () => {
   const atTop = app.slice(app.indexOf('function atTop('));
-  assert.match(atTop.slice(0, 200), /<= 1/, 'atTop لسه بيرفض أي كسر');
+  assert.match(atTop.slice(0, 200), /<= 1/, 'atTop still بيرفض أي كسر');
 });
 
 test('iOS: اللمسة جوه سكرولر مش بتشغّل تحديث الصفحة', () => {
@@ -188,7 +188,7 @@ test('iOS: سحب النظام (pull-to-refresh) مقفول على html', () => 
   for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html', 'game.html']) {
     const src = read(f);
     const html = src.slice(src.indexOf('html{'), src.indexOf('}', src.indexOf('html{')));
-    assert.match(html, /overscroll-behavior-y:none/, f + ': سحب Safari لسه شغال');
+    assert.match(html, /overscroll-behavior-y:none/, f + ': سحب Safari still شغال');
   }
 });
 
@@ -202,7 +202,7 @@ test('iOS: الإيماءة متسجّلة على كل الصفحات (game كم
   }
 });
 
-test('iOS: فحص التحديث بيمشي مع الرجوع للتطبيق مش بس أول تحميل', () => {
+test('iOS: فحص التحديث بيمشي مع الBack للتطبيق مش بس أول تحميل', () => {
   assert.match(app, /addEventListener\('visibilitychange'/);
   assert.match(app, /addEventListener\('pageshow'/);
   assert.match(app, /addEventListener\('focus', checkUpdate\)/);
@@ -210,9 +210,9 @@ test('iOS: فحص التحديث بيمشي مع الرجوع للتطبيق م�
 
 /* ---------------- طريق التحديث من غير إيماءة ---------------- */
 
-test('بديل: زرار «حدّث التطبيق» في الدرج وفي لوحة الاختيارات', () => {
+test('بديل: زرار «Check for updates» في الدرج وفي لوحة الاختيارات', () => {
   assert.match(shell, /data-refresh="1"/);
-  assert.match(shell, /حدّث التطبيق/);
+  assert.match(shell, /Check for updates/);
   assert.match(shell, /function runRefresh\(/);
   assert.match(shell, /window\.iaRefreshNow/);
   assert.match(shell, /closest\('\[data-refresh\]'\)/);
@@ -229,10 +229,10 @@ test('بديل: لو app.js مش موجود، الزرار بيعيد التحم
   assert.match(run.slice(0, 300), /location\.replace\(location\.pathname/);
 });
 
-test('نجاح: بعد إعادة التحميل «إنت على آخر نسخة» مرة واحدة', () => {
+test('نجاح: بعد إعادة التحميل بتظهر رسالة واحدة بس', () => {
   assert.match(app, /var JUST_KEY = 'ia\.just\.refreshed'/);
   assert.match(app, /sessionStorage\.setItem\(JUST_KEY, '1'\)/);
   const boot = app.slice(app.indexOf('var justRefreshed = false;'));
   assert.match(boot.slice(0, 400), /removeItem\(JUST_KEY\)/, 'العلم لازم يتشال عشان تبان مرة واحدة');
-  assert.match(boot.slice(0, 400), /announce\('التطبيق اتحدّث'\)/);
+  assert.match(boot.slice(0, 400), /announce\('App updated'\)/);
 });

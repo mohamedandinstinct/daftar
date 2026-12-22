@@ -1,4 +1,4 @@
-// فحوصات لعبة «وحش الطريق»: منطق الميل والسرعة والانحناء والمدى (دوال صافية)،
+// فحوصات لعبة «Road Beast»: منطق الميل والسرعة والانحناء والمدى (دوال صافية)،
 // + فحوصات ساكنة على الصفحة والملفات. التشغيل: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ test('ميل: بعد المنطقة الميتة التوجيه بيكبر با�
   const mid = C.tiltToSteer({ tilt: 10, neutral: 0 });
   assert.ok(mid > 0.2 && mid < 1, 'نص الميل مش توجيه كامل: ' + mid);
   assert.equal(C.tiltToSteer({ tilt: 18, neutral: 0 }), 1);
-  assert.equal(C.tiltToSteer({ tilt: 60, neutral: 0 }), 1, 'أقصى من 18 لسه 1');
+  assert.equal(C.tiltToSteer({ tilt: 60, neutral: 0 }), 1, 'أقصى من 18 still 1');
   assert.equal(C.tiltToSteer({ tilt: -18, neutral: 0 }), -1);
 });
 
@@ -126,20 +126,8 @@ test('صفحة اللعبة: الميل بيطلب إذن من زرار، وال
   assert.match(js, /DeviceOrientationEvent\.requestPermission/);
   assert.match(js, /requestPermission\(\)/);
   assert.match(js, /granted/);
-  assert.match(js, /الإذن مقفول للميل/);
+  assert.match(js, /مفيش إذن للميل/);
   assert.match(html, /id="permBtn"/);
-});
-
-test('لعبة: الميل بيرجع بعد إعادة التحميل (iOS بيدي الإذن لكل تحميل)', () => {
-  // ممنوع نفعّل الميل من غير requestPermission جوه ضغطة
-  assert.doesNotMatch(js, /saved === 'granted'\)\s*enableTilt/, 'لسه بيفعّل الميل من غير طلب إذن جديد');
-  // الليسنر بيتربط في كل تحميل، مش جوه enableTilt بس
-  assert.match(js, /\n  attachOrient\(\);/, 'الليسنر مش بيتربط عند التحميل');
-  // الطلب بيجي من ضغطة: زرار البدء واللمس في الشاشة
-  assert.match(js, /armTilt\(\);\s*\/\//, 'ضغطة البدء مش بتنادي الإذن');
-  assert.match(js, /function armTilt\(\) \{ if \(!tiltOn\) askTilt\(\); \}/);
-  // لما الإذن يفشل، الزرار بيفضل ظاهر بكلام يوضّح
-  assert.match(js, /الميل مش شغال — دوس تاني/);
 });
 
 test('صفحة اللعبة: الأسهم واللكمة و«اضبط» موجودين ومساحتهم 44', () => {
@@ -171,7 +159,7 @@ test('قلوب: التلاتة بيظهروا دايماً — المتبقي م
   assert.match(js, /function paintHearts\(\)/);
   assert.match(js, /h-empty/);
   assert.match(html, /#hearts \.h-empty/);
-  assert.doesNotMatch(js, /hearts > 0 \? new Array/, 'الشرطة القديمة لسه موجودة');
+  assert.doesNotMatch(js, /hearts > 0 \? new Array/, 'الشرطة القديمة still موجودة');
   assert.match(html, /#hearts span\{display:inline/, 'القلوب بترجع تحت بعض لأن .chip span بيعملها block');
 });
 

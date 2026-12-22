@@ -18,7 +18,7 @@ test('hidden: كل صفحة عندها [hidden]{display:none !important}', () =>
   }
 });
 
-test('hidden: زرار الإشعارات مفعّلة بيختفي فعلًا (display في الستايل كان بيكسب)', () => {
+test('hidden: زرار Notifications on بيختفي فعلًا (display في الستايل كان بيكسب)', () => {
   const index = read('index.html');
   // السبب: .push-btn{display:inline-flex} بيكسب على hidden، فالسطر فضل ظاهر على الآيفون
   assert.match(index, /\.push-btn\{display:inline-flex/);
@@ -28,7 +28,7 @@ test('hidden: زرار الإشعارات مفعّلة بيختفي فعلًا (
 
 /* ---------------- التصدير على الآيفون ---------------- */
 
-test('تصدير: قائمة المشاركة بملف لما تكون متاحة', () => {
+test('تصدير: share sheet بملف لما تكون متاحة', () => {
   const b = read('backup.js');
   assert.match(b, /navigator\.canShare/);
   assert.match(b, /navigator\.share\(\{ files: \[res\.file\]/);
@@ -56,7 +56,7 @@ test('تصدير: الشاشة بتقول اللي حصل في كل الحالا
   const notes = read('notes.html');
   const fn = notes.slice(notes.indexOf('function exportAll('), notes.indexOf('function importData('));
   assert.match(fn, /iaBackup\.deliver\(res\)/);
-  for (const word of ['قائمة المشاركة', 'اتلغى التصدير', 'نزلت النسخة']) {
+  for (const word of ['share sheet', 'Export cancelled', 'Exported']) {
     assert.match(fn, new RegExp(word), 'الرسالة ناقصة: ' + word);
   }
   // الرسالة جوه فرع التنزيل اللي بعد التسليم، مش قبل ما نعرف إيه اللي حصل
@@ -65,8 +65,8 @@ test('تصدير: الشاشة بتقول اللي حصل في كل الحالا
 
 test('استرجاع: بيقول إنه بيقرا الملف، والملف الغلط ليه رسالة', () => {
   const notes = read('notes.html');
-  assert.match(notes, /toast\('بقرا الملف…'\)/);
-  assert.match(notes, /الملف ده مش نسخة من الدفتر/);
+  assert.match(notes, /Reading file/);
+  assert.match(notes, /not a Notes backup/);
 });
 
 /* ---------------- سحب الدرج بإصبعك ---------------- */
@@ -93,7 +93,7 @@ test('درج: الحد والقفل بعد السيب', () => {
   const end = shell.slice(shell.indexOf("panel.addEventListener('touchend'"));
   assert.match(end.slice(0, 700), /cardW \* 0\.3/, 'مفيش حد للسحب');
   assert.match(end.slice(0, 700), /v > 0\.5/, 'مفيش اعتبار لسرعة السحب');
-  assert.match(end.slice(0, 700), /setCardX\(0, true\)/, 'مفيش رجوع بحركة');
+  assert.match(end.slice(0, 700), /setCardX\(0, true\)/, 'مفيش Back بحركة');
 });
 
 test('درج: الإيماءة العامة مش بتقفل تاني بعد ما السحب يتولى', () => {
@@ -110,14 +110,14 @@ test('مسافات: المسافة تحت المحتوى بتتقاس من ال�
   assert.match(app, /MutationObserver/, 'مش بيراقب طول المحتوى');
 });
 
-test('مسافات: إيقاع واحد بين البلوكات في الرئيسية والدفتر', () => {
+test('مسافات: إيقاع واحد بين البلوكات في Home وNotes', () => {
   assert.match(read('index.html'), /\.push-row\{margin:16px 4px 0/);
   assert.match(read('index.html'), /margin:0 0 16px;/);
   assert.match(read('notes.html'), /\.section\{[^}]*margin:16px 4px 10px\}/);
   assert.match(read('notes.html'), /\.tiles\{display:flex;flex-direction:column;gap:12px;margin:16px 0 0\}/);
 });
 
-test('مسافات: سطر الكتابة في الدفتر مش بيطلّع زرار «أضف» بره الكارت', () => {
+test('مسافات: سطر الكتابة في Notes مش بيطلّع زرار «Add» بره الكارت', () => {
   const notes = read('notes.html');
   assert.match(notes, /\.hint\{font-size:12px;color:var\(--muted\); flex:1 1 auto; min-width:0; overflow:hidden/);
 });

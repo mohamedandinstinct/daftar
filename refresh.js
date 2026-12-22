@@ -24,13 +24,13 @@
 
   /* السبب الحقيقي: النت واقف ≠ السيرفر مش بيرد ≠ السيرفر رفض */
   var CAUSE = {
-    offline: 'مفيش نت على التليفون',
-    network: 'الطلب مخرجش من التليفون',
-    timeout: 'السيرفر مش بيرد',
-    server: 'السيرفر بيرفض دلوقتي',
-    busy: 'الطلبات كتير على السيرفر',
-    rejected: 'السيرفر رفض الطلب',
-    unknown: 'السبب مش معروف'
+    offline: 'No internet on your phone',
+    network: 'Request did not leave your phone',
+    timeout: 'The server is not answering',
+    server: 'The server is refusing right now',
+    busy: 'Too many requests on the server',
+    rejected: 'Server rejected the request',
+    unknown: 'Unknown reason'
   };
   function cause(kind){ return CAUSE[kind] || CAUSE.unknown; }
 

@@ -39,33 +39,33 @@
     if (state === 'on') {
       // الإشعارات شغالة؟ مفيش داعي لسطر حالة يقول كده — بنشيل السطر والزرار خلاص
       btn.classList.add('on');
-      label.textContent = 'الإشعارات مفعّلة';
-      if (note) note.textContent = extra || 'هيوصلك إشعار على التليفون كل ما التطبيق يتحدّث';
+      label.textContent = 'Notifications on';
+      if (note) note.textContent = extra || 'You will get a notification whenever the app updates';
       btn.hidden = true;
       if (note) note.hidden = true;
     } else if (state === 'blocked') {
       btn.classList.add('warn');
-      label.textContent = 'الإشعارات مقفولة';
-      note.textContent = 'مقفولة من إعدادات الآيفون — الإعدادات › الإشعارات › IA › اسمح بالإشعارات';
+      label.textContent = 'Notifications off';
+      note.textContent = 'Turned off in iPhone settings. Settings › Notifications › IA › Allow Notifications';
     } else if (state === 'unsupported') {
       btn.classList.add('warn');
-      label.textContent = 'الإشعارات مش مدعومة هنا';
+      label.textContent = 'Notifications are not supported here';
       note.textContent = isIOS() && !isStandalone()
-        ? 'أضف التطبيق للشاشة الرئيسية الأول (مشاركة › إضافة إلى الشاشة الرئيسية) وبعدين افتحه من الأيقونة'
-        : 'المتصفح ده مش بيدعم الإشعارات';
+        ? 'Add the app to your Home Screen first (Share › Add to Home Screen), then open it from the icon'
+        : 'This browser does not support notifications';
       if (isIOS() && !isStandalone()) btn.disabled = true;
     } else if (state === 'error') {
       btn.classList.add('warn');
-      label.textContent = 'مش قادر أفعّل الإشعارات';
-      note.textContent = extra || 'جرّب تاني بعد شوية';
+      label.textContent = 'Could not turn on notifications';
+      note.textContent = extra || 'Try again in a moment';
     } else if (state === 'busy') {
-      label.textContent = 'بجهّز الإشعارات…';
-      note.textContent = 'لحظة واحدة';
+      label.textContent = 'Setting up notifications…';
+      note.textContent = 'One moment';
       btn.disabled = true;
     } else {
       btn.classList.add('off');
-      label.textContent = 'فعّل الإشعارات';
-      note.textContent = 'اضغط هنا عشان يوصلك إشعار أول ما التطبيق يتحدّث';
+      label.textContent = 'Turn on notifications';
+      note.textContent = 'Tap here to get a notification when the app updates';
     }
   }
 

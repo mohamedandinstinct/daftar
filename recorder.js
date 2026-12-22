@@ -27,16 +27,16 @@
   function line(ev){
     var t = fmt(ev.t || 0);
     var k = ev.k;
-    if (k === 'tap') return t + ' · دوس · ' + (ev.el || '?') + (ev.txt ? ' · «' + ev.txt + '»' : '');
-    if (k === 'input') return t + ' · كتب · ' + (ev.el || '?') + ' · ' + ev.len + ' حرف' + (ev.val ? ' · «' + ev.val + '»' : '');
-    if (k === 'change') return t + ' · غيّر · ' + (ev.el || '?') + ' · «' + (ev.val || '') + '»';
-    if (k === 'toast') return t + ' · رسالة · ' + (ev.msg || '');
-    if (k === 'error') return t + ' · خطأ · ' + (ev.msg || '') + (ev.src ? ' (' + ev.src + ':' + ev.line + ')' : '');
-    if (k === 'page') return t + ' · صفحة · ' + (ev.url || '');
-    if (k === 'state') return t + ' · حالة · ' + (ev.name || '') + (ev.data ? ' · ' + JSON.stringify(ev.data) : '');
-    if (k === 'start') return t + ' · بدء التسجيل · ' + (ev.url || '');
-    if (k === 'stop') return t + ' · وقف التسجيل';
-    if (k === 'hide') return t + ' · التطبيق خرج من الشاشة';
+    if (k === 'tap') return t + ' · tap · ' + (ev.el || '?') + (ev.txt ? ' · "' + ev.txt + '"' : '');
+    if (k === 'input') return t + ' · typed · ' + (ev.el || '?') + ' · ' + ev.len + ' chars' + (ev.val ? ' · "' + ev.val + '"' : '');
+    if (k === 'change') return t + ' · changed · ' + (ev.el || '?') + ' · "' + (ev.val || '') + '"';
+    if (k === 'toast') return t + ' · message · ' + (ev.msg || '');
+    if (k === 'error') return t + ' · error · ' + (ev.msg || '') + (ev.src ? ' (' + ev.src + ':' + ev.line + ')' : '');
+    if (k === 'page') return t + ' · page · ' + (ev.url || '');
+    if (k === 'state') return t + ' · state · ' + (ev.name || '') + (ev.data ? ' · ' + JSON.stringify(ev.data) : '');
+    if (k === 'start') return t + ' · recording started · ' + (ev.url || '');
+    if (k === 'stop') return t + ' · recording stopped';
+    if (k === 'hide') return t + ' · app went to background';
     return t + ' · ' + k + (ev.msg ? ' · ' + ev.msg : '');
   }
 
@@ -172,7 +172,7 @@
   function onRejection(e){
     var r = e && e.reason;
     var msg = (r && (r.message || r)) || '';
-    add('error', {msg: ('وعد فشل: ' + String(msg)).slice(0, 300)});
+    add('error', {msg: ('Promise rejected: ' + String(msg)).slice(0, 300)});
   }
 
   function watchMessages(){
@@ -225,7 +225,7 @@
       el = document.createElement('button');
       el.id = 'iaRecPill';
       el.type = 'button';
-      el.setAttribute('aria-label', 'التسجيل شغال، افتح الدرج');
+      el.setAttribute('aria-label', 'Recording. Open the drawer');
       el.style.cssText = 'position:fixed;z-index:118;left:12px;top:calc(env(safe-area-inset-top) + 62px);'
         + 'min-height:32px;padding:4px 11px;border-radius:999px;font:inherit;font-size:11.5px;font-weight:700;'
         + 'background:rgba(224,120,106,.16);border:1px solid rgba(224,120,106,.5);color:#f0b7ae;'
@@ -237,7 +237,7 @@
       document.body.appendChild(el);
       lastHide = null;
     }
-    el.textContent = '● بيسجل · ' + count();
+    el.textContent = '● Recording · ' + count();
     syncPill();
   }
 
@@ -324,11 +324,11 @@
       lines: evs.map(line)
     };
     var json = JSON.stringify(payload, null, 1);
-    var head = 'جلسة تجربة · ' + new Date(s.startedAt).toLocaleString('ar-EG')
-      + '\nالمدة (duration): ' + fmt(end - s.startedAt)
-      + '\nالشاشة (screen): ' + s.w + 'x' + s.h + ' · dpr ' + s.dpr
-      + '\nالجهاز (UA): ' + s.ua
-      + '\nالأحداث: ' + evs.length + ' · ' + JSON.stringify(payload.counts)
+    var head = 'Session · ' + new Date(s.startedAt).toLocaleString('en-GB')
+      + '\nDuration: ' + fmt(end - s.startedAt)
+      + '\nScreen: ' + s.w + 'x' + s.h + ' · dpr ' + s.dpr
+      + '\nDevice (UA): ' + s.ua
+      + '\nEvents: ' + evs.length + ' · ' + JSON.stringify(payload.counts)
       + '\n\n';
     var txtBody = head + payload.lines.join('\n');
     var base = 'daftar-session-' + stamp(new Date(s.startedAt));

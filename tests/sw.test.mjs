@@ -1,4 +1,4 @@
-// اختبارات service worker: الرجوع الأوفلاين (D7) وتجديد الاشتراك (D8)
+// اختبارات service worker: الBack الأوفلاين (D7) وتNew الاشتراك (D8)
 // التشغيل: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,11 +63,11 @@ test('offline: الصفحة المطلوبة لو متخزنة بترجع زي �
   assert.equal(await res.text(), 'game page');
 });
 
-test('offline: صفحة مش متخزنة بترجع صفحة «مفيش نت» مش الرئيسية', async () => {
+test('offline: صفحة مش متخزنة بترجع صفحة «No connection» مش Home', async () => {
   cached.set('https://example.test/daftar/index.html', new Response('home', { status: 200 }));
   const res = await fireFetch('https://example.test/daftar/missing.html', 'navigate');
   const body = await res.text();
-  assert.match(body, /مفيش نت/);
+  assert.match(body, /No connection/);
   assert.doesNotMatch(body, /^home$/);
   assert.equal(res.status, 200);
 });
@@ -77,14 +77,14 @@ test('offline: ملف مش صفحة بيرجع 504 مش HTML', async () => {
   assert.equal(res.status, 504);
 });
 
-test('pushsubscriptionchange: بيسجّل الاشتراك الجديد عند الـWorker', async () => {
+test('pushsubscriptionchange: بيسجّل الاشتراك الNew عند الـWorker', async () => {
   posted.length = 0;
   await firePushChange({ toJSON() { return { endpoint: 'https://push.test/rotated', keys: {} }; } });
   assert.equal(posted.length, 1);
   assert.equal(posted[0].subscription.endpoint, 'https://push.test/rotated');
 });
 
-test('pushsubscriptionchange: من غير اشتراك جديد بيعمل subscribe من نفسه', async () => {
+test('pushsubscriptionchange: من غير اشتراك New بيعمل subscribe من نفسه', async () => {
   posted.length = 0;
   await firePushChange(null);
   assert.equal(posted.length, 1);
