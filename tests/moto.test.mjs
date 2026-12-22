@@ -150,9 +150,16 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v39'/);
-  assert.match(app, /var BUILD = 'daftar-v39'/);
-  assert.equal(version.cache, 'daftar-v39');
+  assert.match(sw, /var CACHE = 'daftar-v40'/);
+  assert.match(app, /var BUILD = 'daftar-v40'/);
+  assert.equal(version.cache, 'daftar-v40');
+});
+
+test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
+  assert.match(js, /function paintHearts\(\)/);
+  assert.match(js, /h-empty/);
+  assert.match(html, /#hearts \.h-empty/);
+  assert.doesNotMatch(js, /hearts > 0 \? new Array/, 'الشرطة القديمة لسه موجودة');
 });
 
 test('لعبة: خطّاف الاختبار موجود ومش بيغيّر الواجهة', () => {

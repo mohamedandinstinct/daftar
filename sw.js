@@ -90,7 +90,7 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
  + '<a href="./">افتح التطبيق</a></div></body></html>';
 
-var CACHE = 'daftar-v39';
+var CACHE = 'daftar-v40';
 var ASSETS = [
   './',
   'index.html',

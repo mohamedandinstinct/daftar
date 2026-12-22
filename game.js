@@ -414,12 +414,21 @@
   }
   function hideOverlay() { overlay.classList.add('hide'); }
 
+  /* القلوب التلاتة ظاهرة دايماً: المتبقي مليان، واللي راح مفرّغ */
+  function paintHearts() {
+    var out = '';
+    for (var i = 0; i < 3; i++) {
+      out += i < hearts ? '<span class="h-full">♥</span>' : '<span class="h-empty">♡</span>';
+    }
+    heartsEl.innerHTML = out;
+  }
+
   function paintHud(force) {
     if (force || hudCache.score !== score) { scoreEl.textContent = score; hudCache.score = score; }
     var sp = Math.round(speedKmh);
     if (force || hudCache.speed !== sp) { speedEl.textContent = sp; hudCache.speed = sp; }
     if (force || hudCache.hearts !== hearts) {
-      heartsEl.textContent = hearts > 0 ? new Array(hearts + 1).join('♥') : '—';
+      paintHearts();
       heartsEl.classList.toggle('low', hearts <= 1);
       hudCache.hearts = hearts;
     }

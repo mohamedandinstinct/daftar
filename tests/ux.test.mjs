@@ -154,7 +154,7 @@ test('العرض: مدى أوسع متاح في العرض', () => {
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v39'/);
+  assert.match(sw, /var CACHE = 'daftar-v40'/);
   assert.match(sw, /'gestures\.js'/);
 });
 
