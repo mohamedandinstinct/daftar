@@ -13,7 +13,7 @@
   var lastInput = null;    // آخر حدث كتابة (عشان ندمج الكتابة المتتابعة)
   var lastToast = '', lastToastAt = 0;
   var observer = null;
-  var scrollQueued = false;
+  var lastHide = null;
 
   /* ---------- دوال صافية ---------- */
 
@@ -223,6 +223,7 @@
         toggle();
       });
       document.body.appendChild(el);
+      lastHide = null;
     }
     el.textContent = '● بيسجل · ' + count();
     syncPill();
@@ -235,17 +236,12 @@
     var y = root.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0;
     var panel = document.getElementById('iaPanel');
     var hide = y > 8 || !!(panel && panel.classList && panel.classList.contains('open'));
+    if (hide === lastHide) return;      // مش بنكتب ستايل من غير داعي
+    lastHide = hide;
     el.style.opacity = hide ? '0' : '1';
     el.style.pointerEvents = hide ? 'none' : 'auto';
   }
-  function onScroll(){
-    if (scrollQueued) return;
-    scrollQueued = true;
-    (root.requestAnimationFrame || function(f){ return setTimeout(f, 60); })(function(){
-      scrollQueued = false;
-      syncPill();
-    });
-  }
+  function onScroll(){ syncPill(); }
 
   function notify(){
     try { document.dispatchEvent(new Event('ia:rec')); } catch(e){}
