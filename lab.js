@@ -430,7 +430,10 @@
     /* محور السعر (يمين) */
     var pmin = Infinity, pmax = -Infinity;
     span.forEach(function(k){ if (k.c < pmin) pmin = k.c; if (k.c > pmax) pmax = k.c; });
-    var ppad = (pmax - pmin) * 0.08 || 1; pmin -= ppad; pmax += ppad;
+    var ppad = (pmax - pmin) * 0.08 || 1;
+    /* السعر ما ينفعش يبقى سالب: لو الحشو نزّل الحد تحت الصفر بنوقف عند 55% من أقل سعر */
+    pmin = Math.max(pmin - ppad, pmin * 0.55);
+    pmax += ppad;
     var Yp = function(v){ return padT + (pmax - v) / (pmax - pmin) * (h - padT - padB); };
     ctx.beginPath();
     span.forEach(function(k, i){ var x = X(k.t), y = Yp(k.c); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
@@ -477,12 +480,15 @@
   function renderResults(){
     var r = state.result;
     if (!r) {
-      moneyLine(el.moneyTrain, null); moneyLine(el.moneyTest, null);
+      if (el.moneyTrain) el.moneyTrain.hidden = true;
+      if (el.moneyTest) el.moneyTest.hidden = true;
       if (el.fit) { el.fit.hidden = true; el.fit.textContent = ''; }
       if (el.note) el.note.textContent = '';
       el.log.hidden = true; el.logCount.textContent = '—'; el.logToggle.setAttribute('aria-expanded', 'false');
       return;
     }
+    if (el.moneyTrain) el.moneyTrain.hidden = false;
+    if (el.moneyTest) el.moneyTest.hidden = false;
     moneyLine(el.moneyTrain, r.train ? r.train.final : null);
     moneyLine(el.moneyTest, r.test.final);
     if (el.fit) {
@@ -531,14 +537,43 @@
     el.test.disabled = on;
   }
 
+  /* أول يوم ينفع نبدأ منه: بعد 200 شمعة بالظبط من أول شمعة عندنا */
+  function earliestStart(all){
+    var bars = all || state.candles || [];
+    if (bars.length <= B.WARMUP) return null;
+    return bars[B.WARMUP].t;
+  }
+
+  function warmErr(which, all){
+    var e = new Error('warmup');
+    e.which = which;
+    e.earliest = earliestStart(all);
+    return e;
+  }
+
+  /* زرار الإصلاح: بيحط بداية المدى على أول يوم ينفع ويكمّل */
+  function applyEarliest(which, earliest){
+    var r = state[which];
+    r.from = earliest;
+    if (!(r.to > r.from + MIN_DAYS * DAY)) r.to = Math.min(r.from + MIN_DAYS * DAY, today);
+    if (r.to <= r.from) r.to = Math.min(r.from + MIN_DAYS * DAY, today);
+    state.params = null; state.result = null;
+    paintRanges();
+    renderResults();
+    draw();
+    say('Range set. Running…');
+    doTest();
+  }
+
   function doTest(){
     if (state.busy) return;
     setBusy(true);
     say('Loading data…');
     needCandles().then(function(all){
-      if (!B.warmedUp(all, state.test.from)) throw new Error('warmup');
+      if (!B.warmedUp(all, state.test.from)) throw warmErr('test', all);
+      if (!B.warmedUp(all, state.train.from)) throw warmErr('train', all);
       var testRes = B.runRule(all, state.test.from, state.test.to);
-      var trainRes = B.warmedUp(all, state.train.from) ? B.runRule(all, state.train.from, state.train.to) : null;
+      var trainRes = B.runRule(all, state.train.from, state.train.to);
       var overlap = !(state.test.to < state.train.from || state.test.from > state.train.to);
       state.result = {
         test: testRes, train: trainRes,
@@ -556,12 +591,24 @@
       snd('confirm');
     }).catch(function(err){
       setBusy(false);
+      state.result = null;          /* الرن فشل: مفيش صف فلوس ولا سجل من رن قديم */
       renderResults(); draw();
+      if (err && err.message === 'warmup' && err.earliest) {
+        var which = (err.which || 'test').toUpperCase();
+        var when = fmtDay(err.earliest);
+        el.status.className = 'lab-status err';
+        el.status.innerHTML = 'The ' + which + ' range starts too early: the moving averages need 200 days of prices before it starts. '
+          + 'The earliest ' + which + ' start with the data we have is <b>' + when + '</b>.'
+          + '<button type="button" class="lab-btn ghost" id="fixRange" style="display:block;width:100%;margin-top:9px;min-height:40px">'
+          + 'Set ' + which + ' start to ' + when + ' and run</button>';
+        var fb = document.getElementById('fixRange');
+        if (fb) fb.addEventListener('click', function(){ applyEarliest((err.which || 'test'), err.earliest); });
+        snd('error');
+        return;
+      }
       var msg = err && err.message === 'offline'
         ? 'No connection and nothing saved for this range yet. Connect once to load it.'
-        : err && err.message === 'warmup'
-          ? 'The TEST range starts too early: it needs 200 days of history before it.'
-          : 'Not enough data for this range. Try a longer one.';
+        : 'Not enough data for this range. Try a longer one.';
       say(msg, true);
       snd('error');
     });

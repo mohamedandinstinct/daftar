@@ -53,6 +53,28 @@ test('المختبر: شارت واحد فيه السعر والمحفظتين،
   assert.doesNotMatch(lab, /#e06a5a/, 'لسه فيه مثلثات بيع');
 });
 
+test('المختبر v81: رسالة «بدري أوي» بتقول أول يوم ينفع وفيه زرار إصلاح', () => {
+  const lab = read('lab.js');
+  assert.match(lab, /function earliestStart\(/, 'مفيش حساب لأول يوم ينفع');
+  assert.match(lab, /B\.WARMUP\]\.t/, 'أول يوم مش محسوب من الـwarmup');
+  assert.match(lab, /The earliest ' \+ which \+ ' start with the data we have is/, 'الرسالة مش بتقول التاريخ');
+  assert.match(lab, /id="fixRange"/, 'مفيش زرار إصلاح');
+  assert.match(lab, /function applyEarliest\(/, 'الزرار مش بيطبّق');
+  assert.match(lab, /applyEarliest\(\(err\.which/, 'الزرار مش مربوط بالمدى اللي فشل');
+});
+
+test('المختبر v81: الرن الفاشل مش بيسيب صف فلوس ولا شارت نصّه صح', () => {
+  const lab = read('lab.js');
+  assert.match(lab, /state\.result = null;\s+\/\* الرن فشل/, 'النتيجة القديمة مش بتتمسح');
+  assert.match(lab, /el\.moneyTrain\.hidden = true/, 'صف TRAIN مش بيتخبى');
+  assert.match(lab, /el\.moneyTest\.hidden = true/, 'صف TEST مش بيتخبى');
+});
+
+test('المختبر v81: محور السعر مش بيطلع سالب', () => {
+  const lab = read('lab.js');
+  assert.match(lab, /Math\.max\(pmin - ppad, pmin \* 0\.55\)/, 'محور السعر لسه ممكن يبقى سالب');
+});
+
 test('المختبر: محرك الموديل في الريبو، بس مفيش ليه أي واجهة', () => {
   const lab = read('lab.js');
   assert.match(lab, /function pickModel\(/, 'اختيار الموديل اتشال من الكود');
