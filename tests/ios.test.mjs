@@ -116,3 +116,8 @@ test('مسافات: إيقاع واحد بين البلوكات في الرئي�
   assert.match(read('notes.html'), /\.section\{[^}]*margin:16px 4px 10px\}/);
   assert.match(read('notes.html'), /\.tiles\{display:flex;flex-direction:column;gap:12px;margin:16px 0 0\}/);
 });
+
+test('مسافات: سطر الكتابة في الدفتر مش بيطلّع زرار «أضف» بره الكارت', () => {
+  const notes = read('notes.html');
+  assert.match(notes, /\.hint\{font-size:12px;color:var\(--muted\); flex:1 1 auto; min-width:0; overflow:hidden/);
+});
