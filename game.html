@@ -96,6 +96,10 @@
     box-shadow:0 8px 22px rgba(212,175,55,.35); touch-action:none;
   }
   .punch:active{transform:scale(.94)}
+  .punch.dim{opacity:.42; box-shadow:none; filter:saturate(.5)}
+  .punch.ready{opacity:1; box-shadow:0 0 0 3px rgba(226,190,96,.25), 0 8px 22px rgba(212,175,55,.45)}
+  .pause-btn{position:absolute; top:8px; right:8px; left:auto; z-index:7}
+  .punch{z-index:8}
 
   /* مؤشر الميل + «Calibrate» */
   .tiltbox{position:absolute; top:8px; inset-inline-end:8px; display:flex; align-items:center; gap:8px}
@@ -192,11 +196,13 @@
     <div class="tilt-track" id="tiltTrack" aria-hidden="true" hidden><span class="tilt-dot" id="tiltDot"></span></div>
   </div>
 
+  <button class="mini pause-btn" id="btnPause" type="button">Pause</button>
+
   <div class="ctl">
     <button class="ctl-btn" id="btnLeft" type="button" aria-label="Left">‹</button>
     <button class="ctl-btn" id="btnRight" type="button" aria-label="Right">›</button>
   </div>
-  <button class="punch" id="btnPunch" type="button" hidden>Punch</button>
+  <button class="punch dim" id="btnPunch" type="button">Punch</button>
 
   <div class="overlay" id="overlay">
     <h2 id="ovTitle">Road Beast</h2>
@@ -205,6 +211,7 @@
     <div class="sub" id="ovSub" hidden></div>
     <div class="ov-actions">
       <button class="btn" id="ovBtn" type="button">Start</button>
+      <a class="btn ghost" id="ovExit" href="./" hidden>Exit</a>
       <button class="btn ghost" id="permBtn" type="button" hidden>Allow tilt</button>
       <p class="perm-note" id="permNote" hidden></p>
     </div>

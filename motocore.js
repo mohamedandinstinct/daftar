@@ -143,6 +143,30 @@
     return clamp((hillAt(num(s) + 6) - hillAt(num(s) - 6)) / 12 * 20, -1, 1);
   }
 
+
+  /* ---------- مقاسات وتصادم على الرسمة (v61) ----------
+     الأبعاد بالمتر، ونفس الأرقام اللي الرسمة بتستخدمها. */
+  var ROAD_HALF_M = 4.6;
+  var DIMS = {
+    sedan: { w: 1.92, l: 4.4 },
+    van:   { w: 2.15, l: 5.2 },
+    truck: { w: 2.70, l: 7.2 },
+    rival: { w: 0.95, l: 1.9 },
+    bike:  { w: 0.55, l: 1.9 }
+  };
+  function dimsOf(kind) { return DIMS[kind] || DIMS.sedan; }
+  /* التصادم على مقاس الرسمة: لمست الجسم = وقعت، عديت بجنبها = عديت */
+  function hits(playerX, objX, dz, kind, slackM) {
+    var d = dimsOf(kind);
+    var b = DIMS.bike;
+    /* مسامحة 5 سم على كل محور (مش 10): لمست = وقعت، 6 سم بعيد = عديت */
+    var slack = slackM === undefined ? 0.05 : num(slackM);
+    var halfW = (d.w + b.w) / 2 + slack;
+    var halfL = (d.l + b.l) / 2 + slack;
+    var dx = Math.abs(num(objX) - num(playerX)) * ROAD_HALF_M;
+    return dx < halfW && Math.abs(num(dz)) < halfL;
+  }
+
   root.iaMotoCore = {
     START_KMH: START_KMH, TOP_KMH: TOP_KMH,
     clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor,
@@ -150,6 +174,7 @@
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
     leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
-    hillAt: hillAt, gradeAt: gradeAt
+    hillAt: hillAt, gradeAt: gradeAt,
+    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits
   };
 })(typeof window !== 'undefined' ? window : globalThis);

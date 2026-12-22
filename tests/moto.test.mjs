@@ -150,9 +150,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v59'/);
-  assert.match(app, /var BUILD = 'daftar-v59'/);
-  assert.equal(version.cache, 'daftar-v59');
+  assert.match(sw, /var CACHE = 'daftar-v61'/);
+  assert.match(app, /var BUILD = 'daftar-v61'/);
+  assert.equal(version.cache, 'daftar-v61');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -213,4 +213,34 @@ test('فيزيق: الطريق بتلال ناعمة وميلها محدود', (
     assert.ok(Math.abs(C.hillAt(s + 0.5) - C.hillAt(s)) < 0.3, 'التلال فيها قفزة');
     assert.ok(Math.abs(C.gradeAt(s)) <= 1, 'الميل بره المدى');
   }
+});
+
+test('تصادم على مقاس الرسمة: سيدان 1.92م — اللمس بيوقع و6 سم بعيد بيعدي', () => {
+  const C = globalThis.iaMotoCore;
+  const halfW = (1.92 + 0.55) / 2;                 // 1.235 م من نص البايك لحد العربية
+  const lane = (m) => m / C.ROAD_HALF_M;           // متر → وحدة حارة
+  assert.ok(C.hits(0, lane(halfW - 0.01), 0, 'sedan'), 'لمس العربية لازم يوقع');
+  assert.ok(!C.hits(0, lane(halfW + 0.06), 0, 'sedan'), '6 سم بعيد لازم يعدي');
+  const halfL = (4.4 + 1.9) / 2;
+  assert.ok(C.hits(0, 0, halfL - 0.01, 'sedan'), 'قريب في الطول = تصادم');
+  assert.ok(!C.hits(0, 0, halfL + 0.06, 'sedan'), 'بعيد في الطول = مفيش تصادم');
+});
+
+test('تصادم على مقاس الرسمة: التريللا أعرض من السيدان', () => {
+  const C = globalThis.iaMotoCore;
+  const lane = (m) => m / C.ROAD_HALF_M;
+  // 1.45م: السيدان (حد 1.235) بيعدي، التريللا (حد 1.625) بتوقع
+  assert.ok(!C.hits(0, lane(1.45), 0, 'sedan'));
+  assert.ok(C.hits(0, lane(1.45), 0, 'truck'));
+  assert.ok(C.dimsOf('truck').w > C.dimsOf('sedan').w);
+  assert.ok(C.dimsOf('nope').w === C.dimsOf('sedan').w, 'نوع مش معروف = سيدان');
+});
+
+test('لعبة: زرار اللكمة ظاهر دايماً، والوقفة والخروج موجودين', () => {
+  assert.doesNotMatch(html, /id="btnPunch"[^>]*hidden/, 'اللكمة لسه بتختفي');
+  assert.match(html, /id="btnPause"/);
+  assert.match(html, /id="ovExit"[^>]*href="\.\/"/);
+  assert.match(js, /btnPunch\.hidden = false/);
+  assert.match(js, /classList\.toggle\('ready'/, 'اللكمة ملهاش حالة ظهور');
+  assert.match(js, /if \(state !== 'playing' && state !== 'crash'\) return;/, 'الوقفة مش بتشتغل وسط الوقعة');
 });

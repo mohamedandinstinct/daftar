@@ -26,6 +26,8 @@
   var btnLeft = document.getElementById('btnLeft');
   var btnRight = document.getElementById('btnRight');
   var btnPunch = document.getElementById('btnPunch');
+  var btnPause = document.getElementById('btnPause');
+  var ovExit = document.getElementById('ovExit');
   var btnCal = document.getElementById('btnCal');
   var btnPerm = document.getElementById('btnPerm');
   var tiltTrack = document.getElementById('tiltTrack');
@@ -100,15 +102,17 @@
     horizon = Math.round(H * 0.36);
     focal = Math.round(H * 0.55);
     skyGrad = ctx.createLinearGradient(0, 0, 0, horizon + 4);
-    skyGrad.addColorStop(0, '#15120d');
-    skyGrad.addColorStop(0.75, '#0b0b0c');
-    skyGrad.addColorStop(1, '#08080a');
+    skyGrad.addColorStop(0, '#5f9fd0');
+    skyGrad.addColorStop(0.55, '#a8d2e8');
+    skyGrad.addColorStop(0.86, '#dbe8e2');
+    skyGrad.addColorStop(1, '#f4e3b8');
     groundGrad = ctx.createLinearGradient(0, horizon, 0, H);
-    groundGrad.addColorStop(0, '#0a0a09');
-    groundGrad.addColorStop(1, '#111110');
+    groundGrad.addColorStop(0, '#6f8f62');
+    groundGrad.addColorStop(0.35, '#54763f');
+    groundGrad.addColorStop(1, '#3c5a2c');
     vignette = ctx.createRadialGradient(cx, H * 0.55, H * 0.22, cx, H * 0.55, H * 0.92);
     vignette.addColorStop(0, 'rgba(0,0,0,0)');
-    vignette.addColorStop(1, 'rgba(0,0,0,.55)');
+    vignette.addColorStop(1, 'rgba(0,0,0,.34)');
     draw();
   }
 
@@ -205,16 +209,16 @@
     ctx.fillRect(0, 0, W, horizon + 2);
 
     var g = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, H * 0.45);
-    g.addColorStop(0, 'rgba(226,190,96,.20)');
-    g.addColorStop(0.35, 'rgba(170,110,55,.09)');
+    g.addColorStop(0, 'rgba(255,248,214,.55)');
+    g.addColorStop(0.35, 'rgba(255,226,150,.20)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, horizon + 2);
 
     for (var st = 0; st < STARS.length; st++) {
       var s2 = STARS[st];
-      ctx.globalAlpha = (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.7 + s2.x * 30))) * 0.9;
-      ctx.fillStyle = '#f0e8d6';
+      ctx.globalAlpha = (0.10 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.7 + s2.x * 30))) * 0.7;
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(s2.x * W, s2.y * (horizon - 16), s2.r, s2.r);
     }
     ctx.globalAlpha = 1;
@@ -222,7 +226,7 @@
     for (var c = 0; c < CLOUDS.length; c++) {
       var cl = CLOUDS[c];
       var cxp = ((cl.x + distance / 9000) % 1) * W;
-      ctx.fillStyle = 'rgba(226,190,96,' + cl.a.toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.55, cl.a * 3.2).toFixed(3) + ')';
       ctx.beginPath();
       ctx.ellipse(cxp, cl.y * horizon, cl.w * W, Math.max(2, H * 0.011), 0, 0, Math.PI * 2);
       ctx.fill();
@@ -230,9 +234,9 @@
 
     var sunR = Math.max(10, H * 0.05);
     var sg = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
-    sg.addColorStop(0, 'rgba(255,238,186,.95)');
-    sg.addColorStop(0.55, 'rgba(226,190,96,.72)');
-    sg.addColorStop(1, 'rgba(226,190,96,0)');
+    sg.addColorStop(0, 'rgba(255,255,248,.98)');
+    sg.addColorStop(0.55, 'rgba(255,238,170,.85)');
+    sg.addColorStop(1, 'rgba(255,232,150,0)');
     ctx.fillStyle = sg;
     ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
 
@@ -240,17 +244,17 @@
       var b = SKYLINE[k];
       var bw = b.w * W, bh = b.h * H * 0.055;
       var bx = ((b.x + distance / 26000) % 1) * W;
-      ctx.fillStyle = 'rgba(15,14,17,.94)';
+      ctx.fillStyle = 'rgba(120,142,162,.62)';
       ctx.fillRect(bx, horizon - bh, bw, bh);
-      ctx.fillStyle = 'rgba(226,190,96,.12)';
+      ctx.fillStyle = 'rgba(255,255,255,.30)';
       ctx.fillRect(bx + bw * 0.32, horizon - bh * 0.72, Math.max(1, bw * 0.16), Math.max(1, bh * 0.10));
     }
 
     ctx.fillStyle = groundGrad;
     ctx.fillRect(0, horizon, W, H - horizon);
-    drawHills(distance * 0.55, 30, horizon + 2, '#12121a');
-    drawHills(distance * 1.15, 17, horizon + 3, '#0b0b0f');
-    ctx.fillStyle = 'rgba(226,190,96,.14)';
+    drawHills(distance * 0.55, 30, horizon + 2, '#7d9a80');
+    drawHills(distance * 1.15, 17, horizon + 3, '#4f7350');
+    ctx.fillStyle = 'rgba(255,255,255,.45)';
     ctx.fillRect(0, horizon - 1, W, 1.5);
 
     for (var i = SAMPLES - 1; i > 0; i--) {
@@ -259,19 +263,19 @@
       ctx.globalAlpha = fog;
       var seg = Math.floor((a.d + distance) / 7) % 2;
 
-      ctx.fillStyle = seg ? '#2b261d' : '#221e18';
+      ctx.fillStyle = seg ? '#63636a' : '#5a5a61';
       quad(bb.x - bb.w, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x - a.w, a.y);
 
-      ctx.fillStyle = seg ? '#5a4a1d' : '#221e17';
+      ctx.fillStyle = seg ? '#c9c2ae' : '#8f8877';
       var rw = bb.w * 0.085, rw2 = a.w * 0.085;
       quad(bb.x - bb.w, bb.y, bb.x - bb.w + rw, bb.y, a.x - a.w + rw2, a.y, a.x - a.w, a.y);
       quad(bb.x + bb.w - rw, bb.y, bb.x + bb.w, bb.y, a.x + a.w, a.y, a.x + a.w - rw2, a.y);
 
       if (seg) {
-        ctx.fillStyle = 'rgba(244,230,190,.62)';
-        quad(bb.x - bb.w * 0.020, bb.y, bb.x + bb.w * 0.020, bb.y, a.x + a.w * 0.020, a.y, a.x - a.w * 0.020, a.y);
+        ctx.fillStyle = 'rgba(252,250,242,.92)';
+        quad(bb.x - bb.w * 0.011, bb.y, bb.x + bb.w * 0.011, bb.y, a.x + a.w * 0.011, a.y, a.x - a.w * 0.011, a.y);
       }
-      ctx.fillStyle = 'rgba(226,190,96,.22)';
+      ctx.fillStyle = 'rgba(240,198,86,.9)';
       quad(bb.x - bb.w * 0.985, bb.y, bb.x - bb.w * 0.952, bb.y, a.x - a.w * 0.952, a.y, a.x - a.w * 0.985, a.y);
       quad(bb.x + bb.w * 0.952, bb.y, bb.x + bb.w * 0.985, bb.y, a.x + a.w * 0.985, a.y, a.x + a.w * 0.952, a.y);
 
@@ -283,9 +287,9 @@
         var px = a.x + side * a.w * 1.20;
         var ph = Math.max(2, a.s * 0.60);
         var pw = Math.max(1.2, a.s * 0.035);
-        ctx.fillStyle = 'rgba(18,16,14,.95)';
+        ctx.fillStyle = 'rgba(246,244,236,.95)';
         ctx.fillRect(px - pw, a.y - ph, pw * 2, ph);
-        ctx.fillStyle = 'rgba(226,190,96,.9)';
+        ctx.fillStyle = 'rgba(206,58,44,.95)';
         ctx.fillRect(px - pw, a.y - ph, pw * 2, Math.max(1, ph * 0.18));
       }
       var ti = Math.floor(wpos / 29);
@@ -294,7 +298,7 @@
         var tside = (ti % 4 === 0) ? -1 : 1;
         var tx = a.x + tside * a.w * 1.75;
         var th = Math.max(3, a.s * 2.3);
-        ctx.fillStyle = 'rgba(10,12,10,.92)';
+        ctx.fillStyle = 'rgba(38,64,40,.95)';
         ctx.beginPath();
         ctx.moveTo(tx, a.y - th);
         ctx.lineTo(tx - th * 0.30, a.y - th * 0.30);
@@ -308,9 +312,9 @@
 
     /* لمعة الأسفلت تحت الدراجة: بيدي إحساس إن الطريق مستمر لآخر الشاشة */
     var sheen = ctx.createLinearGradient(0, H * 0.62, 0, H);
-    sheen.addColorStop(0, 'rgba(226,190,96,0)');
-    sheen.addColorStop(0.45, 'rgba(226,190,96,.05)');
-    sheen.addColorStop(1, 'rgba(10,10,11,.55)');
+    sheen.addColorStop(0, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0.45, 'rgba(255,255,255,.05)');
+    sheen.addColorStop(1, 'rgba(18,20,22,.5)');
     ctx.fillStyle = sheen;
     ctx.fillRect(0, H * 0.62, W, H * 0.38);
   }
@@ -593,6 +597,7 @@
     if (cfg.sub) ovSub.textContent = cfg.sub;
     ovBtn.textContent = cfg.btn || 'Start';
     ovBtn.dataset.act = cfg.act || 'start';
+    if (ovExit) ovExit.hidden = !cfg.exit;
     if (cfg.perm) {
       permBtn.hidden = false;
       permNote.hidden = !cfg.permNote;
@@ -627,7 +632,9 @@
   function setPunch(v) {
     if (hudCache.punch === v) return;
     hudCache.punch = v;
-    btnPunch.hidden = !v;
+    btnPunch.hidden = false;                 // الزرار عمره ما بيختفي
+    btnPunch.classList.toggle('ready', !!v);
+    btnPunch.classList.toggle('dim', !v);
   }
 
   /* ---------- اللعب ---------- */
@@ -704,7 +711,7 @@
       if (o.kind === 'rival') o.lean = (o.x - playerX) * -0.8 + Math.sin(t * 2 + o.seed) * 0.2;
       var dz = o.z - distance;
       if (dz < -18) { objects.splice(i, 1); continue; }
-      if (graceT <= 0 && C.collides(playerX, o.x, dz)) { crash(); return; }
+      if (graceT <= 0 && C.hits(playerX, o.x, dz, o.kind === 'rival' ? 'rival' : (o.ctype || 'sedan'))) { crash(); return; }
       if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) reachable = true;
     }
     setPunch(reachable);
@@ -821,16 +828,17 @@
   }
 
   function pause() {
-    if (state !== 'playing') return;
+    if (state !== 'playing' && state !== 'crash') return;
     state = 'paused';
   if (window.iaRec) window.iaRec.event('state', {name: 'game-pause', data: {score: score}});
     stopLoop();
     window.iaGameNoGestures = false;
     showOverlay({
       title: 'Paused',
-      text: 'Back to the app? Resume where you left off.',
+      text: 'Stopped, not crashed. Resume, restart, or leave the game.',
       btn: 'Resume',
-      act: 'resume'
+      act: 'resume',
+      exit: true
     });
     draw(0);
   }
@@ -1127,6 +1135,11 @@
   /* ---------- الأحداث ---------- */
   bindHold(btnLeft, -1);
   bindHold(btnRight, 1);
+  if (btnPause) btnPause.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (state === 'playing' || state === 'crash') pause();
+    else if (state === 'paused') resume();
+  });
   btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(); });
   btnPunch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   btnCal.addEventListener('click', function (e) { e.preventDefault(); calibrate(false); });
