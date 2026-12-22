@@ -131,11 +131,14 @@ test('صفحة اللعبة: الميل بيطلب إذن من زرار، وال
 });
 
 test('صفحة اللعبة: الأسهم واللكمة و«اضبط» موجودين ومساحتهم 44', () => {
-  for (const id of ['btnLeft', 'btnRight', 'btnPunchL', 'btnPunchR', 'btnCal']) {
+  for (const id of ['stick', 'stickKnob', 'actionPad', 'btnCal']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'ناقص: ' + id);
   }
+  for (const act of ['punch-l', 'punch-r', 'kick-l', 'kick-r']) {
+    assert.match(html, new RegExp('data-act="' + act + '"'), 'ناقص: ' + act);
+  }
   assert.match(html, /\.ctl-btn\{[^}]*min-height:44px/s, 'الأسهم أصغر من 44');
-  assert.match(html, /\.pad\{[^}]*min-height:44px/s, 'أزرار اللعب أصغر من 44');
+  assert.match(html, /\.azone\{[^}]*min-height:44px/s, 'مناطق الضرب أصغر من 44');
   const mini = html.slice(html.indexOf('.mini{'), html.indexOf('}', html.indexOf('.mini{')));
   assert.match(mini, /min-height:44px/);
 });
@@ -148,9 +151,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v66'/);
-  assert.match(app, /var BUILD = 'daftar-v66'/);
-  assert.equal(version.cache, 'daftar-v66');
+  assert.match(sw, /var CACHE = 'daftar-v67'/);
+  assert.match(app, /var BUILD = 'daftar-v67'/);
+  assert.equal(version.cache, 'daftar-v67');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -243,17 +246,55 @@ test('لعبة: اللكمتين ظاهرين دايماً، والوقفة وا
   assert.match(js, /if \(state !== 'playing' && state !== 'crash'\) return;/, 'الوقفة مش بتشتغل وسط الوقعة');
 });
 
-test('لعبة: بنزين وفرامل ولكمتين، وسحب لتحت بيوقف', () => {
-  for (const id of ['btnGas', 'btnBrake', 'btnPunchL', 'btnPunchR']) {
-    assert.match(html, new RegExp('id="' + id + '"'), 'ناقص: ' + id);
-  }
-  const pad = html.slice(html.indexOf('.pad{'), html.indexOf('}', html.indexOf('.pad{')));
-  assert.match(pad, /min-height:44px/);
+test('لعبة: جويستيك وAction Pad بدل الأزرار الستة، وسحب لتحت بيوقف', () => {
+  assert.doesNotMatch(html, /id="btnGas"/, 'زرار البنزين لسه موجود');
+  assert.doesNotMatch(html, /id="btnLeft"/, 'سهم الشمال لسه موجود');
+  assert.match(html, /class="stick" id="stick"/);
+  assert.match(html, /class="actionpad" id="actionPad"/);
+  assert.match(html, /\.azone\{[^}]*min-height:44px/s, 'مناطق الضرب أصغر من 44');
   assert.match(js, /accel: gasOn \? 1 : 0\.8/, 'البنزين مش موصول بالفيزيق');
   assert.match(js, /brake: brakeOn \? 1 : 0/, 'الفرملة مش موصولة بالفيزيق');
-  assert.match(js, /punch\(-1\)/);
-  assert.match(js, /punch\(1\)/);
+  assert.match(js, /actFromZone/);
   assert.match(js, /dy > 70 && Math\.abs\(dy\) > Math\.abs\(dx\) \* 1\.6/, 'سحب الوقفة مش موجود');
+});
+
+test('فيزيق: الجويستيك بيحوّل الإزاحة لبنزين/فرامل/توجيه', () => {
+  const C = globalThis.iaMotoCore;
+  const idle = C.stickToDrive(0, 0, { max: 40, dead: 10 });
+  assert.deepEqual(idle, { throttle: 0, brake: 0, steer: 0 }, 'المنطقة الميتة مش شغالة');
+  const gas = C.stickToDrive(0, -40, { max: 40, dead: 10 });
+  assert.ok(gas.throttle > 0.95 && gas.brake === 0, 'فوق مش بنزين كامل');
+  const brk = C.stickToDrive(0, 40, { max: 40, dead: 10 });
+  assert.ok(brk.brake > 0.95 && brk.throttle === 0, 'تحت مش فرامل كاملة');
+  const right = C.stickToDrive(40, 0, { max: 40, dead: 10 });
+  assert.ok(right.steer > 0.9, 'يمين مش توجيه يمين');
+  const diag = C.stickToDrive(28, -28, { max: 40, dead: 10 });
+  assert.ok(diag.throttle > 0.5 && diag.steer > 0.5, 'الميل القطري مش شغال');
+});
+
+test('Action Pad: أربع مناطق، وكل واحدة فعلها', () => {
+  const C = globalThis.iaMotoCore;
+  assert.equal(C.padZone(0, -30), 'punch-r');
+  assert.equal(C.padZone(0, 30), 'kick-r');
+  assert.equal(C.padZone(-30, -30), 'punch-l');
+  assert.equal(C.padZone(-30, 30), 'kick-l');
+  assert.equal(C.padZone(2, 3), 'none');
+});
+
+test('الضربة بتمشي في ناحيتك أو على الخصم اللي عدّاك في النص', () => {
+  const C = globalThis.iaMotoCore;
+  assert.ok(C.strikeHitsSide(0, 0.4, 1), 'يمين على خصم يمين');
+  assert.ok(!C.strikeHitsSide(0, 0.4, -1), 'شمال على خصم يمين لازم تفوت');
+  assert.ok(C.strikeHitsSide(0, 0.0, 1), 'الخصم اللي في النص ينضرب من اليمين');
+  assert.ok(C.strikeHitsSide(0, 0.0, -1), 'الخصم اللي في النص ينضرب من الشمال');
+  assert.ok(C.strikeHitsSide(0, 0.4, 0), 'الضربة التلقائية بتاخد أي ناحية');
+});
+
+test('الرفس: مدى أقصر من اللكمة', () => {
+  const C = globalThis.iaMotoCore;
+  assert.ok(C.inKickReach(0, 0.2, 3.0));
+  assert.ok(!C.inKickReach(0, 0.2, 6.0), 'الرفس بيوصل لمسافة اللكمة');
+  assert.ok(C.inPunchReach(0, 0.2, 6.0), 'اللكمة مداها قصير');
 });
 
 test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
@@ -265,9 +306,9 @@ test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
 
 test('الميل شغال = الأسهم بتختفي، ومقفول = بتظهر، والخيار جوه الكالبريت', () => {
   assert.match(html, /id="btnTiltToggle"/);
-  assert.match(html, /class="pads pads-l"/);
+  assert.match(html, /class="actionpad" id="actionPad"/);
   assert.match(js, /var useTilt = tiltEnabled && tiltOn;/);
-  assert.match(js, /btnLeft\.hidden = useTilt/);
+  assert.match(js, /if \(!useTilt\) touchSteer = 0;/);
   assert.match(js, /TILT_ON_KEY/);
   assert.match(js, /if \(!tiltEnabled\) return;/, 'الميل المقفول لسه بيحرّك الدراجة');
   assert.match(js, /if \(tiltEnabled && !tiltOn\) askTilt\(\);/, 'مفيش طريقة ترجّع الميل لو قفله');

@@ -174,14 +174,51 @@
     return d < 0 ? -1 : 1;
   }
 
+  /* Virtual Joystick: إزاحة القبضة → بنزين/فرامل/توجيه */
+  function stickToDrive(dx, dy, o) {
+    var i = o || {};
+    var max = i.max === undefined ? 40 : num(i.max);
+    var dead = i.dead === undefined ? 10 : num(i.dead);
+    var x = num(dx), y = num(dy);
+    var d = Math.sqrt(x * x + y * y);
+    if (d < dead || max <= 0) return { throttle: 0, brake: 0, steer: 0 };
+    var k = Math.min(1, d / max);
+    var throttle = y < 0 ? Math.min(1, (-y / d) * k) : 0;
+    var brake = y > 0 ? Math.min(1, (y / d) * k) : 0;
+    var steer = Math.max(-1, Math.min(1, (x / d) * k * 1.15));
+    return { throttle: throttle, brake: brake, steer: steer };
+  }
+
+  /* Action Pad: اتجاه اللمسة → فعل (فوق = لكم، تحت = رفس، يمين/شمال = الإيد/الرجل) */
+  function padZone(dx, dy, dead) {
+    var x = num(dx), y = num(dy);
+    var dz = dead === undefined ? 10 : num(dead);
+    if (Math.sqrt(x * x + y * y) < dz) return 'none';
+    var right = x >= 0, top = y < 0;
+    return top ? (right ? 'punch-r' : 'punch-l') : (right ? 'kick-r' : 'kick-l');
+  }
+
+  /* اللكمة/الرفسة بتمشي لو الخصم في ناحيتك أو عدّاك في النص */
+  function strikeHitsSide(playerX, objX, side) {
+    var s = sideOf(playerX, objX);
+    var sd = num(side);
+    return sd === 0 || s === 0 || s === sd;
+  }
+
+  /* الرفس: مدى أقصر من اللكمة */
+  function inKickReach(playerX, objX, dz) {
+    return Math.abs(num(objX) - num(playerX)) < 0.5 && num(dz) > -1.5 && num(dz) < 3.6;
+  }
+
   root.iaMotoCore = {
     START_KMH: START_KMH, TOP_KMH: TOP_KMH,
-    clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor,
+    clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor, strikeHitsSide: strikeHitsSide,
     speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
     leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
     hillAt: hillAt, gradeAt: gradeAt,
-    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf
+    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf,
+    stickToDrive: stickToDrive, padZone: padZone, inKickReach: inKickReach
   };
 })(typeof window !== 'undefined' ? window : globalThis);

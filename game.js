@@ -23,14 +23,10 @@
   var permNote = document.getElementById('permNote');
   var tiltBox = document.getElementById('tiltBox');
   var tiltDot = document.getElementById('tiltDot');
-  var btnLeft = document.getElementById('btnLeft');
-  var btnRight = document.getElementById('btnRight');
-  var btnPunch = document.getElementById('btnPunch');
   var btnPause = document.getElementById('btnPause');
-  var btnGas = document.getElementById('btnGas');
-  var btnBrake = document.getElementById('btnBrake');
-  var btnPunchL = document.getElementById('btnPunchL');
-  var btnPunchR = document.getElementById('btnPunchR');
+  var stickEl = document.getElementById('stick');
+  var knobEl = document.getElementById('stickKnob');
+  var actionPad = document.getElementById('actionPad');
   var ovExit = document.getElementById('ovExit');
   var btnCal = document.getElementById('btnCal');
   var btnTiltToggle = document.getElementById('btnTiltToggle');
@@ -70,6 +66,9 @@
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
   var gasOn = false, brakeOn = false;     // البنزين والفرامل (مضغوطين باستمرار)
   var punchCdL = 0, punchCdR = 0, punchDir = 1;
+  var kickCdL = 0, kickCdR = 0, kickT = 0, kicks = 0;
+  /* scoreOf بتحسب 150 لكل خصم، والرفسة بـ100: كل رفسة بتنقص 50 */
+  function recalcScore() { score = C.scoreOf(distance, knockouts) - 50 * kicks; }
   var popups = [];
   var t = 0, lastTs = 0, rafId = null, running = false;
   var frames = 0, fpsT = 0, fps = 0;
@@ -661,10 +660,10 @@
     var key = (l ? 'L' : '') + (r ? 'R' : '');
     if (hudCache.punch === key) return;
     hudCache.punch = key;
-    if (btnPunch) btnPunch.hidden = true;    // الزرار القديم اتشال، بقى فيه اتنين
-    [btnPunchL, btnPunchR].forEach(function (b) { if (b) b.hidden = false; });
-    if (btnPunchL) { btnPunchL.classList.toggle('ready', !!l); btnPunchL.classList.toggle('dim', !l); }
-    if (btnPunchR) { btnPunchR.classList.toggle('ready', !!r); btnPunchR.classList.toggle('dim', !r); }
+    if (!actionPad) return;
+    var zl = actionPad.querySelector('.z-tl'), zr = actionPad.querySelector('.z-tr');
+    if (zl) zl.classList.toggle('ready', !!l);
+    if (zr) zr.classList.toggle('ready', !!r);
   }
 
   /* ---------- اللعب ---------- */
@@ -695,6 +694,9 @@
     t += dt;
     punchCd = Math.max(0, punchCd - dt);
     punchCdL = Math.max(0, punchCdL - dt);
+    kickCdL = Math.max(0, kickCdL - dt);
+    kickCdR = Math.max(0, kickCdR - dt);
+    kickT = Math.max(0, kickT - dt);
     punchCdR = Math.max(0, punchCdR - dt);
     punchT = Math.max(0, punchT - dt);
     wheel += (speedKmh / 3.6) / 0.33 * dt;
@@ -725,7 +727,7 @@
     susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
     distance += (speedKmh / 3.6) * dt;
-    score = C.scoreOf(distance, knockouts);
+    recalcScore();
 
     if (off && Math.random() < 0.55) {
       spawnPart(cx + playerX * W * 0.10, H - 34, (Math.random() - 0.5) * 70, -70 - Math.random() * 90, 0.55, 'rgba(150,120,70,.7)', 2 + Math.random() * 3, 240);
@@ -794,34 +796,44 @@
     if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
   }
 
-  /* side: -1 شمال، 1 يمين، 0 = أقرب خصم في أي ناحية (زي الأول) */
-  function punch(side) {
+  function punch(side) { strike('punch', side === undefined ? 0 : side); }
+
+  /* kind: 'punch' (150 نقطة، مدى أطول) أو 'kick' (100 نقطة، مدى أقصر)
+     side: -1 شمال، 1 يمين، 0 = أقرب خصم في أي ناحية */
+  function strike(kind, side) {
     if (state !== 'playing') return;
+    var isKick = kind === 'kick';
     var sd = side === -1 ? -1 : (side === 1 ? 1 : 0);
-    if (sd === -1 && punchCdL > 0) return;
-    if (sd === 1 && punchCdR > 0) return;
+    var cdL = isKick ? kickCdL : punchCdL, cdR = isKick ? kickCdR : punchCdR;
+    if (sd === -1 && cdL > 0) return;
+    if (sd === 1 && cdR > 0) return;
     if (sd === 0 && punchCd > 0) return;
-    if (sd === -1) punchCdL = 0.45; else if (sd === 1) punchCdR = 0.45; else punchCd = 0.45;
-    punchT = 0.3;
+    if (sd === -1) { if (isKick) kickCdL = 0.45; else punchCdL = 0.45; }
+    else if (sd === 1) { if (isKick) kickCdR = 0.45; else punchCdR = 0.45; }
+    else punchCd = 0.45;
+    punchT = isKick ? 0.26 : 0.3;
+    kickT = isKick ? 0.26 : 0;
     var pick = null, pickDz = 1e9;
     for (var i = 0; i < objects.length; i++) {
       var o = objects[i];
       if (o.kind !== 'rival' || o.state !== 'ride') continue;
       var dz = o.z - distance;
-      if (!C.inPunchReach(playerX, o.x, dz)) continue;
-      if (sd !== 0 && C.sideOf(playerX, o.x) !== sd) continue;   // الناحية الغلط = ضربة فاضية
+      if (!(isKick ? C.inKickReach(playerX, o.x, dz) : C.inPunchReach(playerX, o.x, dz))) continue;
+      if (!C.strikeHitsSide(playerX, o.x, sd)) continue;   // الناحية الغلط = ضربة فاضية
       if (Math.abs(dz) < pickDz) { pickDz = Math.abs(dz); pick = o; }
     }
     if (sd === 0 && pick) sd = C.sideOf(playerX, pick.x) || 1;
     punchDir = sd || 1;
     if (!pick) return;
+    var gain = isKick ? 100 : 150;
     pick.state = 'hit';
     pick.hitT = 0;
     pick.hitDir = pick.x < playerX ? -1 : 1;
     knockouts++;
-    score = C.scoreOf(distance, knockouts);
+    if (isKick) kicks++;
+    recalcScore();
     var pp = project(Math.max(8, pick.z - distance), pick.x);
-    popups.push({ text: '+150', x: pp.x, y: pp.y - 24, life: 1.1 });
+    popups.push({ text: '+' + gain, x: pp.x, y: pp.y - 24, life: 1.1 });
     for (var s = 0; s < 14; s++) {
       spawnPart(pp.x, pp.y - 10, (Math.random() - 0.5) * 240, -90 - Math.random() * 170,
         0.35 + Math.random() * 0.3, 'rgba(255,214,120,.95)', 1.5 + Math.random() * 2.5, 420);
@@ -829,7 +841,7 @@
     flash = 0.2;
     paintHud(true);
     setPunch(false);
-    toast('Punch! +150', 1200);
+    toast((isKick ? 'Kick! +' : 'Punch! +') + gain, 1200);
   }
 
   function koText(n) {
@@ -1006,8 +1018,8 @@
   try { tiltEnabled = localStorage.getItem(TILT_ON_KEY) !== '0'; } catch (e) { tiltEnabled = true; }
   function applyTiltMode() {
     var useTilt = tiltEnabled && tiltOn;
-    if (btnLeft) btnLeft.hidden = useTilt;
-    if (btnRight) btnRight.hidden = useTilt;
+    /* مفيش أسهم خلاص: الجويستيك بيوجّه لما الميل مقفول */
+    if (!useTilt) touchSteer = 0;
     if (btnTiltToggle) {
       btnTiltToggle.hidden = false;
       btnTiltToggle.textContent = !tiltEnabled ? 'Tilt: off'
@@ -1054,7 +1066,7 @@
     attachOrient();
     if (!silent) toast('Tilt is on - lean your phone', 1400);
     setTimeout(function () {
-      if (!tiltSeen) noTilt('Your phone is not sending tilt - tap "Allow tilt" again, or use the arrows');
+      if (!tiltSeen) noTilt('Your phone is not sending tilt - tap "Allow tilt" again, or drag the joystick');
     }, 1800);
   }
   function noTilt(msg) {
@@ -1082,15 +1094,15 @@
     tiltAsking = true;
     var p;
     try { p = DeviceOrientationEvent.requestPermission(); }
-    catch (e) { tiltAsking = false; noTilt('No tilt on this device - use the arrows'); return; }
+    catch (e) { tiltAsking = false; noTilt('No tilt on this device - drag the joystick'); return; }
     Promise.resolve(p).then(function (res) {
       tiltAsking = false;
       if (res === 'granted') { enableTilt(true); return; }
       if (res === 'denied') markPerm('denied');
-      noTilt('Tilt permission is off - tap "Allow tilt" again, or use the arrows');
+      noTilt('Tilt permission is off - tap "Allow tilt" again, or drag the joystick');
     }).catch(function () {
       tiltAsking = false;
-      noTilt('Tilt permission is off - tap "Allow tilt" again, or use the arrows');
+      noTilt('Tilt permission is off - tap "Allow tilt" again, or drag the joystick');
     });
   }
   /* بنلقط أول ضغطة في اللعبة عشان الإذن يرجع بهدوء من غير ما نسأل لو متسجل */
@@ -1111,7 +1123,7 @@
   function calibrate(silent) {
     var key = String(screenAngle());
     if (!tiltOn || tiltRaw === null) {
-      if (!silent) toast('No tilt - use the arrows');
+      if (!silent) toast('No tilt - drag the joystick');
       return;
     }
     neutralByAngle[key] = tiltRaw;
@@ -1126,7 +1138,7 @@
   function setTouch(dir, on) {
     if (dir < 0) touchL = on ? 1 : 0; else touchR = on ? 1 : 0;
     touchSteer = touchR - touchL;
-    (dir < 0 ? btnLeft : btnRight).classList.toggle('on', !!on);
+    /* مفيش أزرار أسهم — التوجيه من الجويستيك أو الميل */
   }
   function bindHold(el, dir) {
     el.addEventListener('pointerdown', function (e) {
@@ -1198,13 +1210,11 @@
       btn: 'Start',
       act: 'start',
       perm: needPerm,
-      permNote: needPerm ? 'The game reads your phone tilt to steer. If you would rather not, the arrows below work without it.' : ''
+      permNote: needPerm ? 'The game reads your phone tilt to steer. If you would rather not, the joystick on the left steers without any permission.' : ''
     });
   }
 
   /* ---------- الأحداث ---------- */
-  bindHold(btnLeft, -1);
-  bindHold(btnRight, 1);
   if (btnTiltToggle) btnTiltToggle.addEventListener('click', function (e) {
     e.preventDefault();
     tiltEnabled = !tiltEnabled;
@@ -1212,32 +1222,71 @@
     if (tiltEnabled && !tiltOn) askTilt();     // الضغطة نفسها بترجّع الإذن
     applyTiltMode();
     syncTiltUI();
-    toast(tiltEnabled ? 'Tilt on - arrows hidden' : 'Tilt off - use the arrows', 1700);
+    toast(tiltEnabled ? 'Tilt on - lean the phone, joystick for gas' : 'Tilt off - joystick steers', 1700);
   });
   if (btnPause) btnPause.addEventListener('click', function (e) {
     e.preventDefault();
     if (state === 'playing' || state === 'crash') pause();
     else if (state === 'paused') resume();
   });
-  if (btnPunchL) btnPunchL.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(-1); });
-  if (btnPunchR) btnPunchR.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(1); });
-  function bindPad(el, down, up) {
-    if (!el) return;
-    el.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      el.classList.add('on');
-      down();
-    });
-    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
-      el.addEventListener(ev, function () { el.classList.remove('on'); up(); });
-    });
-    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  /* ---------- Virtual Joystick ---------- */
+  var stickPointer = null;
+  function stickMove(e) {
+    if (!stickEl) return;
+    var r = stickEl.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2);
+    var dy = e.clientY - (r.top + r.height / 2);
+    var m = Math.sqrt(dx * dx + dy * dy), cap = 28;   // 28 = الكنوب (52px) يفضل جوه الدايرة (112px)
+    var kx = m > cap ? dx / m * cap : dx;
+    var ky = m > cap ? dy / m * cap : dy;
+    if (knobEl) knobEl.style.transform = 'translate(' + kx.toFixed(1) + 'px,' + ky.toFixed(1) + 'px)';
+    var d = C.stickToDrive(dx, dy, { max: cap, dead: 8 });
+    gasOn = d.throttle > 0.15;
+    brakeOn = d.brake > 0.15;
+    var useTilt = tiltEnabled && tiltOn;
+    touchSteer = useTilt ? 0 : d.steer;
   }
-  bindPad(btnGas, function () { gasOn = true; }, function () { gasOn = false; });
-  bindPad(btnBrake, function () { brakeOn = true; }, function () { brakeOn = false; });
-  if (btnPunch) btnPunch.addEventListener('pointerdown', function (e) { e.preventDefault(); punch(0); });
-  if (btnPunch) btnPunch.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function stickRelease() {
+    stickPointer = null;
+    gasOn = false;
+    brakeOn = false;
+    touchSteer = 0;
+    if (knobEl) knobEl.style.transform = 'translate(0,0)';
+  }
+  if (stickEl) {
+    stickEl.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      stickPointer = e.pointerId;
+      try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+      armTilt();
+      stickMove(e);
+    });
+    stickEl.addEventListener('pointermove', function (e) { if (stickPointer === e.pointerId) stickMove(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+      stickEl.addEventListener(ev, function (e) { if (stickPointer === e.pointerId) stickRelease(); });
+    });
+    stickEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  /* ---------- Action Pad: كل منطقة بتضرب لحظة اللمس ---------- */
+  function actFromZone(name) {
+    if (name === 'punch-l') strike('punch', -1);
+    else if (name === 'punch-r') strike('punch', 1);
+    else if (name === 'kick-l') strike('kick', -1);
+    else if (name === 'kick-r') strike('kick', 1);
+  }
+  if (actionPad) {
+    actionPad.addEventListener('pointerdown', function (e) {
+      var z = e.target && e.target.closest ? e.target.closest('.azone') : null;
+      if (!z) return;
+      e.preventDefault();
+      armTilt();
+      z.classList.add('on');
+      actFromZone(z.getAttribute('data-act'));
+      setTimeout(function () { z.classList.remove('on'); }, 140);
+    });
+    actionPad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
   btnCal.addEventListener('click', function (e) { e.preventDefault(); calibrate(false); });
   permBtn.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
   btnPerm.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
@@ -1309,8 +1358,11 @@
   window.iaMoto = {
     start: startRun, pause: pause, resume: resume, calibrate: calibrate,
     punch: function (side) { punch(side === undefined ? 0 : side); },
+    strike: function (kind, side) { strike(kind || 'punch', side === undefined ? 0 : side); },
     gas: function (v) { gasOn = !!v; },
     brake: function (v) { brakeOn = !!v; },
+    stick: function (dx, dy) { stickMove({ clientX: stickEl.getBoundingClientRect().left + stickEl.getBoundingClientRect().width / 2 + (Number(dx) || 0), clientY: stickEl.getBoundingClientRect().top + stickEl.getBoundingClientRect().height / 2 + (Number(dy) || 0) }); },
+    stickRelease: function () { stickRelease(); },
     steer: function (v) { touchSteer = C.clamp(Number(v) || 0, -1, 1); },
     tilt: function (v) {
       tiltRaw = Number(v);
@@ -1332,10 +1384,17 @@
         helmet: '#e2be60', state: 'ride', seed: 1, hitT: 0, hitDir: 1
       });
     },
+    /* خطّاف قياس: حدود البايك المرسومة بالسنتيمتر على الشاشة */
+    bikeBox: function () {
+      var p = project(0, playerX);
+      var h = C.clamp(H * 0.31, 108, 236), w = h * 0.60;
+      return { left: Math.round(p.x - w * 0.62), right: Math.round(p.x + w * 0.62),
+               top: Math.round(H - 8 - h), bottom: Math.round(H - 8), w: Math.round(w), h: Math.round(h) };
+    },
     stats: function () {
       return {
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
-        hearts: hearts, score: score, objects: objects.length, fps: fps,
+        hearts: hearts, score: score, objects: objects.length, fps: fps, knockouts: knockouts,
         tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
         playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2))
       };
