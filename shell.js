@@ -377,6 +377,7 @@
 
   function openPanel(){
     if (typeof paintRec === 'function') paintRec();
+    document.dispatchEvent(new Event('ia:panel'));
     if (sheetOpen()) closeSheet();
     panel.classList.add('open');
     void panel.offsetWidth;          // نفس الحكاية: الحالة المقفولة تتحسب قبل الحركة
@@ -386,6 +387,7 @@
     load();
   }
   function closePanel(){
+    document.dispatchEvent(new Event('ia:panel'));
     panel.classList.remove('in');
     panel.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';

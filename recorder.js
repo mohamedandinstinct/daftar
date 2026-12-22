@@ -13,6 +13,7 @@
   var lastInput = null;    // آخر حدث كتابة (عشان ندمج الكتابة المتتابعة)
   var lastToast = '', lastToastAt = 0;
   var observer = null;
+  var scrollQueued = false;
 
   /* ---------- دوال صافية ---------- */
 
@@ -196,6 +197,8 @@
       persist(true);
     });
     root.addEventListener('pagehide', function(){ persist(true); });
+    root.addEventListener('scroll', onScroll, {passive: true});
+    document.addEventListener('ia:panel', syncPill);
     if (document.body) watchMessages();
     else document.addEventListener('DOMContentLoaded', watchMessages, {once: true});
   }
@@ -214,7 +217,7 @@
       el.style.cssText = 'position:fixed;z-index:118;left:12px;top:calc(env(safe-area-inset-top) + 62px);'
         + 'min-height:32px;padding:4px 11px;border-radius:999px;font:inherit;font-size:11.5px;font-weight:700;'
         + 'background:rgba(224,120,106,.16);border:1px solid rgba(224,120,106,.5);color:#f0b7ae;'
-        + 'display:inline-flex;align-items:center;gap:6px;line-height:1';
+        + 'display:inline-flex;align-items:center;gap:6px;line-height:1;transition:opacity .15s ease';
       el.addEventListener('click', function(){
         if (root.iaShell && root.iaShell.openPanel) { root.iaShell.openPanel(); return; }
         toggle();
@@ -222,6 +225,26 @@
       document.body.appendChild(el);
     }
     el.textContent = '● بيسجل · ' + count();
+    syncPill();
+  }
+
+  // المؤشر بيختفي أول ما تسكرول أو تفتح الدرج، عشان مايغطيش محتوى على شاشة صغيرة
+  function syncPill(){
+    var el = document.getElementById('iaRecPill');
+    if (!el) return;
+    var y = root.pageYOffset || (document.documentElement && document.documentElement.scrollTop) || 0;
+    var panel = document.getElementById('iaPanel');
+    var hide = y > 8 || !!(panel && panel.classList && panel.classList.contains('open'));
+    el.style.opacity = hide ? '0' : '1';
+    el.style.pointerEvents = hide ? 'none' : 'auto';
+  }
+  function onScroll(){
+    if (scrollQueued) return;
+    scrollQueued = true;
+    (root.requestAnimationFrame || function(f){ return setTimeout(f, 60); })(function(){
+      scrollQueued = false;
+      syncPill();
+    });
   }
 
   function notify(){
@@ -294,9 +317,9 @@
     };
     var json = JSON.stringify(payload, null, 1);
     var head = 'جلسة تجربة · ' + new Date(s.startedAt).toLocaleString('ar-EG')
-      + '\nالمدة: ' + fmt(end - s.startedAt)
-      + '\nالشاشة: ' + s.w + 'x' + s.h + ' · dpr ' + s.dpr
-      + '\nالجهاز: ' + s.ua
+      + '\nالمدة (duration): ' + fmt(end - s.startedAt)
+      + '\nالشاشة (screen): ' + s.w + 'x' + s.h + ' · dpr ' + s.dpr
+      + '\nالجهاز (UA): ' + s.ua
       + '\nالأحداث: ' + evs.length + ' · ' + JSON.stringify(payload.counts)
       + '\n\n';
     var txtBody = head + payload.lines.join('\n');

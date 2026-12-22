@@ -71,9 +71,9 @@ test('كل الصفحات فيها السجل قبل باقي السكربتات
 
 test('الكاش فيه recorder.js والنسخة متطابقة', () => {
   assert.match(sw, /'recorder\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v45'/);
-  assert.equal(version.cache, 'daftar-v45');
-  assert.match(read('app.js'), /var BUILD = 'daftar-v45'/);
+  assert.match(sw, /var CACHE = 'daftar-v46'/);
+  assert.equal(version.cache, 'daftar-v46');
+  assert.match(read('app.js'), /var BUILD = 'daftar-v46'/);
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {
@@ -99,4 +99,19 @@ test('الجلسة بتفضل بين الصفحات (تخزين واحد)', () =
   assert.equal(typeof rec.start, 'function');
   assert.equal(typeof rec.stop, 'function');
   assert.equal(typeof rec.share, 'function');
+});
+
+test('سطور رأس الملف مكتوبة بلابل واضحة', () => {
+  const src = read('recorder.js');
+  assert.match(src, /الشاشة \(screen\)/);
+  assert.match(src, /الجهاز \(UA\)/);
+  assert.match(src, /المدة \(duration\)/);
+});
+
+test('مؤشر التسجيل بيختفي مع السكرول أو لما الدرج يفتح', () => {
+  const src = read('recorder.js');
+  assert.match(src, /function syncPill\(\)/);
+  assert.match(src, /pageYOffset/);
+  assert.match(src, /addEventListener\('scroll', onScroll, \{passive: true\}\)/);
+  assert.match(read('shell.js'), /dispatchEvent\(new Event\('ia:panel'\)\)/);
 });
