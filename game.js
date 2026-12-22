@@ -248,22 +248,24 @@
       ctx.fillRect(pp.x, pp.y, sz, sz * 0.7);
     }
 
-    /* الجاردريل على الشمال: أعمدة + شريط معدني */
+    /* الجاردريل على الشمال: شريطين معدنيين رفيعين + أعمدة رفيعة.
+       سماكة الشريط والعمود متقفولة في مساحة الشاشة — قبل كده كانت بتكبر
+       مع القرب لحد ما تبقى كتل رمادية كبيرة على الطريق */
     for (z = 6; z < 170; z += 8) {
-      var b0 = project(z, -1.10), b1 = project(z + 8, -1.10);
-      var th = Math.max(1.6, b0.s * 2.6);
+      var b0 = project(z, -1.10), b1 = project(z + 8.6, -1.10);
       var fog2 = C.clamp(1 - (z - 18) / 160, 0.05, 1);
+      var th = C.clamp(b0.s * 1.2, 1.1, 3.0);
+      var ph0 = C.clamp(b0.s * 0.70, 2.0, 11);
+      var ph1 = C.clamp(b1.s * 0.70, 2.0, 11);
       ctx.globalAlpha = fog2;
-      var ph = Math.max(2, b0.s * 0.9);
-      ctx.fillStyle = '#6a6961';
-      ctx.fillRect(b0.x - th * 0.35, b0.y - ph, th * 0.7, ph);
-      ctx.fillStyle = '#c9c8bf';
-      ctx.beginPath();
-      ctx.moveTo(b0.x, b0.y - ph * 0.82); ctx.lineTo(b1.x, b1.y - ph * 0.82);
-      ctx.lineTo(b1.x, b1.y - ph * 0.34); ctx.lineTo(b0.x, b0.y - ph * 0.34);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(60,60,54,.45)';
-      ctx.fillRect(b0.x, b0.y - ph * 0.44, Math.max(1, th * 0.5), Math.max(1, ph * 0.12));
+      /* العمود */
+      ctx.fillStyle = '#77766d';
+      ctx.fillRect(b0.x - th * 0.45, b0.y - ph0, th * 0.9, ph0);
+      /* الشريطين */
+      ctx.fillStyle = '#d3d1c6';
+      quad(b0.x, b0.y - ph0 * 0.92, b0.x + th, b0.y - ph0 * 0.92, b1.x + th, b1.y - ph1 * 0.92, b1.x, b1.y - ph1 * 0.92);
+      ctx.fillStyle = '#b3b1a6';
+      quad(b0.x, b0.y - ph0 * 0.56, b0.x + th, b0.y - ph0 * 0.56, b1.x + th, b1.y - ph1 * 0.56, b1.x, b1.y - ph1 * 0.56);
     }
     ctx.globalAlpha = 1;
   }
@@ -380,6 +382,19 @@
         ctx.globalAlpha = fog;
       }
 
+      /* كتف ترابي على الجانبين — عرضه في مساحة الشاشة نفسه، مش إسقاط لنقطة
+         تانية، عشان ما يطلعش حيطة ولا يغطي حاجة بعيدة */
+      var dwB = Math.min(bb.w * 0.30, W * 0.04), dwA = Math.min(a.w * 0.30, W * 0.04);
+      if (dwB > 0.5 || dwA > 0.5) {
+        ctx.fillStyle = seg ? '#8a6a44' : '#7f6240';
+        quad(bb.x - bb.w - dwB, bb.y, bb.x - bb.w, bb.y, a.x - a.w, a.y, a.x - a.w - dwA, a.y);
+        quad(bb.x + bb.w, bb.y, bb.x + bb.w + dwB, bb.y, a.x + a.w + dwA, a.y, a.x + a.w, a.y);
+        /* خط غامق على الحرف الخارجي بيدي عمق للكتف */
+        ctx.fillStyle = 'rgba(74,54,34,.35)';
+        quad(bb.x - bb.w - dwB, bb.y, bb.x - bb.w - dwB * 0.82, bb.y, a.x - a.w - dwA * 0.82, a.y, a.x - a.w - dwA, a.y);
+        quad(bb.x + bb.w + dwB * 0.82, bb.y, bb.x + bb.w + dwB, bb.y, a.x + a.w + dwA, a.y, a.x + a.w + dwA * 0.82, a.y);
+      }
+
       ctx.fillStyle = seg ? '#c9c2ae' : '#8f8877';
       var rw = bb.w * 0.085, rw2 = a.w * 0.085;
       quad(bb.x - bb.w, bb.y, bb.x - bb.w + rw, bb.y, a.x - a.w + rw2, a.y, a.x - a.w, a.y);
@@ -398,9 +413,9 @@
       var frac = wpos / 13 - pi;
       if (frac < 0.30 && a.d < 158) {
         var side = (pi % 2) ? 1 : -1;
-        var px = a.x + side * a.w * 1.20;
-        var ph = Math.max(2, a.s * 0.60);
-        var pw = Math.max(1.2, a.s * 0.035);
+        var px = a.x + side * a.w * 1.10;
+        var ph = Math.min(Math.max(2, a.s * 0.60), H * 0.05);
+        var pw = C.clamp(a.s * 0.035, 1.2, 3.2);
         ctx.fillStyle = 'rgba(246,244,236,.95)';
         ctx.fillRect(px - pw, a.y - ph, pw * 2, ph);
         ctx.fillStyle = 'rgba(206,58,44,.95)';
@@ -467,7 +482,7 @@
   /* الدراجة بتاعتك: من ورا، في نص تحت الشاشة، بتميل مع التوجيه */
   function drawPlayer() {
     var p = project(0, playerX);
-    var h = C.clamp(H * 0.21, 96, 168);
+    var h = C.clamp(H * 0.21, 78, 168);
     var crashed = state === 'crash';
     var tumble = crashed ? 1 - C.clamp(crashT / CRASH_T, 0, 1) : 0;
     tumble = tumble * 0.75;
@@ -1410,7 +1425,7 @@
     /* خطّاف قياس: حدود البايك المرسومة بالسنتيمتر على الشاشة */
     bikeBox: function () {
       var p = project(0, playerX);
-      var h = C.clamp(H * 0.21, 96, 168), w = h * 0.60;
+      var h = C.clamp(H * 0.21, 78, 168), w = h * 0.60;
       return { left: Math.round(p.x - w * 0.62), right: Math.round(p.x + w * 0.62),
                top: Math.round(H - 8 - LIFT - h), bottom: Math.round(H - 8 - LIFT), w: Math.round(w), h: Math.round(h) };
     },

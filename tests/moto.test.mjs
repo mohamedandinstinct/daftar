@@ -151,9 +151,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v74'/);
-  assert.match(app, /var BUILD = 'daftar-v74'/);
-  assert.equal(version.cache, 'daftar-v74');
+  assert.match(sw, /var CACHE = 'daftar-v75'/);
+  assert.match(app, /var BUILD = 'daftar-v75'/);
+  assert.equal(version.cache, 'daftar-v75');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -260,7 +260,8 @@ test('لعبة: جويستيك وAction Pad بدل الأزرار الستة، �
 });
 
 test('v70: كاميرا أهدى + باد مش لازق + جويستيك فلوتينج', () => {
-  assert.match(js, /var h = C\.clamp\(H \* 0\.21, 96, 168\)/, 'حجم الراكب مش 18%');
+  /* v74: الحد الأدنى نزل من 96 لـ78 عشان الراكب يحافظ على نفس النسبة في العرضي */
+  assert.match(js, /var h = C\.clamp\(H \* 0\.21, 78, 168\)/, 'حجم الراكب مش 21% من الكانفس');
   assert.match(js, /var LIFT = 90/, 'الراكب مش مرفوع عن الدايرتين');
   assert.match(html, /\.actionpad\{right:32px\}/, 'الباد لسه لازق في الطرف');
   assert.match(js, /function stickPlaceAt\(/, 'مفيش مكان اللمس للجويستيك');
