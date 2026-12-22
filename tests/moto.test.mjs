@@ -126,8 +126,20 @@ test('صفحة اللعبة: الميل بيطلب إذن من زرار، وال
   assert.match(js, /DeviceOrientationEvent\.requestPermission/);
   assert.match(js, /requestPermission\(\)/);
   assert.match(js, /granted/);
-  assert.match(js, /مفيش إذن للميل/);
+  assert.match(js, /الإذن مقفول للميل/);
   assert.match(html, /id="permBtn"/);
+});
+
+test('لعبة: الميل بيرجع بعد إعادة التحميل (iOS بيدي الإذن لكل تحميل)', () => {
+  // ممنوع نفعّل الميل من غير requestPermission جوه ضغطة
+  assert.doesNotMatch(js, /saved === 'granted'\)\s*enableTilt/, 'لسه بيفعّل الميل من غير طلب إذن جديد');
+  // الليسنر بيتربط في كل تحميل، مش جوه enableTilt بس
+  assert.match(js, /\n  attachOrient\(\);/, 'الليسنر مش بيتربط عند التحميل');
+  // الطلب بيجي من ضغطة: زرار البدء واللمس في الشاشة
+  assert.match(js, /armTilt\(\);\s*\/\//, 'ضغطة البدء مش بتنادي الإذن');
+  assert.match(js, /function armTilt\(\) \{ if \(!tiltOn\) askTilt\(\); \}/);
+  // لما الإذن يفشل، الزرار بيفضل ظاهر بكلام يوضّح
+  assert.match(js, /الميل مش شغال — دوس تاني/);
 });
 
 test('صفحة اللعبة: الأسهم واللكمة و«اضبط» موجودين ومساحتهم 44', () => {
@@ -150,9 +162,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v49'/);
-  assert.match(app, /var BUILD = 'daftar-v49'/);
-  assert.equal(version.cache, 'daftar-v49');
+  assert.match(sw, /var CACHE = 'daftar-v50'/);
+  assert.match(app, /var BUILD = 'daftar-v50'/);
+  assert.equal(version.cache, 'daftar-v50');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {

@@ -57,6 +57,7 @@
   var hearts = 3, knockouts = 0, score = 0, best = 0;
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
+  var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
   var popups = [];
   var t = 0, lastTs = 0, rafId = null, running = false;
   var frames = 0, fpsT = 0, fps = 0;
@@ -705,41 +706,60 @@
     tiltSteer = C.tiltToSteer({ tilt: v, neutral: neutral, dead: 2.5, max: 18 });
     paintTilt();
   }
+  /* iOS بيدي إذن الميل لكل تحميل صفحة على حدة: لازم DeviceOrientationEvent.requestPermission
+     تتنادى تاني جوه ضغطة المستخدم، وإلا الأحداث مش بتوصل خالص حتى لو الإذن متسجل «granted».
+     عشان كده مبنفعش نعتمد على اللي متخزن: بنربط الليسنر على طول، وبنطلب الإذن من أول ضغطة. */
+  var permSaved = '';
+  try { permSaved = localStorage.getItem(PERM_KEY) || ''; } catch (e) { permSaved = ''; }
+  var listenerOn = false, tiltAsking = false;
+
+  function attachOrient() {
+    if (listenerOn) return;
+    listenerOn = true;
+    window.addEventListener('deviceorientation', onOrient, true);
+    window.addEventListener('deviceorientationabsolute', onOrient, true);
+  }
+  attachOrient();          // الربط مش محتاج إذن، والأحداث نفسها هي اللي محتاجاه
+
+  function markPerm(v) { permSaved = v; try { localStorage.setItem(PERM_KEY, v); } catch (e) {} }
+
   function syncTiltUI() {
-    var pending = needsPerm() && !tiltOn && !tiltAsked;
     if (tiltOn) {
       tiltBox.hidden = false;
       btnPerm.hidden = true;
       btnCal.hidden = false;
       tiltTrack.hidden = false;
-    } else if (pending) {
+    } else {
       tiltBox.hidden = false;
       btnPerm.hidden = false;
+      btnPerm.textContent = permSaved === 'denied' ? 'الميل مش شغال — دوس تاني' : 'اسمح بالميل';
       btnCal.hidden = true;
       tiltTrack.hidden = true;
-    } else {
-      tiltBox.hidden = true;
     }
   }
 
-  function enableTilt() {
+  function enableTilt(silent) {
     if (tiltOn) return;
     tiltOn = true;
-    try { localStorage.setItem(PERM_KEY, 'granted'); } catch (e) {}
+    tiltAsked = false;
+    markPerm('granted');
     permBtn.hidden = true;
     permNote.hidden = true;
     syncTiltUI();
-    window.addEventListener('deviceorientation', onOrient, true);
+    attachOrient();
+    if (!silent) toast('الميل شغال — مايل التليفون', 1400);
     setTimeout(function () {
-      if (!tiltSeen) noTilt('التليفون مش بيبعت ميل — العب بالأسهم، وكل حاجة شغالة');
+      if (!tiltSeen) noTilt('التليفون مش بيبعت ميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
     }, 1800);
   }
   function noTilt(msg) {
     tiltOn = false;
     tiltSteer = 0;
     tiltAsked = true;
+    tiltSeen = false;
     syncTiltUI();
-    permBtn.hidden = true;
+    permBtn.hidden = false;
+    btnPerm.hidden = false;
     if (state === 'ready' || state === 'over' || state === 'paused') {
       permNote.hidden = false;
       permNote.textContent = msg;
@@ -747,18 +767,28 @@
       toast(msg, 2600);
     }
   }
+  /* الطريق الوحيد الصح: الطلب من جوه ضغطة المستخدم، في كل تحميل.
+     لو الإذن متسجل قبل كده iOS بيرجّعه granted على طول من غير أي سؤال. */
   function askTilt() {
-    if (!needsPerm()) { enableTilt(); return; }
-    tiltAsked = true;
+    if (tiltOn) return;
+    if (!needsPerm()) { enableTilt(true); return; }
+    if (tiltAsking) return;
+    tiltAsking = true;
     var p;
-    try { p = DeviceOrientationEvent.requestPermission(); } catch (e) { noTilt('مفيش ميل على الجهاز ده — العب بالأسهم'); return; }
+    try { p = DeviceOrientationEvent.requestPermission(); }
+    catch (e) { tiltAsking = false; noTilt('مفيش ميل على الجهاز ده — العب بالأسهم'); return; }
     Promise.resolve(p).then(function (res) {
-      if (res === 'granted') enableTilt();
-      else noTilt('مفيش إذن للميل — العب بالأسهم، وكل حاجة شغالة');
+      tiltAsking = false;
+      if (res === 'granted') { enableTilt(true); return; }
+      markPerm('denied');
+      noTilt('الإذن مقفول للميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
     }).catch(function () {
-      noTilt('مفيش إذن للميل — العب بالأسهم، وكل حاجة شغالة');
+      tiltAsking = false;
+      noTilt('الإذن مقفول للميل — دوس «اسمح بالميل» تاني، أو العب بالأسهم');
     });
   }
+  /* بنلقط أول ضغطة في اللعبة عشان الإذن يرجع بهدوء من غير ما نسأل لو متسجل */
+  function armTilt() { if (!tiltOn) askTilt(); }
   function calibrate(silent) {
     var key = String(screenAngle());
     if (!tiltOn || tiltRaw === null) {
@@ -845,11 +875,13 @@
   btnPerm.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
 
   ovBtn.addEventListener('click', function () {
+    armTilt();                       // ضغطة المستخدم نفسها: هنا بس iOS بيقبل الطلب
     if (ovBtn.dataset.act === 'resume') resume(); else startRun();
   });
 
   stage.addEventListener('pointerdown', function (e) {
     if (e.target && e.target.closest && e.target.closest('button')) return;
+    armTilt();
     if (state === 'ready' || state === 'over') { startRun(); return; }
     if (state === 'playing') punch();
   });
@@ -868,7 +900,9 @@
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setTouch(1, false);
   });
 
+  window.addEventListener('pageshow', function () { attachOrient(); syncTiltUI(); });
   document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { attachOrient(); syncTiltUI(); }
     if (document.hidden && state === 'playing') pause();
   });
 
@@ -912,7 +946,7 @@
       return {
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps,
-        tilt: tiltOn, tiltSeen: tiltSeen, dpr: dpr, w: W, h: H,
+        tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, dpr: dpr, w: W, h: H,
         playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2))
       };
     }
@@ -924,11 +958,7 @@
   readyScreen();
   draw(0);
   syncTiltUI();
-  if (!needsPerm()) enableTilt();
-  else {
-    var saved = '';
-    try { saved = localStorage.getItem(PERM_KEY) || ''; } catch (e) {}
-    if (saved === 'granted') enableTilt();
-  }
+  if (!needsPerm()) enableTilt(true);
+  else if (permSaved === 'granted') toast('الميل رجع؟ دوس «اسمح بالميل» مرة', 2200);
   setInterval(gesturesOff, 400);
 })();
