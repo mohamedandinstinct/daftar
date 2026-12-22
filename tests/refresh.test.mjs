@@ -41,15 +41,15 @@ test('سحب: لفوق أو من غير حركة = مفيش حاجة', () => {
 /* ---------------- مقارنة النسخة ---------------- */
 
 test('نسخة: السيرفر مختلف عن الشغال = فيه جديد', () => {
-  assert.equal(isNewer('daftar-v35', 'daftar-v36'), true);
-  assert.equal(isNewer('daftar-v35', 'daftar-v35'), false);
-  assert.equal(isNewer('daftar-v35', ''), false, 'رد فاضي مش «فيه جديد»');
+  assert.equal(isNewer('daftar-v36', 'daftar-v37'), true);
+  assert.equal(isNewer('daftar-v36', 'daftar-v36'), false);
+  assert.equal(isNewer('daftar-v36', ''), false, 'رد فاضي مش «فيه جديد»');
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v35'/);
-  assert.match(app, /var BUILD = 'daftar-v35'/);
-  assert.equal(version.cache, 'daftar-v35');
+  assert.match(sw, /var CACHE = 'daftar-v36'/);
+  assert.match(app, /var BUILD = 'daftar-v36'/);
+  assert.equal(version.cache, 'daftar-v36');
 });
 
 /* ---------------- السبب الحقيقي للفشل ---------------- */
