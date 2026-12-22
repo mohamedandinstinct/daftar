@@ -86,8 +86,9 @@
     background:radial-gradient(circle at 50% 45%, rgba(30,27,22,.55), rgba(10,10,11,.85));
     box-shadow:0 10px 26px rgba(0,0,0,.45);
   }
-  .stick{left:8px}
-  .actionpad{right:8px}
+  .stick{left:8px; opacity:.34; transition:opacity .18s ease}
+  .stick.live{opacity:1}
+  .actionpad{right:32px}
   .stick-knob{
     position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px;
     border-radius:50%; background:linear-gradient(145deg,#e2be60,#d4af37);

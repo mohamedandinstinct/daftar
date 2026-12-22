@@ -65,6 +65,7 @@
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
+  var LIFT = 90;    // الراكب بيقف 90px فوق قاع الكانفس عشان الدايرتين يبقى لهم مساحة
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
   var gasOn = false, brakeOn = false;     // للتوافق: أي بنزين/فرامل أصلًا
   var gasAmt = 0, brakeAmt = 0;           // 0..1 تناظري من الجويستيك
@@ -446,7 +447,7 @@
   /* الدراجة بتاعتك: من ورا، في نص تحت الشاشة، بتميل مع التوجيه */
   function drawPlayer() {
     var p = project(0, playerX);
-    var h = C.clamp(H * 0.31, 108, 236);
+    var h = C.clamp(H * 0.21, 96, 168);   // B: 18% من ارتفاع الشاشة
     var w = h * 0.60;
     var crashed = state === 'crash';
     var tumble = crashed ? 1 - C.clamp(crashT / CRASH_T, 0, 1) : 0;
@@ -456,7 +457,7 @@
     var wheelA = wheel % (Math.PI * 2);
 
     ctx.save();
-    ctx.translate(p.x, H - 8 + bob + (crashed ? tumble * h * 0.30 : 0));
+    ctx.translate(p.x, H - 8 - LIFT + bob + (crashed ? tumble * h * 0.30 : 0));
     ctx.rotate(leanA);
 
     ctx.fillStyle = 'rgba(0,0,0,.5)';
@@ -1277,9 +1278,59 @@
     brakeOn = false;
     gasAmt = 0;
     brakeAmt = 0;
+    clearTimeout(stickHideT);
+    stickHideT = setTimeout(stickGoHome, 600);   // بيرجع لزاويه بعد ما الصباع يتشال
     touchSteer = 0;
     if (knobEl) knobEl.style.transform = 'translate(0,0)';
   }
+  var stageEl = document.getElementById('stage');
+  var stickHideT = 0;
+  function stickPlaceAt(cx, cy) {
+    if (!stickEl || !stageEl) return;
+    var st = stageEl.getBoundingClientRect(), half = 56;
+    var x = Math.min(Math.max(cx - st.left - half, 4), Math.max(4, st.width - 116));
+    var y = Math.min(Math.max(cy - st.top - half, 4), Math.max(4, st.height - 116));
+    stickEl.style.left = Math.round(x) + 'px';
+    stickEl.style.top = Math.round(y) + 'px';
+    stickEl.style.bottom = 'auto';
+    stickEl.classList.add('live');
+  }
+  function stickGoHome() {
+    if (!stickEl) return;
+    stickEl.classList.remove('live');
+    stickEl.style.left = '';
+    stickEl.style.top = '';
+    stickEl.style.bottom = '';
+  }
+  /* أول لمس في النص الشمال = الدايرة تظهر تحته، مش في الركن */
+  document.addEventListener('pointerdown', function (e) {
+    if (state !== 'playing' && state !== 'crash') return;
+    var t = e.target;
+    if (t && t.closest && t.closest('button, a, .azone, #tiltBox, .overlay')) return;
+    if (!stageEl) return;
+    var st = stageEl.getBoundingClientRect();
+    var rx = e.clientX - st.left, ry = e.clientY - st.top;
+    if (ry < 0 || ry > st.height) return;
+    /* الدايرة ما تتحطش فوق البايك: مركزها بيتقفل في الشريط الشمال */
+    var bike = window.iaMoto.bikeBox();
+    var minCx = 60, maxCx = Math.max(minCx, bike.left - 60);
+    var cx2 = Math.min(Math.max(e.clientX - st.left, minCx), maxCx);
+    if (e.clientX - st.left > maxCx + 24) return;   // لمس بعيد عن الشريط الشمال = مش تحكم
+    var row = document.getElementById('tiltBox');
+    var rowBottom = 0;
+    [document.querySelector('.hud'), row, document.getElementById('btnPause')].forEach(function (el) {
+      if (!el || el.hidden) return;
+      var b = el.getBoundingClientRect();
+      if (b.height > 0 && b.bottom > rowBottom) rowBottom = b.bottom;
+    });
+    if (e.clientY < rowBottom + 8) return;
+    stickPlaceAt(st.left + cx2, e.clientY);
+    stickPointer = e.pointerId;
+    try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
+    armTilt();
+    stickMove(e);
+    clearTimeout(stickHideT);
+  }, true);
   if (stickEl) {
     stickEl.addEventListener('pointerdown', function (e) {
       e.preventDefault();
@@ -1414,9 +1465,9 @@
     /* خطّاف قياس: حدود البايك المرسومة بالسنتيمتر على الشاشة */
     bikeBox: function () {
       var p = project(0, playerX);
-      var h = C.clamp(H * 0.31, 108, 236), w = h * 0.60;
+      var h = C.clamp(H * 0.21, 96, 168), w = h * 0.60;
       return { left: Math.round(p.x - w * 0.62), right: Math.round(p.x + w * 0.62),
-               top: Math.round(H - 8 - h), bottom: Math.round(H - 8), w: Math.round(w), h: Math.round(h) };
+               top: Math.round(H - 8 - LIFT - h), bottom: Math.round(H - 8 - LIFT), w: Math.round(w), h: Math.round(h) };
     },
     stats: function () {
       return {

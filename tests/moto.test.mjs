@@ -151,9 +151,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v69'/);
-  assert.match(app, /var BUILD = 'daftar-v69'/);
-  assert.equal(version.cache, 'daftar-v69');
+  assert.match(sw, /var CACHE = 'daftar-v70'/);
+  assert.match(app, /var BUILD = 'daftar-v70'/);
+  assert.equal(version.cache, 'daftar-v70');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -257,6 +257,15 @@ test('لعبة: جويستيك وAction Pad بدل الأزرار الستة، �
   assert.match(js, /target: targetKmh \* \(0\.62 \+ 0\.38 \* gas\)/, 'السقف مش تابع لقوة البنزين');
   assert.match(js, /actFromZone/);
   assert.match(js, /dy > 70 && Math\.abs\(dy\) > Math\.abs\(dx\) \* 1\.6/, 'سحب الوقفة مش موجود');
+});
+
+test('v70: كاميرا أهدى + باد مش لازق + جويستيك فلوتينج', () => {
+  assert.match(js, /var h = C\.clamp\(H \* 0\.21, 96, 168\)/, 'حجم الراكب مش 18%');
+  assert.match(js, /var LIFT = 90/, 'الراكب مش مرفوع عن الدايرتين');
+  assert.match(html, /\.actionpad\{right:32px\}/, 'الباد لسه لازق في الطرف');
+  assert.match(js, /function stickPlaceAt\(/, 'مفيش مكان اللمس للجويستيك');
+  assert.match(js, /stickHideT = setTimeout\(stickGoHome, 600\)/, 'الجويستيك مش بيرجع لزاويه');
+  assert.match(html, /\.stick\.live\{opacity:1\}/, 'الجويستيك مش بيبان لما يتلمس');
 });
 
 test('فيزيق: الجويستيك بيحوّل الإزاحة لبنزين/فرامل/توجيه', () => {
