@@ -148,9 +148,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v65'/);
-  assert.match(app, /var BUILD = 'daftar-v65'/);
-  assert.equal(version.cache, 'daftar-v65');
+  assert.match(sw, /var CACHE = 'daftar-v66'/);
+  assert.match(app, /var BUILD = 'daftar-v66'/);
+  assert.equal(version.cache, 'daftar-v66');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {
@@ -271,4 +271,10 @@ test('الميل شغال = الأسهم بتختفي، ومقفول = بتظه�
   assert.match(js, /TILT_ON_KEY/);
   assert.match(js, /if \(!tiltEnabled\) return;/, 'الميل المقفول لسه بيحرّك الدراجة');
   assert.match(js, /if \(tiltEnabled && !tiltOn\) askTilt\(\);/, 'مفيش طريقة ترجّع الميل لو قفله');
+});
+
+test('ثلاث حالات للميل بلابل واضحة', () => {
+  assert.match(js, /!tiltEnabled \? 'Tilt: off'/, 'حالة الميل المقفول مش واضحة');
+  assert.match(js, /tiltOn \? 'Tilt: on' : 'Tilt: tap to allow'/, 'حالة «مفتوح بس الإذن ناقص» مش متسمّية');
+  assert.match(js, /btnCal\.hidden = false/, 'الكالبريت مش ظاهر لما الميل شغال');
 });

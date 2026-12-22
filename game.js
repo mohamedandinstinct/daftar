@@ -1010,7 +1010,8 @@
     if (btnRight) btnRight.hidden = useTilt;
     if (btnTiltToggle) {
       btnTiltToggle.hidden = false;
-      btnTiltToggle.textContent = tiltEnabled ? 'Tilt: on' : 'Tilt: off';
+      btnTiltToggle.textContent = !tiltEnabled ? 'Tilt: off'
+        : (tiltOn ? 'Tilt: on' : 'Tilt: tap to allow');
       btnTiltToggle.classList.toggle('on', tiltEnabled);
     }
     if (!tiltEnabled) { tiltSteer = 0; touchSteer = 0; }
