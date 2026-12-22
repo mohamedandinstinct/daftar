@@ -245,14 +245,30 @@
     location.replace(location.pathname + '?v=' + Date.now());
   }
   function closeSheet(){
+    // بنقفل على طول: قبل كده كان بيستنى 220ms، وأي ضغطة في الفترة دي كانت بتضيع
     sheet.classList.remove('in');
+    sheet.classList.remove('open');
     sheet.setAttribute('aria-hidden', 'true');
-    setTimeout(function(){ if (!sheet.classList.contains('in')) sheet.classList.remove('open'); }, 220);
+    document.dispatchEvent(new Event('ia:panel'));
   }
   function sheetOpen(){ return sheet.classList.contains('open'); }
   sheet.addEventListener('click', function(e){
-    if (e.target && e.target.closest && e.target.closest('[data-sclose]')) closeSheet();
+    if (e.target && e.target.closest && e.target.closest('[data-sclose]')) { closeSheet(); return; }
   });
+  // الزرار نفسه: ضغطة مباشرة + touchend كضمان على iOS
+  var sheetX = sheet.querySelector('.ia-sclose');
+  if (sheetX) {
+    var closedAt = 0;
+    var closeOnce = function(e){
+      var now = Date.now();
+      if (now - closedAt < 350) return;
+      closedAt = now;
+      if (e && e.cancelable && e.type === 'touchend') { try { e.preventDefault(); } catch(err){} }
+      closeSheet();
+    };
+    sheetX.addEventListener('click', closeOnce);
+    sheetX.addEventListener('touchend', closeOnce);
+  }
 
   function fmt(ts){
     try {
