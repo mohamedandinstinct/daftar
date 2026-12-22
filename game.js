@@ -90,7 +90,7 @@
   var BIKE_M = 1.8;          // طول الدراجة والراكب بالمتر
   var CURVE_K = 0.0072;       // قوة انحناء الطريق
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
-  var STEER_RATE = 1.3;       // وحدة/ثانية عند توجيه كامل
+  var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
   var CRASH_T = 1.5;
   var RAMP_KMH_S = 60;
@@ -654,7 +654,7 @@
         kind: 'rival', z: distance + 16 + Math.random() * 20, x: lane,
         kmh: Math.max(50, C.speedAt(distance) - (12 + Math.random() * 18)),
         color: '#a8503c', helmet: Math.random() < 0.5 ? '#e2be60' : '#c9c2b2',
-        state: 'ride', seed: Math.random() * 6, hitT: 0, hitDir: lane < 0 ? -1 : 1
+        state: 'ride', seed: Math.random() * 6, hitT: 0, hitDir: lane < 0 ? -1 : 1, atkCd: 1.2 + Math.random() * 1.2
       });
     } else {
       var r2 = Math.random();
@@ -681,7 +681,7 @@
     wheel += (speedKmh / 3.6) / 0.33 * dt;
 
     steer = C.clamp(tiltSteer + touchSteer, -1, 1);
-    var l = C.leanStep(lean, leanVel, steer, dt, 170, 16);
+    var l = C.leanStep(lean, leanVel, steer, dt, 120, 13);
     lean = l.lean;
     leanVel = l.vel;
 
@@ -726,7 +726,7 @@
       var o = objects[i];
       if (o.state === 'hit') {
         o.hitT += dt;
-        o.x += o.hitDir * dt * 1.5;
+        o.x += o.hitDir * dt * 2.6;
         o.z += (o.kmh / 3.6) * dt;
         if (o.hitT > 1.1) objects.splice(i, 1);
         continue;
@@ -738,6 +738,17 @@
       if (graceT <= 0 && C.hits(playerX, o.x, dz, o.kind === 'rival' ? 'rival' : (o.ctype || 'sedan'))) { crash(); return; }
       if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) {
         if (C.sideOf(playerX, o.x) < 0) reachL = true; else reachR = true;
+        /* الخصم بيردّ: زقّة جانبية + فقد سرعة + رجّة — الضربة بتروح في الاتجاهين */
+        o.atkCd = (o.atkCd == null ? 1.5 : o.atkCd) - dt;
+        if (o.atkCd <= 0 && graceT <= 0) {
+          o.atkCd = 1.4 + Math.random() * 1.6;
+          var kd = playerX < o.x ? -1 : 1;
+          playerX = C.clamp(playerX + kd * 0.12, -1, 1);
+          speedKmh = Math.max(20, speedKmh - 8);
+          shake = Math.max(shake, 0.35);
+          flash = 0.12;
+          toast('Hit! -8 km/h', 900);
+        }
       }
     }
     setPunchSides(reachL, reachR);
@@ -811,6 +822,9 @@
     pick.state = 'hit';
     pick.hitT = 0;
     pick.hitDir = pick.x < playerX ? -1 : 1;
+    /* ارتداد بسيط للاعب من الضربة نفسها */
+    playerX = C.clamp(playerX - punchDir * 0.05, -1, 1);
+    speedKmh = Math.max(20, speedKmh - 3);
     knockouts++;
     if (isKick) kicks++;
     recalcScore();

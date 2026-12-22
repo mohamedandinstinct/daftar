@@ -53,11 +53,11 @@ test('ميل: محور الميل بيتغيّر مع اتجاه الشاشة', 
 
 /* ---------------- السرعة والصعوبة ---------------- */
 
-test('سرعة: بتبدأ 80 وتزيد وتقف عند 200', () => {
-  assert.equal(C.speedAt(0), 80);
+test('سرعة: بتبدأ 70 وتزيد وتقف عند 200 (v86: طلعة أهدى وتسلّق أسرع)', () => {
+  assert.equal(C.speedAt(0), 70);
   assert.ok(C.speedAt(500) > C.speedAt(100));
   assert.equal(C.speedAt(999999), 200);
-  assert.equal(C.speedAt(-50), 80, 'مسافة سالبة مش بتخبّط');
+  assert.equal(C.speedAt(-50), 70, 'مسافة سالبة مش بتخبّط');
 });
 
 test('صعوبة: من 0 لـ1 على 3 كم وبتقف', () => {
@@ -151,9 +151,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v85'/);
-  assert.match(app, /var BUILD = 'daftar-v85'/);
-  assert.equal(version.cache, 'daftar-v85');
+  assert.match(sw, /var CACHE = 'daftar-v86'/);
+  assert.match(app, /var BUILD = 'daftar-v86'/);
+  assert.equal(version.cache, 'daftar-v86');
 });
 
 test('قلوب: التلاتة بيظهروا دايماً — المتبقي مليان واللي راح مفرّغ', () => {

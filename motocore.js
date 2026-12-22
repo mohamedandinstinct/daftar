@@ -34,7 +34,7 @@
   }
 
   /* السرعة: 80 كم/س في الأول، وتزيد مع المسافة لحد 200 */
-  var START_KMH = 80, TOP_KMH = 200, RAMP_M = 25;
+  var START_KMH = 70, TOP_KMH = 200, RAMP_M = 1.2;
   function speedAt(distanceM) {
     return START_KMH + Math.min(TOP_KMH - START_KMH, Math.max(0, num(distanceM)) / RAMP_M);
   }
@@ -116,7 +116,7 @@
     var bite = 1 + 0.25 * grade;   // طلعة = فرملة أحدّ، نزلة = أضعف
     if (pull < 0.55) pull = 0.55;
     if (bite < 0.55) bite = 0.55;
-    v += (top - v) * 1.7 * accel * pull * d;
+    v += (top - v) * 2.6 * accel * pull * d;
     v -= v * 0.05 * (1 - accel) * d;
     v -= grade * 26 * grip * d;
     v -= brake * 170 * grip * bite * d;
@@ -128,15 +128,15 @@
   function curvePush(curve, kmh, grip) {
     var g = grip === undefined ? 1 : num(grip);
     var v = Math.max(0, num(kmh)) / 100;
-    return num(curve) * v * v * 0.22 * g;
+    return num(curve) * v * v * 0.30 * g;
   }
 
   /* الاصطدام: فقد السرعة والارتداد */
   function impact(kmh, rel, headOn) {
     var v = Math.max(0, num(kmh));
     var k = headOn ? 1 : 0.55;
-    var loss = Math.min(v, (26 + v * 0.55) * k);
-    var bounce = (0.55 + 0.45 * clamp(num(rel), 0, 1)) * (headOn ? 1 : 0.6);
+    var loss = Math.min(v, (18 + 0.80 * v) * k);
+    var bounce = (0.70 + 0.45 * clamp(num(rel), 0, 1)) * (headOn ? 1 : 0.6);
     return { loss: loss, bounce: bounce };
   }
 
