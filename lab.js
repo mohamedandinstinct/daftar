@@ -458,25 +458,42 @@
     var span = seriesOn(state.candles || [], t0Range, t1Range);
     if (span.length < 2) { emptyNote(c, 'Run it to see the chart'); return; }
     var s = setup(c), ctx = s.ctx, w = s.w, h = s.h;
-    var padL = 10, padR = 56, padT = 24, padB = 22;
+    var padL = 54, padR = 58, padT = 30, padB = 22;   /* padL واسع عشان أرقام المحفظة ما تتقصّش */
     var t0 = span[0].t, t1 = span[span.length - 1].t || t0 + DAY;
     var X = function(t){ return padL + (t - t0) / (t1 - t0) * (w - padL - padR); };
     var res = state.result;
 
-    /* تظليل النافذتين زي v78 */
+    /* كل مدى بيتظلّل ويتعلّم عليه في مكانه الحقيقي على المحور — مش حسب الترتيب */
     if (res) {
-      var xCut = X(Math.max(te.from, t0));
-      ctx.fillStyle = 'rgba(212,175,55,.07)';
-      ctx.fillRect(padL, padT, Math.max(0, xCut - padL), h - padT - padB);
-      ctx.fillStyle = 'rgba(95,208,138,.07)';
-      ctx.fillRect(xCut, padT, Math.max(0, (w - padR) - xCut), h - padT - padB);
-      ctx.strokeStyle = 'rgba(226,190,96,.35)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(xCut, padT); ctx.lineTo(xCut, h - padB); ctx.stroke();
+      function rectOf(r){
+        var a = X(Math.max(r.from, t0)), b = X(Math.min(r.to, t1));
+        if (b < a) { var tmp = a; a = b; b = tmp; }
+        return { a: Math.max(padL, a), b: Math.min(w - padR, b) };
+      }
+      var rT = rectOf(tr), rE = rectOf(te);
+      ctx.fillStyle = 'rgba(212,175,55,.08)';
+      ctx.fillRect(rT.a, padT, Math.max(0, rT.b - rT.a), h - padT - padB);
+      ctx.fillStyle = 'rgba(95,208,138,.08)';
+      ctx.fillRect(rE.a, padT, Math.max(0, rE.b - rE.a), h - padT - padB);
+
+      /* خط رفيع عند بداية كل مدى (المحفظة بتبدأ من $1,000 هناك) */
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
+      [rT.a, rE.a].forEach(function(x){
+        if (x > padL + 1 && x < w - padR - 1) { ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke(); }
+      });
+      ctx.restore();
+
+      var overlapping = !(te.to < tr.from || te.from > tr.to);
       ctx.font = FONT;
-      ctx.fillStyle = 'rgba(226,190,96,.9)'; ctx.textAlign = 'left';
-      ctx.fillText('TRAIN', padL + 6, padT + 12);
-      ctx.fillStyle = 'rgba(143,214,168,.95)'; ctx.textAlign = 'right';
-      ctx.fillText('TEST', w - padR - 6, padT + 12);
+      function tag(txt, x0, y, color, align){
+        ctx.fillStyle = color;
+        ctx.textAlign = align || 'left';
+        var x = align === 'right' ? x0 : x0 + 6;
+        ctx.fillText(txt, Math.min(Math.max(x, padL + 2), w - padR - 2), y);
+      }
+      /* لو المدى قصير قوي على اليمين، اللافتة تتزحزح للشمال عشان تبان */
+      tag('TRAIN', rT.a > w - padR - 60 ? rT.b : rT.a, padT - 14, 'rgba(226,190,96,.95)', rT.a > w - padR - 60 ? 'right' : 'left');
+      tag('TEST', rE.a > w - padR - 60 ? rE.b : rE.a, padT - (overlapping ? 1 : 14), 'rgba(143,214,168,.95)', rE.a > w - padR - 60 ? 'right' : 'left');
     }
 
     /* محور السعر (يمين) */
@@ -512,15 +529,15 @@
         o.curve.forEach(function(pt, i){ var x = X(pt.t), y = Yv(pt.v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
         ctx.strokeStyle = COL.wallet; ctx.lineWidth = 2.1; ctx.lineJoin = 'round'; ctx.stroke();
       });
-      ctx.font = FONT; ctx.fillStyle = '#a89c86'; ctx.textAlign = 'left';
-      ctx.fillText(fmtMoney(vmax), padL, padT - 8);
-      ctx.fillText(fmtMoney(vmin), padL, h - padB - 2);
+      ctx.font = FONT; ctx.fillStyle = '#a89c86'; ctx.textAlign = 'right';
+      ctx.fillText(fmtMoney(vmax), padL - 6, padT - 8);
+      ctx.fillText(fmtMoney(vmin), padL - 6, h - padB - 2);
     }
 
     /* محور السعر أرقام (يمين) */
     ctx.font = FONT; ctx.fillStyle = 'rgba(180,170,150,.75)'; ctx.textAlign = 'right';
-    ctx.fillText(fmtPrice(pmax), w - 4, padT - 8);
-    ctx.fillText(fmtPrice(pmin), w - 4, h - padB - 4);
+    ctx.fillText(fmtPrice(pmax), w - 6, padT - 8);
+    ctx.fillText(fmtPrice(pmin), w - 6, h - padB - 4);
     dateLabels(ctx, t0, t1, w, padL, padR, h);
   }
 
