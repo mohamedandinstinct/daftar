@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v70';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v71';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل

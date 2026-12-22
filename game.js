@@ -1313,9 +1313,9 @@
     if (ry < 0 || ry > st.height) return;
     /* الدايرة ما تتحطش فوق البايك: مركزها بيتقفل في الشريط الشمال */
     var bike = window.iaMoto.bikeBox();
-    var minCx = 60, maxCx = Math.max(minCx, bike.left - 60);
-    var cx2 = Math.min(Math.max(e.clientX - st.left, minCx), maxCx);
-    if (e.clientX - st.left > maxCx + 24) return;   // لمس بعيد عن الشريط الشمال = مش تحكم
+    var minCx = st.left + 60, maxCx = Math.max(minCx, bike.left - 60);   // إحداثيات شاشة
+    if (e.clientX > maxCx + 24) return;              // لمس بعيد عن الشريط الشمال = مش تحكم
+    var cx2 = Math.min(Math.max(e.clientX, minCx), maxCx);
     var row = document.getElementById('tiltBox');
     var rowBottom = 0;
     [document.querySelector('.hud'), row, document.getElementById('btnPause')].forEach(function (el) {
@@ -1324,7 +1324,7 @@
       if (b.height > 0 && b.bottom > rowBottom) rowBottom = b.bottom;
     });
     if (e.clientY < rowBottom + 8) return;
-    stickPlaceAt(st.left + cx2, e.clientY);
+    stickPlaceAt(cx2, e.clientY);
     stickPointer = e.pointerId;
     try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
     armTilt();
