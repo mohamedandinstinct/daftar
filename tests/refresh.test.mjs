@@ -55,8 +55,8 @@ test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
 /* ---------------- السبب الحقيقي للفشل ---------------- */
 
 test('سبب: النت واقف مش زي السيرفر مش بيرد', () => {
-  assert.match(cause('offline'), /نت/);
-  assert.match(cause('timeout'), /السيرفر/);
+  assert.match(cause('offline'), /No internet/);
+  assert.match(cause('timeout'), /server is not answering/);
   assert.notEqual(cause('offline'), cause('timeout'));
   const seen = new Set(causes.map(cause));
   assert.equal(seen.size, causes.length, 'سببين بنفس الكلام = الفرق مش واضح');
@@ -162,7 +162,7 @@ test('إعلان: role=status منفصلة، والمؤشر aria-hidden', () => 
   assert.match(app, /pill\.setAttribute\('aria-hidden', 'true'\)/);
   assert.match(app, /announce\('Checking…'\)/);
   assert.match(app, /announce\('You are up to date'\)/);
-  assert.match(app, /announce\('Could not update\. ' \+ why\)/);
+  assert.match(app, /announce\('Could not update, your version still works\. ' \+ why\)/);
 });
 
 /* ---------------- أسباب فشل السحب على الآيفون ---------------- */
