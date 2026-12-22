@@ -257,8 +257,9 @@ test('P1-5: الكارت فيه التثبيت، وفين البيانات، و�
   assert.match(index, /id="firstRun"/);
   assert.match(index, /Add to Home Screen/);
   assert.match(index, /installed app/);
-  assert.match(index, /Clear History and Website Data/);
   assert.match(index, /gone for good/);
+  assert.match(index, /No account, no server/);
+  assert.doesNotMatch(index, /separate from Safari/, 'الكارت مينفعش يدّعي إن بيانات التطبيق منفصلة عن سفاري');
   assert.match(index, /id="frExport"/);
   assert.match(index, /ia\.firstrun\.v1/);
   assert.match(index, /role="status"/, 'export status must be announced');
@@ -295,7 +296,7 @@ test('P1-2: شريط التحديث العائم فوق الشريط السفل�
 
 test('P1: نسخة الكاش اتغيّرت والملفات الNewة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v58'/);
+  assert.match(sw, /var CACHE = 'daftar-v59'/);
   assert.doesNotMatch(sw, /daftar-v42/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
@@ -310,4 +311,18 @@ test('P1: كل صفحة فيها الجرس بتحمّل net.js قبل shell.js'
     assert.ok(net > 0, f + ' مش بيحمّل net.js');
     assert.ok(net < shell, f + ': net.js لازم يتحمّل قبل shell.js');
   }
+});
+
+
+test('P1-6: تحذير التدوير فوق التايلز، مش تحت أول شاشة، ومفيش ادّعاء سفاري', () => {
+  const index = read('index.html');
+  const iSafety = index.indexOf('id="safetyNote"');
+  const iTiles = index.indexOf('<section class="tiles"');
+  const iMain = index.indexOf('<main>');
+  assert.ok(iSafety > 0 && iTiles > 0, 'مفيش تحذير أو تايلز');
+  assert.ok(iSafety < iTiles, 'التحذير لازم ييجي قبل التايلز عشان يبان من غير سكرول');
+  assert.ok(iSafety - iMain < 900, 'التحذير متأخر جوه main فمش هيبان في أول شاشة');
+  assert.match(index, /id="safetyOk"/);
+  assert.match(index, /Rotating the app\?/);
+  assert.doesNotMatch(index, /Clear History and Website Data/);
 });
