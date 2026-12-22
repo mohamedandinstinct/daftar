@@ -24,6 +24,8 @@
   var tiltBox = document.getElementById('tiltBox');
   var tiltDot = document.getElementById('tiltDot');
   var btnPause = document.getElementById('btnPause');
+  var toastEl = document.getElementById('toast');
+  var hudEl = document.querySelector('.hud');
   var stickEl = document.getElementById('stick');
   var knobEl = document.getElementById('stickKnob');
   var actionPad = document.getElementById('actionPad');
@@ -97,6 +99,13 @@
   }
 
   /* ---------- المقاس ---------- */
+  /* التوست لازم يقف في مساحة فاضية: تحت كروت الـHUD بالظبط، في العمودي والأفقي */
+  function placeToast() {
+    if (!toastEl || !hudEl) return;
+    var b = hudEl.getBoundingClientRect();
+    toastEl.style.top = Math.round(b.bottom + 8) + 'px';
+  }
+
   function resize() {
     var r = stage.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -123,6 +132,7 @@
     vignette.addColorStop(0, 'rgba(0,0,0,0)');
     vignette.addColorStop(1, 'rgba(0,0,0,.34)');
     draw();
+    placeToast();
   }
 
   /* ---------- الطريق ---------- */
@@ -314,7 +324,7 @@
       if (tf < 0.5 && a.d < 130 && ti % 2 === 0) {
         var tside = (ti % 4 === 0) ? -1 : 1;
         var tx = a.x + tside * a.w * 1.75;
-        var th = Math.max(3, a.s * 2.3);
+        var th = Math.min(Math.max(3, a.s * 2.3), Math.max(6, H * 0.10));   // من غير السقف ده الشجرة القريبة بتبقى عمود
         ctx.fillStyle = 'rgba(38,64,40,.95)';
         ctx.beginPath();
         ctx.moveTo(tx, a.y - th);
