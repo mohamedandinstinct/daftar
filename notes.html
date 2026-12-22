@@ -20,8 +20,8 @@
     --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html{background:#030304; min-height:100%}
-  html,body{height:100%}
+  html{background:#030304; height:100%}
+  body{min-height:100%}
   body{
     margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
     color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
@@ -41,7 +41,7 @@
   }
   h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.2px}
   header p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-  main{flex:1;padding:6px 16px 110px; width:100%; max-width:560px; margin-inline:auto}
+  main{flex:1;padding:6px 16px calc(112px + env(safe-area-inset-bottom)); width:100%; max-width:560px; margin-inline:auto}
   .composer{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(226,190,96,.11); border-radius:var(--radius);
@@ -76,10 +76,12 @@
   .note-time{font-size:11.5px; color:var(--muted); margin-top:6px}
   .empty{text-align:center; color:var(--muted); padding:44px 20px; font-size:14px; line-height:1.8}
   .empty b{display:block; color:#ded3bb; font-size:15px; margin-bottom:6px}
+  /* شريط سفلي بيملك شريطه: خلفية معتمة، فمفيش نص صفحة بيبان من وراه */
   footer{
-    position:fixed; inset-inline:0; bottom:0; padding:14px 20px calc(22px + env(safe-area-inset-bottom));
+    position:fixed; inset-inline:0; bottom:0; padding:10px 20px calc(12px + env(safe-area-inset-bottom));
     font-size:11.5px; color:#8d8271; text-align:center; line-height:1.3;
-    background:linear-gradient(180deg,rgba(3,3,4,0),rgba(3,3,4,.92) 45%);
+    background:#030304; border-top:1px solid rgba(226,190,96,.10);
+    box-shadow:0 -10px 24px rgba(0,0,0,.55);
     pointer-events:none;
   }
   .apps{display:flex;gap:12px;margin:4px 0 18px}

@@ -272,10 +272,22 @@ test('P1-5: التصدير مسار واحد للدفتر وللكارت', () =>
 
 /* ---------------- النسخة والملفات ---------------- */
 
+test('P1-2: الشريط السفلي معتم ومش بيغطي نص الصفحة', () => {
+  for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html']) {
+    const src = read(f);
+    const foot = rule(src, 'footer');
+    assert.match(foot, /background:\s*#030304/, f + ': الشريط لسه شفاف');
+    assert.doesNotMatch(foot, /rgba\(3,3,4,0\)/, f + ': الشريط لسه بتدرّج شفاف');
+    // الصفحة لازم تطول مع المحتوى، عشان مساحة تحت المحتوى تفضل موجودة
+    assert.match(src, /body\{min-height:100%\}/, f + ': body بـheight:100% فالمحتوى بيتعدّى المساحة');
+    assert.doesNotMatch(src, /html,body\{height:100%\}/, f + ': body لسه height:100%');
+  }
+});
+
 test('P1: نسخة الكاش اتغيّرت والملفات الجديدة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v29'/);
-  assert.doesNotMatch(sw, /daftar-v28/);
+  assert.match(sw, /var CACHE = 'daftar-v30'/);
+  assert.doesNotMatch(sw, /daftar-v29/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
   }
