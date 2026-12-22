@@ -6,9 +6,29 @@
   var btn = document.getElementById('pushBtn');
   var label = document.getElementById('pushLabel');
   var note = document.getElementById('pushNote');
+  var msg = document.getElementById('pushMsg');
   if (!btn || !label) return;
 
   var busy = false;
+
+  // كل خطوة بتتسجل في سجل الجلسة، عشان لو الزرار مش بيشتغل نعرف وقف فين بالظبط
+  function log(name, data) {
+    try {
+      if (window.iaRec && window.iaRec.event) window.iaRec.event('state', {name: 'push-' + name, data: data || {}});
+    } catch (e) {}
+  }
+  function say(text) {
+    var s = text || '';
+    if (msg && msg.textContent !== s) msg.textContent = s;
+  }
+  function env() {
+    return {
+      permission: (window.Notification && Notification.permission) || 'none',
+      ios: isIOS(),
+      standalone: isStandalone(),
+      supported: supported()
+    };
+  }
 
   function isIOS() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -33,9 +53,10 @@
 
   function paint(state, extra) {
     btn.classList.remove('on', 'off', 'warn');
-    btn.disabled = false;
+    btn.disabled = false;          // الزرار عمره ما يتعطّل: لو مش متاح بيقول السبب
     btn.hidden = false;
     if (note) note.hidden = false;
+    log('state', {state: state});
     if (state === 'on') {
       // الإشعارات شغالة؟ مفيش داعي لسطر حالة يقول كده — بنشيل السطر والزرار خلاص
       btn.classList.add('on');
@@ -53,7 +74,6 @@
       note.textContent = isIOS() && !isStandalone()
         ? 'Add the app to your Home Screen first (Share › Add to Home Screen), then open it from the icon'
         : 'This browser does not support notifications';
-      if (isIOS() && !isStandalone()) btn.disabled = true;
     } else if (state === 'error') {
       btn.classList.add('warn');
       label.textContent = 'Could not turn on notifications';
@@ -127,6 +147,9 @@
     if (permission !== 'granted') {
       busy = false;
       paint(permission === 'denied' ? 'blocked' : 'off');
+      say(permission === 'denied'
+        ? 'Notifications are off for IA. Turn them on in Settings › Notifications › IA.'
+        : 'Notifications stayed off. You can turn them on any time.');
       return;
     }
     try {
@@ -142,25 +165,47 @@
       try { localStorage.setItem('ia.push.was', '1'); } catch (e) {}
       busy = false;
       paint('on');
+      say('Notifications are on.');
     } catch (e) {
       busy = false;
       paint('error');
+      say('Could not turn on notifications. Try again in a moment.');
     }
   }
 
   btn.addEventListener('click', function () {
-    if (btn.disabled) return;
-    if (!supported() || (isIOS() && !isStandalone())) { paint('unsupported'); return; }
-    if (Notification.permission === 'granted') { refresh(); return; }
+    log('tap', env());
+    if (!supported() || (isIOS() && !isStandalone())) {
+      paint('unsupported');
+      say(isIOS() && !isStandalone()
+        ? 'Open the app from its icon on the Home Screen, then tap here again.'
+        : 'This browser cannot show notifications.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      paint('blocked');
+      say('Notifications are off for IA. Turn them on in Settings › Notifications › IA.');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      say('Notifications are already on.');
+      refresh();
+      return;
+    }
     enable();
   });
 
   // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
   window.iaPush = { paint: paint, refresh: refresh };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', refresh);
-  } else {
+  function boot() {
+    log('init', env());
     refresh();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
   }
 })();

@@ -14,6 +14,8 @@
   var lastToast = '', lastToastAt = 0;
   var observer = null;
   var lastHide = null;
+  var navAt = 0;        // وقت آخر ضغطة على لينك جوه التطبيق
+  var lastHideAt = 0;   // وقت آخر hide اتسجل (عشان التكرار)
 
   /* ---------- دوال صافية ---------- */
 
@@ -78,6 +80,13 @@
       S.events = stored.events;
     }
     write(S);
+  }
+  // خروج حقيقي من التطبيق بس: مش تنقّل بين صفحاته، ومش نفس الحدث مرتين
+  function shouldLogHide(vis, now, nav, last){
+    if (vis !== 'hidden') return false;
+    if (now - (nav || 0) < 4000) return false;
+    if (now - (last || 0) < 2000) return false;
+    return true;
   }
   function isOn(){ return !!(S && S.recording); }
   function hasSession(){ return !!(S && S.events && S.events.length && !S.recording); }
@@ -204,8 +213,20 @@
     document.addEventListener('change', onChange, true);
     root.addEventListener('error', onError, true);
     root.addEventListener('unhandledrejection', onRejection);
+    // الضغط على لينك جوه التطبيق بيعمل visibilitychange قبل ما الصفحة تتغيّر.
+    // ده تنقّل، مش خروج من التطبيق — بنعلّم وقته ونطنّش الـhide اللي جاي بعده.
+    document.addEventListener('click', function(e){
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#' || a.target === '_blank' || a.hasAttribute('download')) return;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)) return;
+      navAt = Date.now();
+    }, true);
     document.addEventListener('visibilitychange', function(){
-      add('hide', {vis: document.visibilityState || ''});
+      if (!shouldLogHide(document.visibilityState || '', Date.now(), navAt, lastHideAt)) return;
+      lastHideAt = Date.now();
+      add('hide', {vis: 'hidden'});
       persist(true);
     });
     root.addEventListener('pagehide', function(){ persist(true); });
@@ -404,5 +425,5 @@
     isOn: isOn, hasSession: hasSession, count: count,
     share: share, build: build, event: add
   };
-  root.iaRecCore = {fmt: fmt, line: line, counts: counts, stamp: stamp};
+  root.iaRecCore = {fmt: fmt, line: line, counts: counts, stamp: stamp, shouldLogHide: shouldLogHide};
 })(typeof window !== 'undefined' ? window : globalThis);

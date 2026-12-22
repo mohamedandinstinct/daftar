@@ -71,9 +71,9 @@ test('كل الصفحات فيها السجل قبل باقي السكربتات
 
 test('الكاش فيه recorder.js والنسخة متطابقة', () => {
   assert.match(sw, /'recorder\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v59'/);
-  assert.equal(version.cache, 'daftar-v59');
-  assert.match(read('app.js'), /var BUILD = 'daftar-v59'/);
+  assert.match(sw, /var CACHE = 'daftar-v60'/);
+  assert.equal(version.cache, 'daftar-v60');
+  assert.match(read('app.js'), /var BUILD = 'daftar-v60'/);
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {
@@ -132,4 +132,28 @@ test('اللعبة اسمها «Road Beast» في الدرج ولوحة الاخ
 test('الجلسة بتدمج بين الصفحات بدل ما تكتب فوق بعض', () => {
   const src = read('recorder.js');
   assert.match(src, /stored\.events\.length > S\.events\.length/);
+});
+
+test('الخروج من التطبيق بس بيتسجل: التنقّل والتكرار لأ', () => {
+  const f = C.shouldLogHide;
+  assert.equal(typeof f, 'function', 'shouldLogHide مش موجودة');
+  assert.equal(f('hidden', 10000, 9200, 0), false, 'تنقّل بين الصفحات اتسجل كخروج');
+  assert.equal(f('hidden', 10000, 5000, 0), true, 'خروج حقيقي مش بيتسجل');
+  assert.equal(f('hidden', 10000, 0, 9994), false, 'نفس الحدث اتسجل مرتين ورا بعض');
+  assert.equal(f('visible', 10000, 0, 0), false, 'الرجوع للتطبيق اتسجل كخروج');
+  const src = read('recorder.js');
+  assert.match(src, /closest\('a\[href\]'\)/, 'مفيش تعليم لضغطة اللينك الداخلي');
+});
+
+test('زرار النوتيفيكيشنز بيرد على كل ضغطة وبيسجّل اللي حصل', () => {
+  const push = read('push.js');
+  const index = read('index.html');
+  assert.match(index, /id="pushMsg"[^>]*role="status"/, 'مفيش سطر رسالة للزرار');
+  assert.match(push, /log\('tap', env\(\)\)/, 'الضغطة مش بتتسجل');
+  assert.match(push, /function say\(/, 'مفيش رسالة للمستخدم');
+  const unsupported = push.slice(push.indexOf("state === 'unsupported'"), push.indexOf("state === 'error'"));
+  assert.doesNotMatch(unsupported, /btn\.disabled = true/, 'الزرار بيتعطّل في حالة unsupported فمش بيرد');
+  const click = push.slice(push.indexOf("btn.addEventListener('click'"));
+  assert.ok(click.indexOf('say(') > 0, 'الضغطة مش بترد بأي رسالة');
+  assert.match(push, /iaRec\.event\('state'/, 'حالة الإشعارات مش بتتسجل في الجلسة');
 });

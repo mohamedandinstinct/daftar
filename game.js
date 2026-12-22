@@ -58,6 +58,7 @@
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
+  var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
   var popups = [];
   var t = 0, lastTs = 0, rafId = null, running = false;
   var frames = 0, fpsT = 0, fps = 0;
@@ -703,7 +704,7 @@
       if (o.kind === 'rival') o.lean = (o.x - playerX) * -0.8 + Math.sin(t * 2 + o.seed) * 0.2;
       var dz = o.z - distance;
       if (dz < -18) { objects.splice(i, 1); continue; }
-      if (C.collides(playerX, o.x, dz)) { crash(); return; }
+      if (graceT <= 0 && C.collides(playerX, o.x, dz)) { crash(); return; }
       if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) reachable = true;
     }
     setPunch(reachable);
@@ -726,6 +727,18 @@
         i % 3 ? 'rgba(226,190,96,.9)' : 'rgba(214,208,196,.55)',
         2 + Math.random() * 4, 540);
     }
+    /* اللي خبطك بيتشال من قدامك، وأي حاجة لازقة فيك بتتبعد —
+       من غير كده البايك بيرجع يلاقي نفس العربية في وشه ويتخبط لوحده كل 1.5 ثانية */
+    for (var i = objects.length - 1; i >= 0; i--) {
+      var o = objects[i];
+      var dz = o.z - distance;
+      if (dz > -6 && dz < 14 && Math.abs(o.x - playerX) < 0.9) {
+        o.z = distance + 55 + Math.random() * 30;
+        o.x = C.clamp(o.x + (o.x < playerX ? -0.55 : 0.55), -0.95, 0.95);
+        if (o.kind === 'car') o.kmh = Math.max(35, o.kmh);
+      }
+    }
+    graceT = 1.8;
     setPunch(false);
     paintHud(true);
     if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
@@ -995,7 +1008,7 @@
     Promise.resolve(p).then(function (res) {
       tiltAsking = false;
       if (res === 'granted') { enableTilt(true); return; }
-      markPerm('denied');
+      if (res === 'denied') markPerm('denied');
       noTilt('Tilt permission is off - tap "Allow tilt" again, or use the arrows');
     }).catch(function () {
       tiltAsking = false;
@@ -1004,6 +1017,19 @@
   }
   /* بنلقط أول ضغطة في اللعبة عشان الإذن يرجع بهدوء من غير ما نسأل لو متسجل */
   function armTilt() { if (!tiltOn) askTilt(); }
+
+  /* أول لمسة في أي حتة من الصفحة بترجّع إذن الميل بهدوء:
+     iOS بيرجّعه granted من غير سؤال لو الإذن متسجل، فالمستخدم مش محتاج يدوس زرار */
+  var armedOnce = 0;
+  function armOnFirstTouch(e) {
+    if (tiltOn) return;
+    var now = Date.now();
+    if (now - armedOnce < 800) return;
+    armedOnce = now;
+    askTilt();
+  }
+  document.addEventListener('pointerdown', armOnFirstTouch, true);
+  document.addEventListener('touchstart', armOnFirstTouch, true);
   function calibrate(silent) {
     var key = String(screenAngle());
     if (!tiltOn || tiltRaw === null) {
@@ -1047,13 +1073,14 @@
   }
   var STEP = 1 / 60, acc = 0;
   function tick(dt) {
+    if (graceT > 0) graceT = Math.max(0, graceT - dt);
     if (state === 'playing') update(dt);
     else if (state === 'crash') {
       crashT -= dt;
       if (crashT <= 0) {
         if (hearts <= 0) { gameOver(); return; }
         state = 'playing';
-        speedKmh = 24;
+        speedKmh = 42;
         lean = 0;
         leanVel = 0;
         acc = 0;
@@ -1178,7 +1205,7 @@
       return {
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps,
-        tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, dpr: dpr, w: W, h: H,
+        tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
         playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2))
       };
     }
@@ -1191,6 +1218,6 @@
   draw(0);
   syncTiltUI();
   if (!needsPerm()) enableTilt(true);
-  else if (permSaved === 'granted') toast('Tilt: tap "Allow tilt" once', 2200);
+  /* لو الإذن متسجل قبل كده: أول لمسة بترجّعه من غير أي كلام */
   setInterval(gesturesOff, 400);
 })();
