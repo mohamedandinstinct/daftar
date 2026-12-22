@@ -150,9 +150,9 @@ test('لعبة: مفيش صور أو ملفات من بره (بتشتغل أوف
 test('لعبة: الملفات في الكاش والنسخة متطابقة', () => {
   assert.match(sw, /'motocore\.js'/);
   assert.match(sw, /'game\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v38'/);
-  assert.match(app, /var BUILD = 'daftar-v38'/);
-  assert.equal(version.cache, 'daftar-v38');
+  assert.match(sw, /var CACHE = 'daftar-v39'/);
+  assert.match(app, /var BUILD = 'daftar-v39'/);
+  assert.equal(version.cache, 'daftar-v39');
 });
 
 test('لعبة: خطّاف الاختبار موجود ومش بيغيّر الواجهة', () => {

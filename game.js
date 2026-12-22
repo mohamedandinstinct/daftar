@@ -369,12 +369,14 @@
     var list = [];
     for (var i = 0; i < objects.length; i++) {
       var dz = objects[i].z - distance;
-      if (dz > 0.8 && dz < Z_FAR) list.push({ o: objects[i], dz: dz });
+      if (dz > 2.5 && dz < Z_FAR) list.push({ o: objects[i], dz: dz });
     }
     list.sort(function (a, b) { return b.dz - a.dz; });
     for (var k = 0; k < list.length; k++) {
       var o = list[k].o;
       var p = project(list[k].dz, o.x);
+      /* اللي بقى جنبك أوي أو بره الكادر مش بنرسمه: بيتشوّه على الطرف */
+      if (Math.abs(p.x - cx) > W * 0.62) continue;
       if (o.kind === 'car') drawCar(p, o); else drawRival(p, o);
     }
     drawPopups(dt);
