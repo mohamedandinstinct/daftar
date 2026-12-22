@@ -146,6 +146,7 @@
     + '</div>'
     + '<span class="ia-rec-s" role="status">Not recording</span></div>'
     + '<div class="ia-foot"><a href="history.html">Full log</a>'
+    + '<button class="ia-refresh" type="button" data-sound="1">Sound on</button>'
     + '<button class="ia-refresh" type="button" data-goto="1">Go to</button>'
     + '<button class="ia-refresh" type="button" data-refresh="1">Check for updates</button></div>'
     + '</div>';
@@ -255,6 +256,25 @@
   }
 
   // طريق التحديث اللي مش محتاج إيماءة خالص: ضغطة واحدة على «حدّث التطبيق»
+  // الصوت: كل حاجة بتمر من هنا، ولو الصوت مش متحمّل (نسخة قديمة في الكاش) مفيش أي خطأ
+  function snd(name){
+    try { if (window.iaSound && window.iaSound.play) window.iaSound.play(name); } catch(e){}
+  }
+  function paintSound(){
+    var b = panel.querySelector('[data-sound]');
+    if (!b) return;
+    var on = true;
+    try { on = !(window.iaSound && window.iaSound.isOn && !window.iaSound.isOn()); } catch(e){}
+    b.textContent = on ? 'Sound on' : 'Sound off';
+    b.setAttribute('aria-pressed', on ? 'false' : 'true');
+  }
+  function toggleSound(){
+    var on = true;
+    try { on = window.iaSound ? window.iaSound.toggle() : false; } catch(e){ on = false; }
+    paintSound();
+    if (on) snd('confirm');
+  }
+
   function runRefresh(){
     var fn = window.iaRefreshNow;
     if (typeof fn === 'function') { fn(); return; }
@@ -417,6 +437,8 @@
     panel.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     if (list) list.scrollTop = 0;      // أول اختيار فوق يبان دايمًا
+    paintSound();
+    snd('nav');
     load();
   }
   function closePanel(){
@@ -494,6 +516,7 @@
   panel.addEventListener('click', function(e){
     var t = e.target;
     if (t && t.closest && t.closest('[data-close]')) { closePanel(); return; }
+    if (t && t.closest && t.closest('[data-sound]')) { toggleSound(); return; }
     if (t && t.closest && t.closest('[data-goto]')) { closePanel(); openSheet(); return; }
     if (t && t.closest && t.closest('[data-refresh]')) { runRefresh(); }
   });

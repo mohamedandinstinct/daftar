@@ -312,6 +312,7 @@
 </div>
 
 <script src="recorder.js"></script>
+<script src="sound.js"></script>
 <script src="undo.js"></script>
 <script src="backup.js"></script>
 <script src="net.js"></script>
@@ -352,6 +353,9 @@
 
   var toastTimer = null;
   // الـtoast متعلن لقارئ الشاشة: النص في role=status / aria-live=polite، والزرار براه
+  function snd(name){
+    try { if (window.iaSound && window.iaSound.play) window.iaSound.play(name); } catch(e){}
+  }
   function toast(msg, action){
     toastMsg.textContent = msg;
     if (action) {
@@ -643,6 +647,7 @@
           return;
         }
       }
+      snd('confirm');
       var wasEdit = !!editId;
       photos.forEach(function(p){ if (p.url && !p.existing) URL.revokeObjectURL(p.url); });
       resetComposer();
@@ -940,6 +945,7 @@
       // التسليم نفسه في backup.js: على الآيفون قائمة المشاركة، وغير كده تنزيل عادي
       return iaBackup.deliver(res).then(function(how){
         expBtn.disabled = false; expBtn.textContent = 'Export backup';
+        if (how === 'shared' || how === 'downloaded') snd('confirm');
         if (how === 'shared') { toast('Backup ready. Choose "Save to Files" in the share sheet'); return; }
         if (how === 'cancelled') { toast('Export cancelled. Nothing was saved'); return; }
         if (how === 'nothing') { toast('Nothing to export yet'); return; }
@@ -950,6 +956,7 @@
       });
     }).catch(function(){
       expBtn.disabled = false; expBtn.textContent = 'Export backup';
+      snd('error');
       toast('Could not prepare the backup. Try again.');
     });
   }
@@ -1005,6 +1012,7 @@
     chain.then(function(){
       if (added) save(notes);
       render();
+      if (added) snd('confirm');
       if (added) toast('Added ' + added + (added === 1 ? ' note' : ' notes') + (skipped ? ', ' + skipped + ' already existed' : ''));
       else toast('Nothing new. All notes are already here.');
     });

@@ -90,7 +90,7 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>This page is not stored on your phone.<br>Check your connection and try again.</p>'
  + '<a href="./">Open the app</a></div></body></html>';
 
-var CACHE = 'daftar-v71';
+var CACHE = 'daftar-v72';
 var ASSETS = [
   './',
   'index.html',
@@ -110,6 +110,7 @@ var ASSETS = [
   'net.js',
   'backup.js',
   'recorder.js',
+  'sound.js',
   'manifest.webmanifest',
   'version.json',
   'icons/apple-touch-icon.png',
