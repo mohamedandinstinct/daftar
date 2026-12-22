@@ -90,7 +90,7 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
  + '<a href="./">افتح التطبيق</a></div></body></html>';
 
-var CACHE = 'daftar-v32';
+var CACHE = 'daftar-v33';
 var ASSETS = [
   './',
   'index.html',
@@ -101,6 +101,7 @@ var ASSETS = [
   'offline.html',
   'game.js',
   'app.js',
+  'refresh.js',
   'gestures.js',
   'shell.js',
   'push.js',
@@ -108,6 +109,7 @@ var ASSETS = [
   'net.js',
   'backup.js',
   'manifest.webmanifest',
+  'version.json',
   'icons/apple-touch-icon.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
@@ -132,6 +134,17 @@ self.addEventListener('activate', function(e){
 });
 self.addEventListener('fetch', function(e){
   if (e.request.method !== 'GET') return;
+  // version.json هو اللي بيقول إذا كان فيه نسخة جديدة — عمره ما يتخدم من الكاش
+  var path = '';
+  try { path = new URL(e.request.url).pathname; } catch (err) { path = ''; }
+  if (path.slice(-12) === 'version.json') {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-store' }).catch(function(){
+        return new Response('{"cache":""}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+      })
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function(hit){
       if (hit) {

@@ -20,14 +20,14 @@
     --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html{background:#030304; height:100%}
+  html{background:#030304; height:100%; overscroll-behavior-y:none}
   body{min-height:100%}
   body{
     margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
     color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Segoe UI",Tahoma,Arial,sans-serif;
     display:flex; flex-direction:column; min-height:100vh;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-    overscroll-behavior-y:contain;
+    overscroll-behavior-y:none;
   }
   header{
     padding:18px 20px 10px; display:flex; align-items:center; gap:12px;
@@ -1013,6 +1013,7 @@
   migrateLSPhotos();
 })();
 </script>
+<script src="refresh.js"></script>
 <script src="app.js"></script>
 <script src="gestures.js"></script>
 <script src="shell.js"></script>

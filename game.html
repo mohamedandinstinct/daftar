@@ -18,7 +18,7 @@
     --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
-  html{background:#030304; min-height:100%}
+  html{background:#030304; min-height:100%; overscroll-behavior-y:none}
   html,body{height:100%; margin:0}
   body{
     background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%);
@@ -113,6 +113,8 @@
 
 <script src="net.js"></script>
 <script src="game.js"></script>
+<script src="refresh.js"></script>
+<script src="app.js"></script>
 <script src="gestures.js"></script>
 <script src="shell.js"></script>
 </body>

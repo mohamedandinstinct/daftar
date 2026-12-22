@@ -1,83 +1,87 @@
-/* IA — التحديث التلقائي والسحب لأسفل للتحديث (مفيش زرار «تحديث» خلاص) */
+/* IA — التحديث: بنسأل السيرفر الأول، وبعد ما نتأكد إن فيه نسخة جديدة بس
+   بنمسح الكاش ونعيد التحميل. لو الفحص فشل، مفيش حاجة بتتمسح.
+   السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
+   زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var refreshing = false;
+  var BUILD = 'daftar-v33';          // لازم يطابق CACHE في sw.js و version.json
+  var VERSION_URL = 'version.json';
+  var CHECK_MS = 6000;               // مهلة فحص النسخة
+  var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
+  var OK_MS = 1800;                  // «اتحدّث» قبل إعادة التحميل (1.5–2 ثانية)
+  var FAIL_MS = 5000;                // «معرفناش نحدّث» على الشاشة
+  var JUST_KEY = 'ia.just.refreshed';
+
+  var R = window.iaRefreshCore || {
+    THRESH: 72,
+    pull: function(){ return 'none'; },
+    isNewer: function(a, b){ return !!b && String(a) !== String(b); },
+    cause: function(){ return 'السبب مش معروف'; },
+    reduce: function(s){ return s; }
+  };
+  var THRESH = R.THRESH;
+
+  var refreshing = false;   // فيه فحص شغال
+  var state = 'idle';
+
   function reloadFresh(){
-    if (refreshing) return;
-    refreshing = true;
     location.replace(location.pathname + '?v=' + Date.now());
   }
 
-  function forceUpdate(){
-    if (refreshing) return;
-    var go = function(){ setTimeout(reloadFresh, 450); };
-    var work = [];
-    if ('serviceWorker' in navigator) {
-      work.push(navigator.serviceWorker.getRegistrations().then(function(regs){
-        return Promise.all(regs.map(function(r){ return r.unregister().catch(function(){}); }));
-      }).catch(function(){}));
-    }
-    if (window.caches) {
-      work.push(caches.keys().then(function(keys){
-        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
-      }).catch(function(){}));
-    }
-    var guard = setTimeout(go, 3000);
-    Promise.all(work).then(function(){ clearTimeout(guard); go(); }, function(){ clearTimeout(guard); go(); });
-  }
-  window.iaForceUpdate = forceUpdate;
-
-  // السحب لأسفل بيعمل اللي الزرار القديم كان بيعمله: صفحة ليها تحديث خاص بيها
-  // (زي سجل الإشعارات) بتسجّل iaPageRefresh، وغير كده بنكسر الكاش ونعيد التحميل
-  function pullRefresh(){
-    var hook = window.iaPageRefresh;
-    if (typeof hook === 'function') {
-      var p;
-      try { p = hook(); } catch(e){ resetPull(); return; }
-      if (p && typeof p.then === 'function') { p.then(resetPull, resetPull); }
-      else { resetPull(); }
-      return;
-    }
-    forceUpdate();
-  }
-
-  /* السحب لأسفل من أول الصفحة = تحديث */
-  var THRESH = 72, startY = null, dy = 0, pill = null;
-  var pullTimer = null;
-  var PULL_MS = 8000;   // سقف أمان: لو التحديث اتعلّق، المؤشر يرجع مكانه لوحده
-
-  // المؤشر والشريط بيرجعوا لوضعهم في كل الحالات: نجح، فشل، أو اتساب
-  function resetPull(){
-    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
-    hidePill();
-    slide(0);
-  }
-  function armPullWatchdog(){
-    if (pullTimer) clearTimeout(pullTimer);
-    pullTimer = setTimeout(function(){
-      pullTimer = null;
-      refreshing = false;   // مفيش إعادة تحميل حصلت — نسمح بمحاولة تانية
-      hidePill();
-      slide(0);
-    }, PULL_MS);
+  /* ---------- المؤشر + منطقة الإعلان ---------- */
+  var pill = null;
+  var styleEl = null;
+  function ensureStyle(){
+    if (styleEl || document.getElementById('iaRefreshStyle')) return;
+    styleEl = document.createElement('style');
+    styleEl.id = 'iaRefreshStyle';
+    styleEl.appendChild(document.createTextNode(
+      '@keyframes iaSpin{to{transform:rotate(360deg)}}'
+      + '#iaPull .ia-spin{display:inline-block;width:11px;height:11px;border-radius:50%;'
+      + 'border:2px solid rgba(226,190,96,.35);border-top-color:#e2be60;'
+      + 'animation:iaSpin .8s linear infinite;vertical-align:-1px;margin-inline-end:6px}'
+      + '#iaPull .ia-ic{font-style:normal;font-weight:800;margin-inline-end:6px}'
+      + '#iaPull .ia-why{display:block;font-weight:600;font-size:11px;color:#cbbd9c;margin-top:2px}'
+    ));
+    document.head.appendChild(styleEl);
   }
   function pillEl(){
     if (pill) return pill;
+    ensureStyle();
     pill = document.createElement('div');
     pill.id = 'iaPull';
-    pill.setAttribute('aria-hidden', 'true');
+    pill.setAttribute('aria-hidden', 'true');   // الإعلان من #iaLive مش من هنا
     pill.style.cssText =
-      'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:99;pointer-events:none;' +
-      'transform:translate(-50%,-70px);opacity:0;transition:transform .18s ease,opacity .18s ease;' +
-      'background:rgba(20,18,16,.97);border:1px solid rgba(212,175,55,.42);color:#efe8d8;' +
-      'border-radius:999px;padding:7px 16px;white-space:nowrap;' +
-      'font:700 12.5px/1.2 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;' +
-      'box-shadow:0 10px 24px rgba(0,0,0,.42)';
+      'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);z-index:240;pointer-events:none;'
+      + 'transform:translate(-50%,-70px);opacity:0;transition:transform .18s ease,opacity .18s ease;'
+      + 'background:rgba(20,18,16,.97);border:1px solid rgba(212,175,55,.42);color:#efe8d8;'
+      + 'border-radius:14px;padding:7px 16px;white-space:nowrap;text-align:center;'
+      + 'font:700 12.5px/1.35 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;'
+      + 'box-shadow:0 10px 24px rgba(0,0,0,.42);max-width:min(88vw,340px);white-space:normal';
     document.body.appendChild(pill);
     return pill;
   }
-  function showPill(text, offset, opacity){
+  function liveEl(){
+    var el = document.getElementById('iaLive');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'iaLive';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
+    el.style.cssText = 'position:fixed;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;'
+      + 'clip:rect(0 0 0 0);white-space:nowrap;border:0';
+    document.body.appendChild(el);
+    return el;
+  }
+  var liveText = '';
+  function announce(text){
+    if (!text || text === liveText) return;
+    liveText = text;
+    liveEl().textContent = text;
+  }
+  function paint(html, offset, opacity){
     var p = pillEl();
-    p.textContent = text;
+    p.innerHTML = html;
     p.style.opacity = String(opacity === undefined ? 1 : opacity);
     p.style.transform = 'translate(-50%,' + offset + 'px)';
   }
@@ -86,9 +90,8 @@
     pill.style.opacity = '0';
     pill.style.transform = 'translate(-50%,-70px)';
   }
-  function atTop(){
-    return (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
-  }
+
+  /* ---------- حركة الصفحة ---------- */
   var hdr = null, mnn = null;
   function slide(off){
     if (!hdr) { hdr = document.querySelector('header'); if (hdr) hdr.style.transition = 'transform .18s ease'; }
@@ -97,33 +100,236 @@
     if (hdr) hdr.style.transform = v;
     if (mnn) mnn.style.transform = v;
   }
+
+  var pullTimer = null;
+  // المؤشر بيرجع لوضعه في كل الحالات: نجح، فشل، اتساب، أو اتلغى
+  function resetPull(){
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    state = R.reduce(state, { type: 'rest' });
+    hidePill();
+    slide(0);
+  }
+  function armPullWatchdog(){
+    if (pullTimer) clearTimeout(pullTimer);
+    pullTimer = setTimeout(function(){
+      pullTimer = null;
+      fail({ kind: 'timeout' });   // عدّى السقف من غير رد = فشل، مش «شغال» لآخر الدهر
+    }, PULL_MS);
+  }
+
+  /* ---------- حالات المؤشر ---------- */
+  function working(){
+    state = R.reduce(state, { type: 'start' });
+    slide(46);
+    paint('<span class="ia-spin" aria-hidden="true"></span>بحدّث…', 0, 1);
+    announce('بحدّث…');
+  }
+  function ok(){
+    state = R.reduce(state, { type: 'newer' });
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    paint('<i class="ia-ic" aria-hidden="true">✓</i>اتحدّث', 0, 1);
+    announce('اتحدّث، بنعيد التحميل');
+    setTimeout(forceUpdate, OK_MS);   // «اتحدّث» تفضل 1.8 ثانية وبعدها إعادة التحميل
+  }
+  function current(){
+    state = R.reduce(state, { type: 'same' });
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    paint('<i class="ia-ic" aria-hidden="true">✓</i>إنت على آخر نسخة', 0, 1);
+    announce('إنت على آخر نسخة');
+    setTimeout(function(){ if (state === 'current') resetPull(); }, OK_MS + 600);
+  }
+  function fail(err){
+    if (state === 'ok') return;   // خلاص اتأكدنا وبنعيد التحميل، مفيش رجوع
+    state = R.reduce(state, { type: 'error' });
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    refreshing = false;                 // المحاولة التانية مسموحة على طول
+    var why = R.cause(kindOf(err));
+    paint('<i class="ia-ic" aria-hidden="true">⚠</i>معرفناش نحدّث، النسخة اللي معاك شغالة'
+      + '<span class="ia-why">' + why + '</span>', 0, 1);
+    announce('معرفناش نحدّث، النسخة اللي معاك شغالة. ' + why);
+    setTimeout(function(){
+      if (state === 'fail') { resetPull(); }
+    }, FAIL_MS);
+  }
+  function kindOf(err){
+    if (!err) return 'unknown';
+    if (err.kind) return err.kind;
+    if (err.name === 'AbortError') return 'timeout';
+    if (err.status === 401 || err.status === 403) return 'rejected';
+    if (err.status === 429) return 'busy';
+    if (typeof err.status === 'number' && err.status >= 500) return 'server';
+    if (typeof err.status === 'number' && err.status > 0) return 'rejected';
+    if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) return 'offline';
+    if (err.name === 'TypeError') return 'network';
+    return 'unknown';
+  }
+
+  /* ---------- فحص النسخة: قبل أي مسح ---------- */
+  function checkVersion(){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var ctrl = ('AbortController' in window) ? new AbortController() : null;
+      var timer = setTimeout(function(){
+        if (done) return;
+        done = true;
+        if (ctrl) { try { ctrl.abort(); } catch(e){} }
+        var te = new Error('timeout'); te.kind = 'timeout'; reject(te);
+      }, CHECK_MS);
+      fetch(VERSION_URL + '?t=' + Date.now(), {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function(r){
+        if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; }
+        return r.json();
+      }).then(function(data){
+        if (done) return;
+        done = true; clearTimeout(timer);
+        var remote = (data && data.cache) || '';
+        resolve({ remote: remote, newer: R.isNewer(BUILD, remote) });
+      }).catch(function(err){
+        if (done) return;
+        done = true; clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  /* بعد ما نتأكد إن فيه نسخة جديدة بس: بنمسح الكاش ونعيد التحميل.
+     مش بنلغي تسجيل الـservice worker — إلغاؤه ممكن يضيّع اشتراك الإشعارات. */
+  function forceUpdate(){
+    try { sessionStorage.setItem(JUST_KEY, '1'); } catch(e){}
+    var work = [];
+    if (window.caches) {
+      work.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      }).catch(function(){}));
+    }
+    if ('serviceWorker' in navigator) {
+      work.push(navigator.serviceWorker.getRegistration().then(function(reg){
+        if (!reg) return;
+        return reg.update().then(function(){
+          if (reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch(e){} }
+        }).catch(function(){});
+      }).catch(function(){}));
+    }
+    Promise.all(work).then(reloadFresh, reloadFresh);
+  }
+
+  // التحديث: فحص → (جديد: «اتحدّث» ثم إعادة تحميل) أو (نفس النسخة: «إنت على آخر نسخة») أو فشل بالسبب
+  function refresh(){
+    if (refreshing) return;
+    refreshing = true;
+    working();
+    armPullWatchdog();
+    checkVersion().then(function(res){
+      if (!refreshing) return;   // السقف ضرب واعتبرناه فشل — مفيش داعي نكمّل
+      if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+      if (res.newer) { ok(); return; }
+      // نفس النسخة: مفيش مسح كاش ولا إعادة تحميل — بس بنسأل الصفحة لو ليها تحديث خاص بيها
+      var hook = window.iaPageRefresh;
+      if (typeof hook === 'function') {
+        var p;
+        try { p = hook(); } catch(e){ refreshing = false; resetPull(); return; }
+        if (p && typeof p.then === 'function') {
+          var settle = function(){ refreshing = false; current(); };
+          var settled = function(){ refreshing = false; resetPull(); };
+          p.then(settle, settled);
+          return;
+        }
+      }
+      refreshing = false;
+      current();
+    }, function(err){
+      fail(err);
+    });
+  }
+  window.iaRefreshNow = refresh;
+  window.iaForceUpdate = forceUpdate;
+
+  function pullRefresh(){
+    refresh();
+  }
+
+  /* ---------- السحب لأسفل من أول الصفحة ---------- */
+  var startY = null, dy = 0, pulling = false;
+
+  function atTop(){
+    var y = window.scrollY;
+    if (typeof y !== 'number' || isNaN(y)) y = document.documentElement.scrollTop || 0;
+    return y <= 1;   // iOS بيرجّع كسور أو أرقام سالبة بعد النطة، فـ0 بالظبط مش شرط
+  }
+  // لو اللمسة بدأت جوه حاجة بتسكرول (درج، صور، قايمة) مش بناخد الإيماءة منها
+  function inScroller(el){
+    var node = el;
+    while (node && node.nodeType === 1 && node !== document.body && node !== document.documentElement) {
+      var cs = window.getComputedStyle ? window.getComputedStyle(node) : null;
+      var oy = cs ? cs.overflowY : '';
+      if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight - node.clientHeight > 4) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+  function skipTarget(el){
+    if (!el || !el.closest) return false;
+    return !!el.closest('canvas, #game, #chart, .chart-wrap, input, textarea, select, .viewer');
+  }
+
   document.addEventListener('touchstart', function(e){
-    if (e.touches.length !== 1 || !atTop()) { startY = null; return; }
-    if (!refreshing) resetPull();       // لمّة قديمة اتسابت متفضلش معلقة
-    startY = e.touches[0].clientY; dy = 0;
+    if (e.touches.length !== 1 || skipTarget(e.target) || !atTop() || inScroller(e.target)) {
+      startY = null; pulling = false; return;
+    }
+    if (!refreshing && state !== 'idle') resetPull();
+    startY = e.touches[0].clientY; dy = 0; pulling = false;
   }, { passive: true });
+
+  // passive:false مقصود: لازم نلغي سحب iOS ونative pull-to-refresh،
+  // وإلا النظام بيسحب الإيماءة مننا وبيبعت touchcancel قبل ما نسيب
   document.addEventListener('touchmove', function(e){
     if (startY === null) return;
+    if (e.touches.length !== 1) { startY = null; pulling = false; resetPull(); return; }
     dy = e.touches[0].clientY - startY;
-    if (dy <= 0 || !atTop()) { if (dy < -8) startY = null; resetPull(); return; }
+    var verdict = R.pull({ dy: dy, atTop: atTop(), inScroller: inScroller(e.target), threshold: THRESH });
+    if (verdict === 'none' || verdict === 'ignore') {
+      if (dy < -8) startY = null;
+      if (pulling) { pulling = false; resetPull(); }
+      return;
+    }
+    if (e.cancelable) e.preventDefault();
+    pulling = true;
     var off = Math.min(dy * 0.5, 56);
     slide(off);
-    showPill(dy >= THRESH ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(0, off - 40), Math.min(1, off / 26));
-  }, { passive: true });
+    paint(verdict === 'ready' ? 'سيب عشان تحدّث' : 'اسحب للتحديث', Math.min(0, off - 40), Math.min(1, off / 26));
+  }, { passive: false });
+
   document.addEventListener('touchend', function(){
     if (startY === null) return;
-    var go = dy >= THRESH && atTop();
-    startY = null;
-    dy = 0;
+    var go = pulling && dy >= THRESH && atTop();
+    startY = null; pulling = false; dy = 0;
     if (go) {
-      slide(46); showPill('بحدّث…', 0, 1);
       armPullWatchdog();
       pullRefresh();
     } else {
       resetPull();
     }
   }, { passive: true });
-  document.addEventListener('touchcancel', function(){ startY = null; dy = 0; resetPull(); }, { passive: true });
+
+  document.addEventListener('touchcancel', function(){
+    var go = pulling && dy >= THRESH;
+    startY = null; pulling = false; dy = 0;
+    if (go) { armPullWatchdog(); pullRefresh(); } else { resetPull(); }
+  }, { passive: true });
+
+  /* «إنت على آخر نسخة» مرة واحدة بعد إعادة التحميل اللي عملناها إحنا */
+  var justRefreshed = false;
+  try {
+    if (sessionStorage.getItem(JUST_KEY) === '1') {
+      sessionStorage.removeItem(JUST_KEY);
+      justRefreshed = true;
+    }
+  } catch(e){}
+  if (justRefreshed) {
+    setTimeout(function(){ current(); }, 350);
+  }
 
   /* الشارة والإشعارات — كلها feature-detected */
   var BANNER_MS = 6000;   // الشريط بيقفل لوحده
@@ -186,12 +392,13 @@
     if (!shown) banner('التطبيق اتحدّث' + (n > 1 ? ' (' + n + ' تحديثات)' : '') + ' — الإشعارات بتوصلك لما تفتح التطبيق', true);
   }
   var pendingUpdates = readCount();
-  if (pendingUpdates > 0) {
+  if (pendingUpdates > 0 && !justRefreshed) {
     setBadge(pendingUpdates);
     banner('التطبيق اتحدّث' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' تحديثات' : '') + '. أنت على آخر نسخة دلوقتي.', false);
     setTimeout(function(){ setBadge(0); writeCount(0); }, 4000);
   } else {
     setBadge(0);
+    writeCount(0);
   }
 
   if ('serviceWorker' in navigator) {
@@ -204,6 +411,11 @@
       notifyUpdate(n);
       reloadFresh();
     });
+    var checkUpdate = function(){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        if (reg) reg.update().catch(function(){});
+      }).catch(function(){});
+    };
     window.addEventListener('load', function(){
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function(reg){
         reg.update().catch(function(){});
@@ -219,12 +431,15 @@
           });
         });
       }).catch(function(){});
+      // فحص التحديث مش بس أول تحميل: كل رجوع للتطبيق (من الـapp switcher كمان)
       document.addEventListener('visibilitychange', function(){
-        if (document.visibilityState !== 'visible') return;
-        navigator.serviceWorker.getRegistration().then(function(reg){
-          if (reg) reg.update().catch(function(){});
-        }).catch(function(){});
+        if (document.visibilityState === 'visible') checkUpdate();
       });
+      window.addEventListener('pageshow', function(e){ if (e.persisted) checkUpdate(); });
+      window.addEventListener('focus', checkUpdate);
     });
   }
+
+  // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
+  window.iaApp = { refresh: refresh, checkVersion: checkVersion, build: BUILD, state: function(){ return state; } };
 })();

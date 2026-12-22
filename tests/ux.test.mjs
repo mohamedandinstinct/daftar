@@ -154,7 +154,7 @@ test('العرض: مدى أوسع متاح في العرض', () => {
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v32'/);
+  assert.match(sw, /var CACHE = 'daftar-v33'/);
   assert.match(sw, /'gestures\.js'/);
 });
 
@@ -170,8 +170,9 @@ test('مؤشر السحب: بيرجع لوضعه لو التحديث فشل أو
   assert.match(end.slice(0, 500), /resetPull\(\)/, 'لما يسيب قبل الحد لازم يرجع');
   const cancel = app.slice(app.indexOf("addEventListener('touchcancel'"));
   assert.match(cancel.slice(0, 200), /resetPull\(\)/, 'touchcancel مش بيرجّع المؤشر');
-  // المؤشر بيتشال لما اللي بيحدّث يخلص أو يفشل
-  assert.match(app, /p\.then\(resetPull, resetPull\)/);
+  // المؤشر بيتشال (أو يعلن «آخر نسخة») لما وعد الصفحة يخلص
+  assert.match(app, /p\.then\(settle, settled\)/);
+  assert.match(app, /var settled = function\(\)\{ refreshing = false; resetPull\(\); \}/);
   // ومفيش كلمة «تحديث» زرار على الرئيسية
   assert.doesNotMatch(read('index.html'), /id="upd"/);
 });

@@ -56,10 +56,16 @@
     + '#iaPanel .ia-retry{margin-top:12px;background:rgba(212,175,55,.14);color:#f0dfae;'
     + 'border:1px solid rgba(212,175,55,.4);border-radius:11px;min-height:44px;min-width:44px;padding:11px 16px;'
     + 'display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:13px;font-weight:700}'
-    + '#iaPanel .ia-foot{padding:10px 16px 0;text-align:center}'
+    + '#iaPanel .ia-foot{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:10px 16px 0;text-align:center}'
     + '#iaPanel .ia-foot a{color:#e2be60;font-size:12.5px;font-weight:700;text-decoration:none;'
     + 'min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;'
     + 'border-bottom:1px dashed rgba(212,175,55,.45);padding:0 8px}'
+    // طريق تحديث من غير إيماءة: مفيش شد، مفيش سحب — ضغطة واحدة
+    + '#iaPanel .ia-refresh{background:rgba(212,175,55,.12);color:#f0dfae;border:1px solid rgba(212,175,55,.4);'
+    + 'border-radius:11px;min-height:44px;min-width:44px;padding:0 14px;display:inline-flex;align-items:center;'
+    + 'justify-content:center;font:inherit;font-size:12.5px;font-weight:700}'
+    + '#iaPanel .ia-refresh:active{background:rgba(212,175,55,.22)}'
+    + '#iaPanel .ia-refresh[disabled]{opacity:.55}'
     // جديد / أقدم: كل إشعار بيقول هو جديد ولا قديم
     + '#iaPanel li .ia-badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;'
     + 'padding:2px 8px;margin-inline-start:8px;vertical-align:2px;line-height:1.5}'
@@ -109,7 +115,8 @@
     + '<div class="ia-card" role="dialog" aria-label="الإشعارات">'
     + '<div class="ia-head"><b>الإشعارات</b><button class="ia-x" type="button" data-close="1">اقفل</button></div>'
     + '<ul></ul>'
-    + '<div class="ia-foot"><a href="history.html">السجل الكامل</a></div>'
+    + '<div class="ia-foot"><a href="history.html">السجل الكامل</a>'
+    + '<button class="ia-refresh" type="button" data-refresh="1">حدّث التطبيق</button></div>'
     + '</div>';
   document.body.appendChild(panel);
   var list = panel.querySelector('ul');
@@ -161,8 +168,24 @@
     bellBtn.appendChild(bl); bellBtn.appendChild(bh);
     bellBtn.addEventListener('click', function(){ closeSheet(); openPanel(); });
     wrap.insertBefore(bellBtn, wrap.firstChild);
+    // نفس طريق التحديث من غير إيماءة موجود هنا كمان
+    var refBtn = document.createElement('button');
+    refBtn.type = 'button';
+    refBtn.className = 'ia-sbtn';
+    var rl = document.createElement('span'); rl.textContent = 'حدّث التطبيق';
+    var rh = document.createElement('small'); rh.textContent = 'لو الشد مش شغال';
+    refBtn.appendChild(rl); refBtn.appendChild(rh);
+    refBtn.addEventListener('click', function(){ closeSheet(); runRefresh(); });
+    wrap.appendChild(refBtn);
   }
   function openSheet(){ buildSheet(); sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+
+  // طريق التحديث اللي مش محتاج إيماءة خالص: ضغطة واحدة على «حدّث التطبيق»
+  function runRefresh(){
+    var fn = window.iaRefreshNow;
+    if (typeof fn === 'function') { fn(); return; }
+    location.replace(location.pathname + '?v=' + Date.now());
+  }
   function closeSheet(){ sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); }
   function sheetOpen(){ return sheet.classList.contains('open'); }
   sheet.addEventListener('click', function(e){
@@ -306,7 +329,8 @@
 
   panel.addEventListener('click', function(e){
     var t = e.target;
-    if (t && t.closest && t.closest('[data-close]')) { closePanel(); }
+    if (t && t.closest && t.closest('[data-close]')) { closePanel(); return; }
+    if (t && t.closest && t.closest('[data-refresh]')) { runRefresh(); }
   });
   bell.addEventListener('click', function(){ panelOpen() ? closePanel() : openPanel(); });
   document.addEventListener('keydown', function(e){
