@@ -101,9 +101,17 @@
   /* ---------- المقاس ---------- */
   /* التوست لازم يقف في مساحة فاضية: تحت كروت الـHUD بالظبط، في العمودي والأفقي */
   function placeToast() {
-    if (!toastEl || !hudEl) return;
-    var b = hudEl.getBoundingClientRect();
-    toastEl.style.top = Math.round(b.bottom + 8) + 'px';
+    if (!toastEl) return;
+    /* التوست تحت أعمق عنصر ظاهر فوق الكانفس: الـHUD أو صف الميل (slider/Tilt/Calibrate) أو زرار الوقفة */
+    var row = [hudEl, document.getElementById('tiltBox'), document.getElementById('btnPause')];
+    var bottom = 0;
+    for (var i = 0; i < row.length; i++) {
+      var el = row[i];
+      if (!el || el.hidden || !el.getBoundingClientRect) continue;
+      var b = el.getBoundingClientRect();
+      if (b.height > 0 && b.bottom > bottom) bottom = b.bottom;
+    }
+    if (bottom > 0) toastEl.style.top = Math.round(bottom + 8) + 'px';
   }
 
   function resize() {
@@ -1054,6 +1062,7 @@
   function markPerm(v) { permSaved = v; try { localStorage.setItem(PERM_KEY, v); } catch (e) {} }
 
   function syncTiltUI() {
+    setTimeout(placeToast, 0);
     if (tiltOn) {
       tiltBox.hidden = false;
       btnPerm.hidden = true;
