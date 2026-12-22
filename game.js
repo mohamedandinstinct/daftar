@@ -431,7 +431,8 @@
   /* ---------- اللعب ---------- */
   function spawn(diff) {
     if (C.nextKind(diff, Math.random()) === 'rival') {
-      var lane = (Math.random() < 0.5 ? -1 : 1) * (0.18 + Math.random() * 0.5);
+      var side = Math.random() < 0.5 ? -1 : 1;
+      var lane = C.clamp(playerX + side * (0.45 + Math.random() * 0.4), -0.9, 0.9);
       objects.push({
         kind: 'rival', z: distance + 16 + Math.random() * 20, x: lane,
         kmh: Math.max(50, C.speedAt(distance) - (12 + Math.random() * 18)),
@@ -531,6 +532,14 @@
     toast('خبطته! +150', 1200);
   }
 
+  function koText(n) {
+    if (n === 0) return 'من غير ولا خبطة لخصم';
+    if (n === 1) return 'خبّطت خصم واحد';
+    if (n === 2) return 'خبّطت خصمين';
+    if (n <= 10) return 'خبّطت ' + n + ' خصوم';
+    return 'خبّطت ' + n + ' خصم';
+  }
+
   function gameOver() {
     state = 'over';
     var isBest = score > best;
@@ -541,7 +550,7 @@
     paintHud(true);
     showOverlay({
       title: 'خلصت الجولة',
-      text: 'القلوب خلصت. خبّطت ' + knockouts + ' خصم في ' + Math.round(distance) + ' متر.',
+      text: 'القلوب خلصت — ' + koText(knockouts) + '، وقطعت ' + Math.round(distance) + ' متر.',
       score: score,
       sub: isBest ? 'أعلى نتيجة جديدة!' : 'أعلى نتيجة: ' + best,
       btn: 'العب تاني',
