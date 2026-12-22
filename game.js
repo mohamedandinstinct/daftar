@@ -515,6 +515,7 @@
     flash = 0.55;
     setPunch(false);
     paintHud(true);
+  if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
   }
 
   function punch() {
@@ -553,6 +554,7 @@
 
   function gameOver() {
     state = 'over';
+  if (window.iaRec) window.iaRec.event('state', {name: 'game-over', data: {score: score, knockouts: knockouts, meters: Math.round(distance)}});
     var isBest = score > best;
     if (isBest) { best = score; try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {} }
     stopLoop();
@@ -586,11 +588,13 @@
     calibrate(true);
     window.iaGameNoGestures = true;
     startLoop();
+  if (window.iaRec) window.iaRec.event('state', {name: 'game-start', data: {tilt: tiltOn}});
   }
 
   function pause() {
     if (state !== 'playing') return;
     state = 'paused';
+  if (window.iaRec) window.iaRec.event('state', {name: 'game-pause', data: {score: score}});
     stopLoop();
     window.iaGameNoGestures = false;
     showOverlay({

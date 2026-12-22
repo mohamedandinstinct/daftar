@@ -66,6 +66,14 @@
     + 'justify-content:center;font:inherit;font-size:12.5px;font-weight:700}'
     + '#iaPanel .ia-refresh:active{background:rgba(212,175,55,.22)}'
     + '#iaPanel .ia-refresh[disabled]{opacity:.55}'
+    + '#iaPanel .ia-rec{padding:12px 16px 6px;margin-top:4px;border-top:1px solid rgba(212,175,55,.16)}'
+    + '#iaPanel .ia-rec-t{display:block;font-size:13.5px;font-weight:800;color:#e8dcc0}'
+    + '#iaPanel .ia-rec-p{display:block;font-size:11.5px;color:#a89c86;line-height:1.6;margin:4px 0 9px}'
+    + '#iaPanel .ia-rec-row{display:flex;gap:8px}'
+    + '#iaPanel .ia-rec-b{flex:1;min-height:44px;border-radius:12px;border:1px solid rgba(212,175,55,.4);background:rgba(212,175,55,.14);color:#f0dfae;font:inherit;font-size:13px;font-weight:700}'
+    + '#iaPanel .ia-rec-b.ghost{background:transparent;border-color:rgba(255,255,255,.16);color:#ded3bb}'
+    + '#iaPanel .ia-rec-b.on{background:rgba(224,120,106,.18);border-color:rgba(224,120,106,.55);color:#f3b9b0}'
+    + '#iaPanel .ia-rec-s{display:block;font-size:11.5px;color:#8d8271;margin-top:7px}'
     // جديد / أقدم: كل إشعار بيقول هو جديد ولا قديم
     + '#iaPanel li .ia-badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;'
     + 'padding:2px 8px;margin-inline-start:8px;vertical-align:2px;line-height:1.5}'
@@ -115,11 +123,55 @@
     + '<div class="ia-card" role="dialog" aria-label="الإشعارات">'
     + '<div class="ia-head"><b>الإشعارات</b><button class="ia-x" type="button" data-close="1">اقفل</button></div>'
     + '<ul></ul>'
+    + '<div class="ia-rec"><b class="ia-rec-t">سجّل الجلسة</b>'
+    + '<p class="ia-rec-p">بيسجل اللي بتعمله جوه التطبيق على الجهاز بس، ومش بيتبعت لأي حد. لو حصلت مشكلة، وقّف التسجيل وصدّر الملف وابعته.</p>'
+    + '<div class="ia-rec-row">'
+    + '<button class="ia-rec-b" type="button" data-rec="toggle">سجّل الجلسة</button>'
+    + '<button class="ia-rec-b ghost" type="button" data-rec="export" hidden>صدّر الجلسة</button>'
+    + '</div>'
+    + '<span class="ia-rec-s" role="status">مفيش تسجيل شغال</span></div>'
     + '<div class="ia-foot"><a href="history.html">السجل الكامل</a>'
     + '<button class="ia-refresh" type="button" data-refresh="1">حدّث التطبيق</button></div>'
     + '</div>';
   document.body.appendChild(panel);
   var list = panel.querySelector('ul');
+
+  /* ---------- سجّل الجلسة ---------- */
+  var recBtn = panel.querySelector('[data-rec="toggle"]');
+  var recExp = panel.querySelector('[data-rec="export"]');
+  var recState = panel.querySelector('.ia-rec-s');
+  function paintRec(){
+    var R = window.iaRec;
+    var on = !!(R && R.isOn());
+    var n = (R && R.count) ? R.count() : 0;
+    var done = !!(R && R.hasSession && R.hasSession());
+    recBtn.textContent = on ? 'وقّف التسجيل' : 'سجّل الجلسة';
+    if (on) recBtn.classList.add('on'); else recBtn.classList.remove('on');
+    recExp.hidden = !(done && !on);
+    recState.textContent = on ? ('بيسجل · ' + n + ' حدث') : (done ? 'فيه جلسة متسجلة، تقدر تصدّرها' : 'مفيش تسجيل شغال');
+  }
+  recBtn.addEventListener('click', function(){
+    if (!window.iaRec) { recState.textContent = 'التسجيل مش متحمّل'; return; }
+    window.iaRec.toggle();
+    paintRec();
+  });
+  recExp.addEventListener('click', function(){
+    if (!window.iaRec) return;
+    recExp.disabled = true;
+    window.iaRec.share().then(function(how){
+      recExp.disabled = false;
+      paintRec();
+      recState.textContent = how === 'shared' ? 'الملف جاهز، اختار «حفظ في الملفات»'
+        : how === 'cancelled' ? 'اتلغى التصدير، مفيش حاجة اتحفظت'
+        : how === 'empty' ? 'مفيش جلسة تتصدّر'
+        : 'الملف اتنزّل';
+    }).catch(function(){
+      recExp.disabled = false;
+      recState.textContent = 'مش قادر أجهّز الملف، جرّب تاني';
+    });
+  });
+  document.addEventListener('ia:rec', paintRec);
+  paintRec();
 
   /* ---------- لوحة الاختيارات (سحب شمال جوه أي ميزة) ---------- */
   var FEATURES = [

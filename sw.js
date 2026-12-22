@@ -90,7 +90,7 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>الصفحة دي مش متخزنة على الجهاز.<br>اتأكد من الاتصال وجرّب تاني.</p>'
  + '<a href="./">افتح التطبيق</a></div></body></html>';
 
-var CACHE = 'daftar-v43';
+var CACHE = 'daftar-v44';
 var ASSETS = [
   './',
   'index.html',
@@ -109,6 +109,7 @@ var ASSETS = [
   'undo.js',
   'net.js',
   'backup.js',
+  'recorder.js',
   'manifest.webmanifest',
   'version.json',
   'icons/apple-touch-icon.png',
