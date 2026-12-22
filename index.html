@@ -162,6 +162,12 @@
   .tile-ic svg{width:32px;height:32px;display:block}
   .tile-name{font-size:17px;font-weight:800;line-height:1.25}
   .tile-name small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:3px}
+  .safety{margin:14px 4px 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(224,120,106,.34);
+    background:rgba(224,120,106,.08);color:#e9d9cf}
+  .safety p{margin:0;font-size:12.5px;line-height:1.6}
+  .safety b{color:#f3b9b0}
+  .safety button{margin-top:10px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(224,120,106,.45);
+    background:rgba(224,120,106,.16);color:#f3b9b0;font:inherit;font-size:13px;font-weight:700}
   .push-row{margin:16px 4px 0;display:flex;flex-direction:column;gap:7px;align-items:center}
   .push-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:rgba(226,190,96,.12);color:#f0dfae;border:1px solid rgba(226,190,96,.34);border-radius:999px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:700;line-height:1.2;transition:transform .12s ease,opacity .12s ease}
   .push-btn:active{transform:scale(.97)}
@@ -216,7 +222,7 @@
     <ol class="fr-steps">
       <li><b>Install the app:</b> In Safari tap Share (square with an arrow up) → "Add to Home Screen" → "Add". Notifications only work from the installed app, not a Safari tab.</li>
       <li><b>Where your data lives:</b> Notes and photos stay on your phone only. No account, no server, nobody else sees them.</li>
-      <li><b>Heads up:</b> If you clear Safari data (Settings → Safari → Clear History and Website Data) or delete the app from the Home Screen, everything is gone for good.</li>
+      <li><b>Heads up:</b> This app keeps its data separate from Safari. Clearing Safari data, deleting the app from the Home Screen, or reinstalling it (even to fix a setting like rotation) deletes your notes for good. Export a backup before you do any of that.</li>
     </ol>
     <p class="fr-line">Export a backup now and then and keep it in iCloud or send it to yourself.</p>
     <div class="fr-actions">
@@ -263,6 +269,11 @@
     </a>
 
   </section>
+  <section class="safety" id="safetyNote" hidden>
+    <p><b>Rotating the app?</b> If the installed app still will not rotate, do not delete its icon. Deleting it deletes your notes. Export a backup first, then re-add the app and restore that backup.</p>
+    <button id="safetyOk" type="button">Got it</button>
+  </section>
+
   <section class="push-row">
     <button class="push-btn off" id="pushBtn" type="button"><span class="push-dot" aria-hidden="true"></span><span id="pushLabel">Turn on notifications</span></button>
     <p class="push-note" id="pushNote">Tap here to get a notification when the app updates</p>
@@ -315,6 +326,17 @@
     try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch(e){}
   });
   doneBtn.addEventListener('click', hideCard);
+
+  var SAFETY_KEY = 'ia.safety.rotation.v1';
+  var safety = document.getElementById('safetyNote');
+  var safetyOk = document.getElementById('safetyOk');
+  try {
+    if (safety && localStorage.getItem(SAFETY_KEY) !== 'done') safety.hidden = false;
+  } catch(e){}
+  if (safetyOk) safetyOk.addEventListener('click', function(){
+    safety.hidden = true;
+    try { localStorage.setItem(SAFETY_KEY, 'done'); } catch(e){}
+  });
 
   var openFile = document.getElementById('frOpenFile');
   if (openFile) {
