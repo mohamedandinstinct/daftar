@@ -195,6 +195,9 @@
     + '#lab .mk.sq2{width:9px;height:3px;background:#8fd6a8;border-radius:2px}'
     + '#lab .lab-money b{color:#f6ecc9;font-weight:800;font-size:12.5px}'
     + '#lab #labChart{display:block;width:100%;height:300px;touch-action:pan-y}'
+    + '#lab .lab-key{display:flex;flex-wrap:wrap;gap:12px;margin:8px 2px 0;font-size:10.5px;color:#a89c86}'
+    + '#lab .lab-key span{display:inline-flex;align-items:center;gap:5px}'
+    + '#lab .lab-key i{width:11px;height:3px;border-radius:2px;display:block}'
     + '#lab .lab-src{margin:7px 2px 0;font-size:10.5px;line-height:1.5;color:#8d8271}'
     + '#lab .lab-fit{margin:12px 0 0;padding:10px 12px;border-radius:12px;font-size:11.5px;line-height:1.6;'
     + 'background:rgba(224,106,90,.12);border:1px solid rgba(224,106,90,.42);color:#f0b4a6}'
@@ -259,6 +262,9 @@
     + '<p class="lab-status" id="labStatus" role="status" aria-live="polite"></p>'
     + '<p class="lab-fit" id="labFit" hidden></p>'
     + '<div class="lab-block"><div class="lab-chart"><canvas id="labChart"></canvas></div>'
+    + '<div class="lab-key" id="labKey"><span><i style="background:#b9ae96"></i>Bitcoin price</span>'
+    + '<span><i style="background:#5aa9e6"></i>TRAIN wallet</span>'
+    + '<span><i style="background:#5fd08a"></i>TEST wallet</span></div>'
     + '<p class="lab-src" id="labSrc"></p>'
     + '<div class="lab-money" id="moneyTrain"><span class="lab-key"><i class="mk sq"></i>TRAIN</span><span>$1,000 → —</span></div>'
     + '<div class="lab-money" id="moneyTest"><span class="lab-key"><i class="mk sq2"></i>TEST</span><span>$1,000 → —</span></div>'
@@ -417,7 +423,7 @@
   }
 
   /* ---------------- الرسم ---------------- */
-  var COL = { price: 'rgba(180,170,150,.5)', wallet: '#5fd08a' };
+  var COL = { price: 'rgba(180,170,150,.5)', wallet: '#5fd08a', train: '#5aa9e6' };
   var FONT = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
 
   function seriesOn(candles, from, to){ return candles.filter(function(k){ return k.t >= from && k.t <= to; }); }
@@ -458,42 +464,53 @@
     var span = seriesOn(state.candles || [], t0Range, t1Range);
     if (span.length < 2) { emptyNote(c, 'Run it to see the chart'); return; }
     var s = setup(c), ctx = s.ctx, w = s.w, h = s.h;
-    var padL = 54, padR = 58, padT = 30, padB = 22;   /* padL واسع عشان أرقام المحفظة ما تتقصّش */
+    var padL = 54, padR = 58, padT = 52, padB = 22;   /* padL واسع عشان أرقام المحفظة ما تتقصّش */
     var t0 = span[0].t, t1 = span[span.length - 1].t || t0 + DAY;
     var X = function(t){ return padL + (t - t0) / (t1 - t0) * (w - padL - padR); };
     var res = state.result;
 
-    /* كل مدى بيتظلّل ويتعلّم عليه في مكانه الحقيقي على المحور — مش حسب الترتيب */
+    /* خطوط رأسية على بداية ونهاية كل مدى، ومكتوب عليها التاريخ */
     if (res) {
-      function rectOf(r){
-        var a = X(Math.max(r.from, t0)), b = X(Math.min(r.to, t1));
-        if (b < a) { var tmp = a; a = b; b = tmp; }
-        return { a: Math.max(padL, a), b: Math.min(w - padR, b) };
-      }
-      var rT = rectOf(tr), rE = rectOf(te);
-      ctx.fillStyle = 'rgba(212,175,55,.08)';
-      ctx.fillRect(rT.a, padT, Math.max(0, rT.b - rT.a), h - padT - padB);
-      ctx.fillStyle = 'rgba(95,208,138,.08)';
-      ctx.fillRect(rE.a, padT, Math.max(0, rE.b - rE.a), h - padT - padB);
+      var marks = [
+        { x: X(tr.from), label: 'TRAIN START', t: tr.from, color: COL.train },
+        { x: X(tr.to), label: 'TRAIN END', t: tr.to, color: COL.train },
+        { x: X(te.from), label: 'TEST START', t: te.from, color: COL.wallet },
+        { x: X(te.to), label: 'TEST END', t: te.to, color: COL.wallet }
+      ].filter(function(m){ return isFinite(m.x) && m.x >= padL - 1 && m.x <= w - padR + 1; });
 
-      /* خط رفيع عند بداية كل مدى (المحفظة بتبدأ من $1,000 هناك) */
-      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.lineWidth = 1;
-      [rT.a, rE.a].forEach(function(x){
-        if (x > padL + 1 && x < w - padR - 1) { ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke(); }
+      ctx.save();
+      ctx.setLineDash([3, 4]);
+      ctx.lineWidth = 1;
+      marks.forEach(function(m){
+        ctx.strokeStyle = 'rgba(255,255,255,.20)';
+        ctx.beginPath(); ctx.moveTo(m.x, padT - 4); ctx.lineTo(m.x, h - padB); ctx.stroke();
       });
       ctx.restore();
 
-      var overlapping = !(te.to < tr.from || te.from > tr.to);
-      ctx.font = FONT;
-      function tag(txt, x0, y, color, align){
-        ctx.fillStyle = color;
-        ctx.textAlign = align || 'left';
-        var x = align === 'right' ? x0 : x0 + 6;
-        ctx.fillText(txt, Math.min(Math.max(x, padL + 2), w - padR - 2), y);
-      }
-      /* لو المدى قصير قوي على اليمين، اللافتة تتزحزح للشمال عشان تبان */
-      tag('TRAIN', rT.a > w - padR - 60 ? rT.b : rT.a, padT - 14, 'rgba(226,190,96,.95)', rT.a > w - padR - 60 ? 'right' : 'left');
-      tag('TEST', rE.a > w - padR - 60 ? rE.b : rE.a, padT - (overlapping ? 1 : 14), 'rgba(143,214,168,.95)', rE.a > w - padR - 60 ? 'right' : 'left');
+      /* اللافتات: كل واحدة ليها مدى أفقي، ولو مداها بيتقاطع مع اللي فوقها تنزل سطر */
+      ctx.font = '9px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+      var placed = [];
+      marks.forEach(function(m){
+        var txt = m.label + ' ' + fmtDay(m.t);
+        var wdt = ctx.measureText(txt).width;
+        var align = 'left', tx = m.x + 3;
+        if (tx + wdt > w - padR) { align = 'right'; tx = m.x - 3; }
+        var x0 = align === 'left' ? tx : tx - wdt;
+        var x1 = align === 'left' ? tx + wdt : tx;
+        var row = 0;
+        for (var r = 0; r < 3; r++) {
+          var clash = false;
+          for (var q = 0; q < placed.length; q++) {
+            if (placed[q].row === r && !(x1 < placed[q].x0 - 6 || x0 > placed[q].x1 + 6)) clash = true;
+          }
+          row = r;
+          if (!clash) break;
+        }
+        placed.push({ row: row, x0: x0, x1: x1 });
+        ctx.fillStyle = m.color;
+        ctx.textAlign = align;
+        ctx.fillText(txt, Math.min(Math.max(tx, padL + 1), w - padR - 1), padT - 20 - row * 11);
+      });
     }
 
     /* محور السعر (يمين) */
@@ -510,8 +527,8 @@
 
     /* محور المحفظة (شمال) + الخطين */
     var curves = [];
-    if (res && res.trainCurve) curves.push({ curve: res.trainCurve, trades: res.train ? res.train.trades : null });
-    if (res && res.testCurve) curves.push({ curve: res.testCurve, trades: res.test ? res.test.trades : null });
+    if (res && res.trainCurve) curves.push({ curve: res.trainCurve, color: COL.train });
+    if (res && res.testCurve) curves.push({ curve: res.testCurve, color: COL.wallet });
     if (curves.length) {
       var vmin = Infinity, vmax = -Infinity;
       curves.forEach(function(o){ o.curve.forEach(function(pt){ if (pt.v < vmin) vmin = pt.v; if (pt.v > vmax) vmax = pt.v; }); });
@@ -527,7 +544,7 @@
       curves.forEach(function(o){
         ctx.beginPath();
         o.curve.forEach(function(pt, i){ var x = X(pt.t), y = Yv(pt.v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-        ctx.strokeStyle = COL.wallet; ctx.lineWidth = 2.1; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.strokeStyle = o.color; ctx.lineWidth = 2.1; ctx.lineJoin = 'round'; ctx.stroke();
       });
       ctx.font = FONT; ctx.fillStyle = '#a89c86'; ctx.textAlign = 'right';
       ctx.fillText(fmtMoney(vmax), padL - 6, padT - 8);
