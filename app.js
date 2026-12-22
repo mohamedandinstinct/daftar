@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v33';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v34';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
@@ -399,6 +399,35 @@
   } else {
     setBadge(0);
     writeCount(0);
+  }
+
+    /* ---------- المسافة تحت المحتوى = ارتفاع الشريط السفلي + 16 ----------
+     الشريط بيطول مع الـsafe area (الآيفون) وبالقايمة اللي بتطول،
+     فالرقم الثابت كان بيطلع غلط: مسافة ميتة في الآخر وفراغ مختلف في كل صفحة. */
+  function fitBottom(){
+    var main = document.querySelector('main');
+    var footer = document.querySelector('footer');
+    if (!main || !footer) return;
+    if (getComputedStyle(document.body).overflow === 'hidden') return;   // وضع العرض بيملأ الشاشة
+    var h = Math.round(footer.getBoundingClientRect().height);
+    if (h > 0) main.style.paddingBottom = (h + 16) + 'px';
+  }
+  window.iaFitBottom = fitBottom;
+  fitBottom();
+  window.addEventListener('resize', fitBottom);
+  window.addEventListener('orientationchange', function(){ setTimeout(fitBottom, 250); });
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(fitBottom).observe(document.querySelector('footer') || document.body); } catch(e){}
+  }
+  if (window.MutationObserver) {
+    var mnnEl = document.querySelector('main');
+    if (mnnEl) {
+      var mo = new MutationObserver(function(){
+        if (mo.t) clearTimeout(mo.t);
+        mo.t = setTimeout(fitBottom, 120);
+      });
+      mo.observe(mnnEl, { childList: true, subtree: true });
+    }
   }
 
   if ('serviceWorker' in navigator) {

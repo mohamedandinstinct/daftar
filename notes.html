@@ -20,6 +20,8 @@
     --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  /* hidden لازم يكسب على أي display في الستايل (الزرار كان بيفضل ظاهر) */
+  [hidden]{display:none !important}
   html{background:#030304; height:100%; overscroll-behavior-y:none}
   body{min-height:100%}
   body{
@@ -62,9 +64,9 @@
   }
   .add:active{transform:scale(.96)}
   .add:disabled{opacity:.45; box-shadow:none}
-  .section{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
+  .section{display:flex;align-items:center;justify-content:space-between;margin:16px 4px 10px}
   .section span{font-size:13px;color:var(--muted)}
-  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
   li{
     background:var(--card); border:1px solid rgba(226,190,96,.10); border-radius:14px;
     padding:13px 14px; display:flex; gap:12px; align-items:flex-start;
@@ -122,7 +124,7 @@
   .page-head .pt{flex:1;min-width:0}
   .page-head h1{font-size:18px;margin:0;font-weight:700}
   .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
-  .tiles{display:flex;flex-direction:column;gap:14px;margin:10px 0 0}
+  .tiles{display:flex;flex-direction:column;gap:12px;margin:16px 0 0}
   .tile{
     display:flex;align-items:center;gap:16px;text-decoration:none;color:var(--ink);
     background:linear-gradient(180deg,var(--card2),var(--card));
@@ -865,9 +867,22 @@
     if (!load().length) { toast('مفيش حاجة تتصدّر لسه'); return; }
     expBtn.disabled = true; expBtn.textContent = 'بجهّز…';
     iaBackup.exportAll().then(function(res){
-      expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
-      if (!res || res.empty) { toast('مفيش حاجة تتصدّر لسه'); return; }
-      toast('نزلت النسخة: ' + res.notes + ' ملاحظة و' + res.photos + ' صورة');
+      if (!res || res.empty) {
+        expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
+        toast('مفيش حاجة تتصدّر لسه');
+        return;
+      }
+      // التسليم نفسه في backup.js: على الآيفون قائمة المشاركة، وغير كده تنزيل عادي
+      return iaBackup.deliver(res).then(function(how){
+        expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
+        if (how === 'shared') { toast('النسخة جاهزة — اختار «حفظ في الملفات» من قائمة المشاركة'); return; }
+        if (how === 'cancelled') { toast('اتلغى التصدير — مفيش حاجة اتحفظت'); return; }
+        if (how === 'nothing') { toast('مفيش حاجة تتصدّر لسه'); return; }
+        toast('نزلت النسخة: ' + res.notes + ' ملاحظة و' + res.photos + ' صورة', {
+          label: 'افتح الملف',
+          run: function(){ iaBackup.openLast(); }
+        });
+      });
     }).catch(function(){
       expBtn.disabled = false; expBtn.textContent = 'تصدير نسخة';
       toast('مش قادر أجهّز النسخة، جرب تاني');
@@ -916,7 +931,8 @@
   }
 
   function importFile(file){
-    if (!file) return;
+    if (!file) { toast('مفيش ملف اتختار'); return; }
+    toast('بقرا الملف…');
     if (file.size > 80 * 1024 * 1024) { toast('الملف كبير أوي'); return; }
     var fr = new FileReader();
     fr.onload = function(){

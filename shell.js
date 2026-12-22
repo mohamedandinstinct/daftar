@@ -33,9 +33,9 @@
     + '#iaPanel .ia-card{position:absolute;top:0;bottom:0;right:0;width:88%;max-width:340px;'
     + 'background:linear-gradient(180deg,#1e1a15,#141210);border-left:1px solid rgba(212,175,55,.22);'
     + 'box-shadow:-14px 0 40px rgba(0,0,0,.55);display:flex;flex-direction:column;'
-    + 'transform:translateX(100%);transition:transform .22s ease;'
+    + 'transform:translateX(100%);transition:transform .22s cubic-bezier(.22,.61,.36,1);'
     + 'padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px)}'
-    + '#iaPanel.open .ia-card{transform:none}'
+    + '#iaPanel.in .ia-card{transform:none}'
     + '#iaPanel .ia-head{display:flex;align-items:center;gap:10px;padding:4px 16px 12px}'
     + '#iaPanel .ia-head b{flex:1;font-size:16px;font-weight:800;color:#efe8d8}'
     + '#iaPanel .ia-x{background:rgba(212,175,55,.14);color:#f0dfae;border:1px solid rgba(212,175,55,.36);'
@@ -81,7 +81,7 @@
     + '#iaSheet .ia-scard{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(180deg,#1e1a15,#141210);'
     + 'border-top:1px solid rgba(212,175,55,.24);border-radius:18px 18px 0 0;box-shadow:0 -14px 40px rgba(0,0,0,.55);'
     + 'padding:14px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .2s ease}'
-    + '#iaSheet.open .ia-scard{transform:none}'
+    + '#iaSheet.in .ia-scard{transform:none}'
     + '#iaSheet .ia-st{display:block;font-size:13px;font-weight:800;color:#e2be60;margin:0 4px 10px}'
     + '#iaSheet .ia-slist{display:flex;flex-direction:column;gap:8px;max-width:560px;margin:0 auto}'
     + '#iaSheet .ia-sbtn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;'
@@ -178,7 +178,13 @@
     refBtn.addEventListener('click', function(){ closeSheet(); runRefresh(); });
     wrap.appendChild(refBtn);
   }
-  function openSheet(){ buildSheet(); sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+  function openSheet(){
+    buildSheet();
+    sheet.classList.add('open');
+    void sheet.offsetWidth;          // المتصفح يحسب الحالة المقفولة الأول، وإلا الحركة بتتلغي
+    sheet.classList.add('in');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
 
   // طريق التحديث اللي مش محتاج إيماءة خالص: ضغطة واحدة على «حدّث التطبيق»
   function runRefresh(){
@@ -186,7 +192,11 @@
     if (typeof fn === 'function') { fn(); return; }
     location.replace(location.pathname + '?v=' + Date.now());
   }
-  function closeSheet(){ sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); }
+  function closeSheet(){
+    sheet.classList.remove('in');
+    sheet.setAttribute('aria-hidden', 'true');
+    setTimeout(function(){ if (!sheet.classList.contains('in')) sheet.classList.remove('open'); }, 220);
+  }
   function sheetOpen(){ return sheet.classList.contains('open'); }
   sheet.addEventListener('click', function(e){
     if (e.target && e.target.closest && e.target.closest('[data-sclose]')) closeSheet();
@@ -316,16 +326,76 @@
   function openPanel(){
     if (sheetOpen()) closeSheet();
     panel.classList.add('open');
+    void panel.offsetWidth;          // نفس الحكاية: الحالة المقفولة تتحسب قبل الحركة
+    panel.classList.add('in');
     panel.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     load();
   }
   function closePanel(){
-    panel.classList.remove('open');
+    panel.classList.remove('in');
     panel.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
+    setTimeout(function(){
+      if (panel.classList.contains('in')) return;
+      panel.classList.remove('open');
+      setCardX(0, false);
+      if (card) { card.style.transition = ''; card.style.transform = ''; }
+      if (bdEl) { bdEl.style.transition = ''; bdEl.style.opacity = ''; }
+    }, 220);
   }
   function panelOpen(){ return panel.classList.contains('open'); }
+
+  /* ---------- الدرج بيتبع الإصبع (مش نقلة حالة عند السيب) ---------- */
+  var card = panel.querySelector('.ia-card');
+  var bdEl = panel.querySelector('.ia-bd');
+  var cardW = 0, dragStartX = 0, dragStartY = 0, dragDx = 0, dragDir = null, dragT = 0, dragHandled = false;
+
+  function setCardX(x, anim){
+    if (!card) return;
+    card.style.transition = anim ? 'transform .2s cubic-bezier(.22,.61,.36,1)' : 'none';
+    card.style.transform = x ? 'translateX(' + Math.round(x) + 'px)' : '';
+    if (bdEl) {
+      bdEl.style.transition = anim ? 'opacity .2s ease' : 'none';
+      bdEl.style.opacity = String(Math.max(0, Math.min(1, 1 - Math.abs(x) / (cardW || 1))));
+    }
+  }
+  panel.addEventListener('touchstart', function(e){
+    if (!panelOpen() || e.touches.length !== 1) { dragDir = null; return; }
+    cardW = card ? card.getBoundingClientRect().width : 0;
+    dragStartX = e.touches[0].clientX;
+    dragStartY = e.touches[0].clientY;
+    dragDx = 0; dragDir = null; dragHandled = false;
+    dragT = Date.now();
+  }, { passive: true });
+  panel.addEventListener('touchmove', function(e){
+    if (!panelOpen() || e.touches.length !== 1) return;
+    var dx = e.touches[0].clientX - dragStartX;
+    var dy = e.touches[0].clientY - dragStartY;
+    if (!dragDir) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) dragDir = 'h';
+      else if (Math.abs(dy) > 8) dragDir = 'v';
+      else return;
+    }
+    if (dragDir !== 'h') return;
+    if (e.cancelable) e.preventDefault();
+    dragDx = dx;
+    // يمين = قفل الدرج (الدرج نفسه على اليمين)، والشمال مقاومة خفيفة
+    setCardX(dx > 0 ? dx : Math.max(-24, dx * 0.25), false);
+  }, { passive: false });
+  panel.addEventListener('touchend', function(){
+    if (dragDir !== 'h') { dragDir = null; return; }
+    var ms = Math.max(1, Date.now() - dragT);
+    var v = dragDx / ms;                                   // بكسل في المللي
+    var shouldClose = dragDx > Math.max(60, cardW * 0.3) || v > 0.5;
+    dragDir = null; dragHandled = true;
+    if (shouldClose) {
+      setCardX(cardW || 400, true);
+      setTimeout(closePanel, 170);
+    } else {
+      setCardX(0, true);                                   // يرجع مكانه بنفس الحركة
+    }
+  }, { passive: true });
 
   panel.addEventListener('click', function(e){
     var t = e.target;
@@ -403,6 +473,7 @@
   }, { passive: true });
 
   document.addEventListener('touchend', function(e){
+    if (dragHandled) { dragHandled = false; active = false; lock = null; return; }
     if (!active) return;
     var wasH = (lock === 'h');
     active = false; lock = null;

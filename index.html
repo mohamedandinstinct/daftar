@@ -20,6 +20,8 @@
     --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  /* hidden لازم يكسب على أي display في الستايل (الزرار كان بيفضل ظاهر) */
+  [hidden]{display:none !important}
   html{background:#030304; height:100%; overscroll-behavior-y:none}
   body{min-height:100%}
   body{
@@ -64,7 +66,7 @@
   .add:disabled{opacity:.45; box-shadow:none}
   .section{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
   .section span{font-size:13px;color:var(--muted)}
-  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
   li{
     background:var(--card); border:1px solid rgba(226,190,96,.10); border-radius:14px;
     padding:13px 14px; display:flex; gap:12px; align-items:flex-start;
@@ -126,7 +128,7 @@
   .page-head .pt{flex:1;min-width:0}
   .page-head h1{font-size:18px;margin:0;font-weight:700}
   .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
-  .tiles{flex:0 0 auto;display:flex;flex-direction:column;gap:14px;margin:0}
+  .tiles{flex:0 0 auto;display:flex;flex-direction:column;gap:12px;margin:0}
   .upd-note{margin:16px 4px 0;font-size:11.5px;color:#8d8271;text-align:center}
   .tile{
     display:flex;align-items:center;gap:16px;text-decoration:none;color:var(--ink);
@@ -144,7 +146,7 @@
   .tile-ic svg{width:32px;height:32px;display:block}
   .tile-name{font-size:17px;font-weight:800;line-height:1.25}
   .tile-name small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:3px}
-  .push-row{margin:14px 4px 0;display:flex;flex-direction:column;gap:7px;align-items:center}
+  .push-row{margin:16px 4px 0;display:flex;flex-direction:column;gap:7px;align-items:center}
   .push-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;background:rgba(226,190,96,.12);color:#f0dfae;border:1px solid rgba(226,190,96,.34);border-radius:999px;padding:11px 18px;font-family:inherit;font-size:13px;font-weight:700;line-height:1.2;transition:transform .12s ease,opacity .12s ease}
   .push-btn:active{transform:scale(.97)}
   .push-btn.on{background:rgba(212,175,55,.2);border-color:rgba(212,175,55,.5);color:#f6ecc9}
@@ -156,7 +158,7 @@
 
   /* ── كارت أول تشغيل: التثبيت، وفين البيانات، وتحذير المسح، ونسخة بضغطة ── */
   .firstrun{
-    flex:0 0 auto; margin:0 0 18px; padding:16px 16px 14px;
+    flex:0 0 auto; margin:0 0 16px; padding:16px 16px 14px;
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(212,175,55,.3); border-radius:var(--radius);
     box-shadow:0 10px 26px rgba(0,0,0,.3);
@@ -205,6 +207,7 @@
       <button class="fr-btn primary" id="frExport" type="button">صدّر نسخة دلوقتي</button>
       <button class="fr-btn" id="frDone" type="button">تمام</button>
     </div>
+    <button class="fr-btn" id="frOpenFile" type="button" hidden>مش لاقي الملف؟ افتحه من هنا</button>
     <p class="fr-status" id="frStatus" role="status" aria-live="polite" aria-atomic="true"></p>
   </section>
 
@@ -298,13 +301,31 @@
   });
   doneBtn.addEventListener('click', hideCard);
 
+  var openFile = document.getElementById('frOpenFile');
+  if (openFile) {
+    openFile.hidden = true;
+    openFile.addEventListener('click', function(){ iaBackup.openLast(); });
+  }
+
   expBtn.addEventListener('click', function(){
     expBtn.disabled = true; expBtn.textContent = 'بجهّز…';
+    if (openFile) openFile.hidden = true;
     say('');
     iaBackup.exportAll().then(function(res){
-      expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
-      if (!res || res.empty) { say('مفيش حاجة تتصدّر لسه — اكتب أول ملاحظة الأول.'); return; }
-      say('نزلت نسخة فيها ' + res.notes + ' ملاحظة و' + res.photos + ' صورة. احفظها برّه التطبيق.');
+      if (!res || res.empty) {
+        expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
+        say('مفيش حاجة تتصدّر لسه — اكتب أول ملاحظة الأول.');
+        return;
+      }
+      // على الآيفون رابط التحميل بيسكت من غير ملف: قائمة المشاركة هي الطريق
+      return iaBackup.deliver(res).then(function(how){
+        expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
+        if (how === 'shared') { say('النسخة جاهزة — اختار «حفظ في الملفات» من قائمة المشاركة.'); return; }
+        if (how === 'cancelled') { say('اتلغى التصدير — مفيش حاجة اتحفظت.'); return; }
+        if (how === 'nothing') { say('مفيش حاجة تتصدّر لسه.'); return; }
+        say('نزلت نسخة فيها ' + res.notes + ' ملاحظة و' + res.photos + ' صورة. مش لاقي الملف؟ افتحه من الزرار اللي تحت.');
+        if (openFile) openFile.hidden = false;
+      });
     }).catch(function(){
       expBtn.disabled = false; expBtn.textContent = 'صدّر نسخة دلوقتي';
       say('مش قادر أجهّز النسخة دلوقتي. جرّب تاني.');

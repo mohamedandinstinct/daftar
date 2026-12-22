@@ -19,6 +19,8 @@
     --danger:#e0786a; --radius:18px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  /* hidden لازم يكسب على أي display في الستايل (الزرار كان بيفضل ظاهر) */
+  [hidden]{display:none !important}
   html{background:#030304; height:100%; overscroll-behavior-y:none}
   body{min-height:100%}
   body{
@@ -41,7 +43,7 @@
   .page-head h1{font-size:18px;margin:0;font-weight:700}
   .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
   main{flex:1 1 auto; padding:6px 16px calc(104px + env(safe-area-inset-bottom)); width:100%; max-width:560px; margin-inline:auto}
-  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
   li{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(212,175,55,.16); border-radius:16px;
