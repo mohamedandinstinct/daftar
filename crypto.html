@@ -95,8 +95,16 @@
   .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
   .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f}
   .lg .fin{margin-inline-start:auto;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr}
+  .chart-head{align-items:center;flex-wrap:wrap}
+  .chart-head b{flex:1 1 100%}
+  .chart-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto}
+  .chart-tools button{font:inherit;font-size:12px;font-weight:700;color:#e8d69f;background:rgba(226,190,96,.08);border:1px solid rgba(226,190,96,.20);border-radius:8px;min-width:36px;min-height:34px;padding:0 9px;cursor:pointer}
+  .chart-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .chart-tools button:active{background:rgba(226,190,96,.18)}
+  .chart-hint{margin-top:5px;text-align:center;font-size:10px;color:#8d8271;line-height:1.35}
   .chart-wrap{position:relative;margin-top:2px}
-  #chart{width:100%;height:272px;display:block;border-radius:12px;touch-action:pan-y}
+  #chart{width:100%;height:272px;display:block;border-radius:12px;touch-action:none;cursor:grab}
+  #chart.dragging{cursor:grabbing}
   .status{margin-top:8px;font-size:11px;color:#8d8271;text-align:center;min-height:15px;line-height:1.5}
   .status.err{color:#f2b3ab}
 
@@ -114,6 +122,9 @@
   .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .pcell .k{font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em}
   .pcell .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.2px}
+  .pcell .sub{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;margin-top:2px}
+  .pcell .sub.up{color:#8ed08a}
+  .pcell .sub.down{color:#f0a49c}
   .pcell .v.up{color:#8ed08a}
   .pcell .v.down{color:#f0a49c}
   .empty{font-size:12px;color:#8d8271;text-align:center;padding:10px 0 4px}
@@ -155,13 +166,19 @@
   </section>
 
   <section class="card chart-card" aria-labelledby="cH">
-    <div class="c-head">
+    <div class="c-head chart-head">
       <b id="cH">What the growth would have looked like</b>
+      <div class="chart-tools" role="group" aria-label="Chart zoom controls">
+        <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
+        <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+        <button id="zoomReset" type="button">Reset</button>
+      </div>
     </div>
     <div class="legend" id="legend"></div>
     <div class="chart-wrap">
-      <canvas id="chart" role="img" aria-label="Portfolio growth for each test period, log scale"></canvas>
+      <canvas id="chart" role="img" aria-label="Portfolio growth for each test period, log scale. Scroll or pinch to zoom, drag to pan. Use Home to reset." aria-describedby="chartHint" tabindex="0"></canvas>
     </div>
+    <div class="chart-hint" id="chartHint">Scroll or pinch to zoom · drag to pan · Reset for full range</div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </section>
 
@@ -196,6 +213,8 @@
   var elStatus = document.getElementById('status');
   var elNote = document.getElementById('dataNote');
   var canvas = document.getElementById('chart');
+  var view = null, chartFullView = null, plotBox = null;
+  var pointers = Object.create(null), dragState = null, pinchState = null;
 
   function todayIso(){
     var d = new Date();
@@ -205,9 +224,9 @@
     return '$' + Math.round(n).toLocaleString('en-US');
   }
   function shortMoney(v){
-    if (v >= 1e6) return '$' + (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + 'M';
-    if (v >= 1e3) return '$' + (v / 1e3) + 'k';
-    return '$' + v;
+    if (v >= 1e6) return '$' + (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k';
+    return '$' + Math.round(v).toLocaleString('en-US');
   }
   function fmtExact(n){
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -315,6 +334,7 @@
       out.push({ i: i, s: p.s, e: p.e, r: r, color: COLORS[i % COLORS.length] });
     });
     results = out;
+    view = null;
     paintLegend();
     paintStats();
     draw();
@@ -367,7 +387,9 @@
       var grid = document.createElement('div');
       grid.className = 'pgrid';
       var pct = (o.r.final / o.r.deposit - 1) * 100;
-      addCell(grid, 'Final', fmtMoney(o.r.final), pct >= 0 ? 'up' : 'down');
+      var roundedPct = Math.round(pct);
+      var pctText = (roundedPct >= 0 ? '+' : '') + roundedPct.toLocaleString('en-US') + '%';
+      addCell(grid, 'Final', fmtMoney(o.r.final), pct >= 0 ? 'up' : 'down', pctText);
       addCell(grid, 'Buys', String(o.r.buys), '');
       addCell(grid, 'Sells', String(o.r.sells), '');
 
@@ -376,14 +398,21 @@
       elStats.appendChild(card);
     });
   }
-  function addCell(grid, k, v, cls){
+  function addCell(grid, k, v, cls, sub){
     var c = document.createElement('div');
     c.className = 'pcell';
     var kk = document.createElement('div');
     kk.className = 'k'; kk.textContent = k;
     var vv = document.createElement('div');
     vv.className = 'v' + (cls ? ' ' + cls : ''); vv.textContent = v;
-    c.appendChild(kk); c.appendChild(vv);
+    c.appendChild(kk);
+    c.appendChild(vv);
+    if (sub) {
+      var ss = document.createElement('div');
+      ss.className = 'sub' + (cls ? ' ' + cls : '');
+      ss.textContent = sub;
+      c.appendChild(ss);
+    }
     grid.appendChild(c);
   }
 
@@ -410,46 +439,44 @@
     });
     if (x1 <= x0) x1 = x0 + 1;
     lo = Math.min(lo, 900); hi = Math.max(hi, 2200);
-    var yLo = Math.log10(lo) - 0.06, yHi = Math.log10(hi) + 0.06;
+    chartFullView = { xMin: x0, xMax: x1, yMin: Math.log10(lo) - 0.06, yMax: Math.log10(hi) + 0.06 };
+    view = clampView(view || chartFullView);
+    var xMin = view.xMin, xMax = view.xMax, yLo = view.yMin, yHi = view.yMax;
     var plotW = w - padL - padR, plotH = h - padT - padB;
-    function X(day){ return padL + plotW * ((day - x0) / (x1 - x0)); }
+    plotBox = { padL: padL, padR: padR, padT: padT, padB: padB, w: w, h: h, plotW: plotW, plotH: plotH };
+    function X(day){ return padL + plotW * ((day - xMin) / (xMax - xMin)); }
     function Y(v){ return padT + plotH * (1 - (Math.log10(v) - yLo) / (yHi - yLo)); }
 
-    // gridlines: decades solid-ish, 2x and 5x faint
+    // gridlines and log-scale value labels
     ctx.font = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    var e0 = Math.floor(yLo), e1 = Math.ceil(yHi);
-    for (var e = e0; e <= e1; e++) {
-      [1, 2, 5].forEach(function(m){
-        var v = m * Math.pow(10, e);
-        var y = Y(v);
-        if (y < padT - 1 || y > h - padB + 1) return;
-        var major = m === 1;
-        ctx.beginPath();
-        ctx.strokeStyle = major ? 'rgba(226,190,96,.16)' : 'rgba(226,190,96,.06)';
-        ctx.lineWidth = 1;
-        ctx.moveTo(padL, Math.round(y) + 0.5);
-        ctx.lineTo(w - padR, Math.round(y) + 0.5);
-        ctx.stroke();
-        if (major) {
-          ctx.fillStyle = '#8d8271';
-          ctx.fillText(shortMoney(v), padL - 6, y);
-        }
-      });
+    var logSpan = yHi - yLo;
+    var logStep = logSpan > 1.2 ? 0.30103 : (logSpan > 0.75 ? 0.2 : (logSpan > 0.4 ? 0.1 : Math.max(0.01, logSpan / 4)));
+    var firstLog = Math.ceil((yLo - 1e-9) / logStep) * logStep;
+    for (var ly = firstLog, tickN = 0; ly <= yHi + 1e-8 && tickN < 100; ly += logStep, tickN++) {
+      var v = Math.pow(10, ly);
+      var y = Y(v);
+      if (y < padT - 1 || y > h - padB + 1) continue;
+      var major = Math.abs(ly - Math.round(ly)) < 0.015;
+      ctx.beginPath();
+      ctx.strokeStyle = major ? 'rgba(226,190,96,.16)' : 'rgba(226,190,96,.06)';
+      ctx.lineWidth = 1;
+      ctx.moveTo(padL, Math.round(y) + 0.5);
+      ctx.lineTo(w - padR, Math.round(y) + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = '#8d8271';
+      ctx.fillText(shortMoney(v), padL - 6, y);
     }
 
-    // year ticks
-    var startYear = new Date(x0 * DAY).getUTCFullYear();
-    var endYear = new Date(x1 * DAY).getUTCFullYear();
+    // time ticks adapt from years at full range down to individual days
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    var minGap = 34, lastX = -999;
-    for (var yy = startYear; yy <= endYear; yy++) {
-      var day = Math.round(Date.UTC(yy, 0, 1) / DAY);
-      if (day < x0 || day > x1) continue;
+    var spanDays = xMax - xMin, lastX = -999, minGap = 36;
+    function addDateTick(day, label){
+      if (day < xMin || day > xMax) return;
       var px = X(day);
-      if (px - lastX < minGap) continue;
+      if (px - lastX < minGap) return;
       lastX = px;
       ctx.beginPath();
       ctx.strokeStyle = 'rgba(226,190,96,.07)';
@@ -457,22 +484,55 @@
       ctx.lineTo(Math.round(px) + 0.5, h - padB);
       ctx.stroke();
       ctx.fillStyle = '#8d8271';
-      ctx.fillText(String(yy), px, h - padB + 5);
+      ctx.fillText(label, px, h - padB + 5);
+    }
+    if (spanDays > 730) {
+      var startYear = new Date(xMin * DAY).getUTCFullYear();
+      var endYear = new Date(xMax * DAY).getUTCFullYear();
+      for (var yy = startYear; yy <= endYear; yy++) {
+        var yearDay = Math.round(Date.UTC(yy, 0, 1) / DAY);
+        addDateTick(yearDay, String(yy));
+      }
+    } else if (spanDays > 100) {
+      var firstDate = new Date(xMin * DAY);
+      var monthYear = firstDate.getUTCFullYear(), month = firstDate.getUTCMonth();
+      var monthDay = Math.floor(Date.UTC(monthYear, month, 1) / DAY);
+      if (monthDay < xMin) { month++; if (month > 11) { month = 0; monthYear++; } }
+      for (var mi = 0; mi < 36; mi++) {
+        var md = Math.floor(Date.UTC(monthYear, month, 1) / DAY);
+        if (md > xMax) break;
+        addDateTick(md, new Date(md * DAY).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }));
+        month++; if (month > 11) { month = 0; monthYear++; }
+      }
+    } else {
+      var dayStep = spanDays > 21 ? 7 : (spanDays > 14 ? 2 : 1);
+      var firstTick = Math.ceil(xMin / dayStep) * dayStep;
+      for (var td = firstTick, tickCount = 0; td <= xMax && tickCount < 200; td += dayStep, tickCount++) {
+        var date = new Date(td * DAY);
+        var label = date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+        addDateTick(td, label);
+      }
     }
 
-    // the +100% rule line
+    // the $2,000 rule line and all period curves share the same zoomed plot area
+    var ruleVisible = Math.log10(2000) >= yLo && Math.log10(2000) <= yHi;
+    var y2 = ruleVisible ? Y(2000) : null;
     ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(239,232,216,.55)';
-    ctx.lineWidth = 1;
-    var y2 = Y(2000);
     ctx.beginPath();
-    ctx.moveTo(padL, Math.round(y2) + 0.5);
-    ctx.lineTo(w - padR, Math.round(y2) + 0.5);
-    ctx.stroke();
-    ctx.restore();
+    ctx.rect(padL, padT, plotW, plotH);
+    ctx.clip();
+    if (ruleVisible) {
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(239,232,216,.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, Math.round(y2) + 0.5);
+      ctx.lineTo(w - padR, Math.round(y2) + 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
-    // the lines
+    // the lines, clipped to the current view
     results.forEach(function(o){
       ctx.beginPath();
       var days = o.r.days, eq = o.r.eq;
@@ -484,39 +544,40 @@
       ctx.lineCap = 'round';
       ctx.stroke();
     });
+    ctx.restore();
 
-    // direct labels at the end of each line, staggered so they don't collide
+    // direct labels appear only when their actual period endpoint is in view
     var labels = results.map(function(o){
       var ld = o.r.days[o.r.days.length - 1];
+      var logFinal = Math.log10(o.r.final);
+      if (ld < xMin || ld > xMax || logFinal < yLo || logFinal > yHi) return null;
       return { x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) };
-    }).sort(function(a, b){ return a.v - b.v; });
+    }).filter(Boolean).sort(function(a, b){ return a.v - b.v; });
     var minSep = 11.5;
     for (var i = 1; i < labels.length; i++) {
       var prevL = labels[i - 1];
-      // only nudge when the two ends sit close together on the x axis
-      if (Math.abs(labels[i].x - prevL.x) < 72 && Math.abs(labels[i].y - prevL.y) < minSep) {
-        labels[i].y = prevL.y + minSep;
-      }
+      if (Math.abs(labels[i].x - prevL.x) < 72 && Math.abs(labels[i].y - prevL.y) < minSep) labels[i].y = prevL.y + minSep;
     }
     var overflow = 0;
     if (labels.length) {
-      var bottom = h - padB + 2;
+      var bottom = h - padB - 2;
       for (var j = labels.length - 1; j >= 0; j--) {
         if (j === labels.length - 1 && labels[j].y > bottom) overflow = labels[j].y - bottom;
       }
       if (overflow) labels.forEach(function(l){ l.y -= overflow; });
     }
-    // the rule line's own label, drawn last so the lines never cover it
-    ctx.font = '9.5px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    var ruleTxt = '+100% = $2,000 (rule 3)';
-    var rw = ctx.measureText(ruleTxt).width;
-    var ry = Math.min(h - padB - 4, Math.max(padT + 12, y2 - 4));
-    ctx.fillStyle = 'rgba(8,8,9,.88)';
-    ctx.fillRect(padL + 1, ry - 12, rw + 8, 14);
-    ctx.fillStyle = 'rgba(239,232,216,.78)';
-    ctx.fillText(ruleTxt, padL + 5, ry);
+    if (ruleVisible) {
+      ctx.font = '9.5px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      var ruleTxt = '+100% = $2,000 (rule 3)';
+      var rw = ctx.measureText(ruleTxt).width;
+      var ry = Math.min(h - padB - 4, Math.max(padT + 12, y2 - 4));
+      ctx.fillStyle = 'rgba(8,8,9,.88)';
+      ctx.fillRect(padL + 1, ry - 12, rw + 8, 14);
+      ctx.fillStyle = 'rgba(239,232,216,.78)';
+      ctx.fillText(ruleTxt, padL + 5, ry);
+    }
 
     // end-of-line values, each on a small plate so they stay readable over lines
     ctx.font = '700 10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
@@ -524,7 +585,7 @@
     labels.forEach(function(l){
       var tw = ctx.measureText(l.text).width;
       var tx = l.x + 5;
-      if (tx + tw > w - 3) tx = Math.max(padL + 2, l.x - tw - 5);
+      if (tx + tw > w - padR) tx = Math.max(padL + 2, l.x - tw - 5);
       var ty = Math.max(padT + 5, Math.min(h - padB - 3, l.y));
       ctx.fillStyle = 'rgba(8,8,9,.80)';
       ctx.fillRect(tx - 2, ty - 6.5, tw + 4, 13);
@@ -532,6 +593,143 @@
       ctx.fillText(l.text, tx, ty);
     });
   }
+
+  function copyView(v){ return { xMin: v.xMin, xMax: v.xMax, yMin: v.yMin, yMax: v.yMax }; }
+  function clampView(v){
+    if (!chartFullView) return v;
+    var full = chartFullView;
+    var fullX = full.xMax - full.xMin, fullY = full.yMax - full.yMin;
+    var spanX = Math.max(Math.min(1, fullX), Math.min(fullX, v.xMax - v.xMin));
+    var midX = (v.xMin + v.xMax) / 2;
+    var xMin = midX - spanX / 2, xMax = midX + spanX / 2;
+    if (xMin < full.xMin) { xMax += full.xMin - xMin; xMin = full.xMin; }
+    if (xMax > full.xMax) { xMin -= xMax - full.xMax; xMax = full.xMax; }
+    var minY = Math.min(0.04, fullY);
+    var spanY = Math.max(minY, Math.min(fullY, v.yMax - v.yMin));
+    var midY = (v.yMin + v.yMax) / 2;
+    var yMin = midY - spanY / 2, yMax = midY + spanY / 2;
+    if (yMin < full.yMin) { yMax += full.yMin - yMin; yMin = full.yMin; }
+    if (yMax > full.yMax) { yMin -= yMax - full.yMax; yMax = full.yMax; }
+    return { xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax };
+  }
+  function chartPoint(ev){
+    var r = canvas.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+  function pointOnView(v, p){
+    var b = plotBox;
+    var xr = Math.max(0, Math.min(1, (p.x - b.padL) / b.plotW));
+    var yr = Math.max(0, Math.min(1, (p.y - b.padT) / b.plotH));
+    return { x: v.xMin + xr * (v.xMax - v.xMin), y: v.yMax - yr * (v.yMax - v.yMin), xr: xr, yr: yr };
+  }
+  function zoomAt(factor, p){
+    if (!view || !plotBox) draw();
+    if (!view || !plotBox) return;
+    var b = plotBox, a = pointOnView(view, p);
+    var sx = Math.max(1, (view.xMax - view.xMin) / factor);
+    var sy = Math.max(0.04, (view.yMax - view.yMin) / factor);
+    view = clampView({
+      xMin: a.x - a.xr * sx, xMax: a.x + (1 - a.xr) * sx,
+      yMax: a.y + a.yr * sy, yMin: a.y - (1 - a.yr) * sy
+    });
+    draw();
+  }
+  function zoomCenter(factor){
+    if (!plotBox) { draw(); if (!plotBox) return; }
+    zoomAt(factor, { x: plotBox.padL + plotBox.plotW / 2, y: plotBox.padT + plotBox.plotH / 2 });
+  }
+  function panFrom(start, dx, dy){
+    if (!plotBox) return;
+    var sx = dx / plotBox.plotW * (start.xMax - start.xMin);
+    var sy = dy / plotBox.plotH * (start.yMax - start.yMin);
+    view = clampView({ xMin: start.xMin - sx, xMax: start.xMax - sx, yMin: start.yMin + sy, yMax: start.yMax + sy });
+    draw();
+  }
+  function pinchStart(){
+    var ids = Object.keys(pointers);
+    if (ids.length < 2 || !plotBox || !view) return;
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var anchor = pointOnView(view, mid);
+    pinchState = { view: copyView(view), distance: Math.max(1, Math.sqrt(dx * dx + dy * dy)), anchor: anchor };
+    dragState = null;
+  }
+  function resetZoom(){ view = null; draw(); }
+  canvas.addEventListener('wheel', function(ev){
+    ev.preventDefault();
+    var factor = Math.max(0.5, Math.min(2, Math.exp(-ev.deltaY * 0.002)));
+    zoomAt(factor, chartPoint(ev));
+  }, { passive: false });
+  canvas.addEventListener('pointerdown', function(ev){
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (!view || !chartFullView) draw();
+    if (!view || !chartFullView) return;
+    ev.preventDefault();
+    var p = chartPoint(ev);
+    pointers[ev.pointerId] = p;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (err) {}
+    if (Object.keys(pointers).length === 1) dragState = { id: ev.pointerId, point: p, view: copyView(view || chartFullView) };
+    else if (Object.keys(pointers).length === 2) pinchStart();
+    canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove', function(ev){
+    if (!Object.prototype.hasOwnProperty.call(pointers, ev.pointerId)) return;
+    ev.preventDefault();
+    pointers[ev.pointerId] = chartPoint(ev);
+    var ids = Object.keys(pointers);
+    if (ids.length >= 2 && pinchState) {
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      var mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var factor = Math.sqrt(dx * dx + dy * dy) / pinchState.distance;
+      var sx = Math.max(1, (pinchState.view.xMax - pinchState.view.xMin) / factor);
+      var sy = Math.max(0.04, (pinchState.view.yMax - pinchState.view.yMin) / factor);
+      var bpx = plotBox;
+      var xr = Math.max(0, Math.min(1, (mid.x - bpx.padL) / bpx.plotW));
+      var yr = Math.max(0, Math.min(1, (mid.y - bpx.padT) / bpx.plotH));
+      view = clampView({ xMin: pinchState.anchor.x - xr * sx, xMax: pinchState.anchor.x + (1 - xr) * sx,
+        yMax: pinchState.anchor.y + yr * sy, yMin: pinchState.anchor.y - (1 - yr) * sy });
+      draw();
+    } else if (dragState) {
+      var now = pointers[ev.pointerId];
+      panFrom(dragState.view, now.x - dragState.point.x, now.y - dragState.point.y);
+    }
+  });
+  function endPointer(ev){
+    if (!Object.prototype.hasOwnProperty.call(pointers, ev.pointerId)) return;
+    delete pointers[ev.pointerId];
+    try { canvas.releasePointerCapture(ev.pointerId); } catch (err) {}
+    var ids = Object.keys(pointers);
+    pinchState = null;
+    if (ids.length === 1) {
+      var id = ids[0];
+      dragState = { id: id, point: pointers[id], view: copyView(view || chartFullView) };
+    } else dragState = null;
+    if (!ids.length) canvas.classList.remove('dragging');
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('keydown', function(ev){
+    var amount = 0.1, dx = 0, dy = 0;
+    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomCenter(1.5); return; }
+    if (ev.key === '-' || ev.key === '_') { ev.preventDefault(); zoomCenter(1 / 1.5); return; }
+    if (ev.key === 'Home') { ev.preventDefault(); resetZoom(); return; }
+    if (ev.key === 'ArrowLeft') dx = -amount;
+    else if (ev.key === 'ArrowRight') dx = amount;
+    else if (ev.key === 'ArrowUp') dy = -amount;
+    else if (ev.key === 'ArrowDown') dy = amount;
+    else return;
+    ev.preventDefault();
+    var v = view || chartFullView;
+    if (!v) return;
+    view = clampView({ xMin: v.xMin + dx * (v.xMax - v.xMin), xMax: v.xMax + dx * (v.xMax - v.xMin),
+      yMin: v.yMin + dy * (v.yMax - v.yMin), yMax: v.yMax + dy * (v.yMax - v.yMin) });
+    draw();
+  });
+  document.getElementById('zoomIn').addEventListener('click', function(){ zoomCenter(1.5); });
+  document.getElementById('zoomOut').addEventListener('click', function(){ zoomCenter(1 / 1.5); });
+  document.getElementById('zoomReset').addEventListener('click', resetZoom);
 
   var raf = null;
   window.addEventListener('resize', function(){
