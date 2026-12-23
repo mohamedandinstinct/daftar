@@ -515,8 +515,8 @@
       rot = (obj.hitDir || 1) * k * k * 2.1;
       lift = Math.sin(Math.min(1, k * 1.15) * Math.PI) * h * 0.30;
       lean = (obj.hitDir || 1) * 0.6;
-    } else if (obj.state === 'hit') {
-      lean = (obj.hitDir || 1) * (0.30 + Math.min(0.55, obj.hitT * 1.5));
+    } else if (obj.wob > 0) {
+      lean = (obj.hitDir || 1) * obj.wob * 0.75;
     } else {
       lean = (obj.lean || 0) * 0.3 + Math.sin(obj.z * 0.6 + obj.seed) * 0.03;
     }
@@ -693,12 +693,17 @@
   }
 
   /* ---------- اللعب ---------- */
+  function rivalCount() {
+    var n = 0;
+    for (var i = 0; i < objects.length; i++) if (objects[i].kind === 'rival' && objects[i].state === 'ride') n++;
+    return n;
+  }
   function spawn(diff) {
-    if (C.nextKind(diff, Math.random()) === 'rival') {
+    if (rivalCount() < 3 && C.nextKind(diff, Math.random()) === 'rival') {
       var side = Math.random() < 0.5 ? -1 : 1;
       var lane = C.clamp(playerX + side * (0.45 + Math.random() * 0.4), -0.9, 0.9);
       objects.push({
-        kind: 'rival', z: distance + 16 + Math.random() * 20, x: lane,
+        kind: 'rival', z: distance + 10 + Math.random() * 16, x: lane,
         kmh: Math.max(50, C.speedAt(distance) - (4 + Math.random() * 10)),
         side: side,
         color: '#a8503c', helmet: Math.random() < 0.5 ? '#e2be60' : '#c9c2b2',
@@ -781,11 +786,13 @@
     var reachL = false, reachR = false;
     for (var i = objects.length - 1; i >= 0; i--) {
       var o = objects[i];
-      if (o.state === 'hit') {
+      if (o.state === 'ko') {
         o.hitT += dt;
-        o.x += o.hitDir * dt * 2.6;
+        o.hitVel = (o.hitVel || 2.4) * (1 - 1.5 * dt);
+        o.x += o.hitDir * o.hitVel * dt;
         o.z += (o.kmh / 3.6) * dt;
-        if (o.hitT > 1.1) objects.splice(i, 1);
+        o.kmh = Math.max(0, o.kmh - 55 * dt);
+        if (o.hitT > 1.35) objects.splice(i, 1);
         continue;
       }
       o.z += (o.kmh / 3.6) * dt;
@@ -797,9 +804,12 @@
         var pull = C.clamp(1 - Math.abs(dzn) / 30, 0.15, 1);
         o.x += (want - o.x) * 1.35 * pull * dt;
         o.x = C.clamp(o.x, -0.95, 0.95);
-        var pace = speedKmh + (dzn > 4 ? 9 : (dzn < -4 ? -9 : 0));
+        /* بيثبت جنبك وهو قريب؛ لو بعد أكتر من 26 متر بيرجع لسرعته ويطلع من الكادر */
+        var pace = Math.abs(dzn) < 26 ? (speedKmh + (dzn > 4 ? -12 : (dzn < -4 ? 12 : 0))) : (speedKmh - 30);
         o.kmh += (pace - o.kmh) * 0.55 * dt;
         o.kmh = Math.max(28, o.kmh);
+        if (o.shove) { o.x = C.clamp(o.x + o.shove * dt, -1.1, 1.1); o.shove *= (1 - 2.6 * dt); if (Math.abs(o.shove) < 0.03) o.shove = 0; }
+        if (o.wob) { o.wob = Math.max(0, o.wob - dt * 1.5); }
         o.lean = (o.x - playerX) * -0.8 + Math.sin(t * 2 + o.seed) * 0.2;
       }
       if (dz < -18) { objects.splice(i, 1); continue; }
@@ -888,9 +898,8 @@
     playerX = C.clamp(playerX - dir * 0.05, -MAX_X, MAX_X);
     o.x = C.clamp(o.x + dir * 0.07, -0.95, 0.95);
     o.hitDir = dir;
-    o.hitVel = 1.5;
-    o.state = 'hit';
-    o.hitT = 0;
+    o.shove = dir * 1.1;
+    o.wob = 1;
     o.kmh = Math.max(30, o.kmh - 5);
     pushVel -= dir * (0.62 + rel * 0.014);
     speedKmh = Math.max(18, speedKmh - 5);
@@ -947,10 +956,16 @@
     var rel = Math.max(0, speedKmh - pick.kmh);
     /* ضربة قوية والسرعة عالية = الخصم بيطير من على البايك */
     var off = (rel > 14 || Math.random() < 0.35);
-    pick.state = off ? 'ko' : 'hit';
-    pick.hitT = 0;
-    pick.hitVel = off ? (2.0 + rel * 0.045) : 1.3;
     pick.hitDir = pick.x < playerX ? -1 : 1;
+    if (off) {
+      pick.state = 'ko';
+      pick.hitT = 0;
+      pick.hitVel = 2.0 + rel * 0.045;
+    } else {
+      /* مش طار: اتلخبط واتزق وفقد سرعة، ولسه مكمل السباق */
+      pick.shove = pick.hitDir * 1.25;
+      pick.wob = 1;
+    }
     pick.kmh = Math.max(22, pick.kmh - (off ? 40 : 12));
     playerX = C.clamp(playerX - punchDir * 0.03, -MAX_X, MAX_X);
     pushVel -= punchDir * 0.20;
