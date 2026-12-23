@@ -826,9 +826,9 @@
     var placed = [];
     var midY = (padT + h - padB) / 2;
     cands.sort(function(a, b){ return Math.abs(b.y - midY) - Math.abs(a.y - midY); });
-    var dyList = [0, -12, 12, -24, 24, -36, 36, -48, 48];
+    var dyList = [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60, -72, 72];
     cands.forEach(function(l){
-      var dxList = [5, -l.w - 5, 34, -l.w - 34, 66, -l.w - 66];
+      var dxList = [5, -l.w - 5, 34, -l.w - 34, 66, -l.w - 66, 100, -l.w - 100];
       var spots = [];
       dyList.forEach(function(dy){
         dxList.forEach(function(dx){ spots.push({ dy: dy, dx: dx }); });
