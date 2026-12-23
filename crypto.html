@@ -107,13 +107,12 @@
   .add:active{background:rgba(226,190,96,.18)}
 
   /* ---- chart ---- */
-  .legend{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
-  .lg{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfc4ae;line-height:1.25;min-width:0}
-  .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
-  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;min-width:0;flex:1 1 auto;white-space:nowrap}
-  .lg .fin{margin-inline-start:auto;font-size:10px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;flex:0 0 auto}
-  .lgmore{grid-column:1 / -1;justify-self:start;align-self:flex-start;font:inherit;font-size:9.5px;font-weight:700;color:#e8d69f;background:rgba(226,190,96,.08);border:1px dashed rgba(226,190,96,.28);border-radius:8px;padding:4px 9px;min-height:30px;cursor:pointer}
-  .lgmore:active{background:rgba(226,190,96,.18)}
+  .legend{display:grid;grid-template-columns:9px 52px 52px minmax(0,1fr) minmax(0,1fr);column-gap:6px;row-gap:3px;margin-bottom:8px;align-items:baseline}
+  .lg{display:contents;font-size:11px;color:#cfc4ae;line-height:1.25}
+  .lg i{width:9px;height:9px;border-radius:3px;display:block;align-self:center}
+  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;white-space:nowrap}
+  .lg .fin{font-size:10px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;text-align:right}
+  .lg .pct{font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;text-align:right}
   .chart-head{align-items:center;flex-wrap:wrap}
   .chart-head b{flex:1 1 100%}
   .chart-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto}
@@ -164,17 +163,17 @@
     .pcontrol .value{font-size:9px}
     .pcontrol input[type=range]{width:100%;min-width:0;height:20px}
     .pdate-txt{font-size:10px;padding:0 4px;min-height:40px}
-    .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:9px;row-gap:2px;margin-bottom:6px}
-    .lg{font-size:9.5px;gap:5px}
-    .lg i{width:9px;height:3px}
+    .legend{grid-template-columns:9px 48px 48px minmax(0,1fr) minmax(0,1fr);column-gap:5px;row-gap:2px;margin-bottom:6px}
+    .lg{font-size:9.5px}
     .lg .rng{font-size:9.5px}
+    .lg .pct{font-size:9.5px}
     .lg .fin{font-size:9.5px}
-    .lg .fin .amt{display:none}
   }
   @media (max-width: 389px){
     .prow{grid-template-columns:80px minmax(0,1fr) minmax(0,1fr) 40px;gap:3px 5px}
     .pdate-txt{font-size:9.5px}
-    .lg,.lg .rng,.lg .fin{font-size:9px}
+    .legend{grid-template-columns:9px 44px 44px minmax(0,1fr) minmax(0,1fr);column-gap:4px}
+    .lg .rng,.lg .pct,.lg .fin{font-size:9px}
     .pcontrol-head label{font-size:7px}
     .pcontrol .value{font-size:8.5px}
   }
@@ -187,7 +186,7 @@
     .pcontrol-head label{font-size:7px}
     .pcontrol input[type=range]{height:18px}
     .pdate-txt{font-size:10px;padding:0 5px}
-    .legend{grid-template-columns:minmax(0,1fr)}
+    .legend{grid-template-columns:8px 40px 40px minmax(0,1fr) minmax(0,1fr);column-gap:4px}
     .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
 
@@ -203,7 +202,7 @@
     .chart-card,.periods-card{max-width:900px;margin-inline:auto}
     .chart-card{grid-column:auto;grid-row:auto}
     .chart-card .c-head{margin-bottom:4px}
-    .legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:7px;row-gap:2px}
+    .legend{grid-template-columns:9px 54px 54px minmax(0,1fr) minmax(0,1fr);column-gap:8px;row-gap:2px}
     .chart-hint{display:none}
     #chart{height:calc(100vh - 250px);min-height:120px;max-height:170px}
     .period-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
@@ -516,43 +515,30 @@
     elStatus.className = 'status' + (isErr ? ' err' : '');
   }
 
-  // Collapsing the legend only changes what is listed here; every period stays plotted.
-  var legendOpen = false;
   function paintLegend(){
     elLegend.innerHTML = '';
-    var collapsed = !legendOpen && results.length > 4;
-    var shown = collapsed ? results.slice(0, 4) : results;
-    shown.forEach(function(o){
+    results.forEach(function(o){
       var row = document.createElement('div');
       row.className = 'lg';
       var sw = document.createElement('i');
       sw.style.background = o.color;
-      var rng = document.createElement('span');
-      rng.className = 'rng';
-      rng.textContent = fmtLegendDate(o.s) + '–' + fmtLegendDate(o.e);
-      var fin = document.createElement('span');
-      fin.className = 'fin';
-      var amt = document.createElement('span');
-      amt.className = 'amt';
-      amt.textContent = fmtMoney(o.r.final) + ' · ';
+      var start = document.createElement('span');
+      start.className = 'rng s';
+      start.textContent = fmtLegendDate(o.s);
+      var end = document.createElement('span');
+      end.className = 'rng e';
+      end.textContent = fmtLegendDate(o.e);
       var pct = document.createElement('span');
       pct.className = 'pct';
       pct.textContent = fmtReturn(o.r);
-      fin.appendChild(amt); fin.appendChild(pct);
-      fin.style.color = o.color;
       pct.style.color = pctTone(o);
-      row.appendChild(sw); row.appendChild(rng); row.appendChild(fin);
+      var fin = document.createElement('span');
+      fin.className = 'fin';
+      fin.textContent = fmtMoney(o.r.final);
+      fin.style.color = o.color;
+      row.appendChild(sw); row.appendChild(start); row.appendChild(end); row.appendChild(pct); row.appendChild(fin);
       elLegend.appendChild(row);
     });
-    if (results.length > 4) {
-      var more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'lgmore';
-      more.textContent = collapsed ? 'Show all ' + results.length : 'Show less';
-      more.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      more.addEventListener('click', function(){ legendOpen = !legendOpen; paintLegend(); });
-      elLegend.appendChild(more);
-    }
   }
 
   function paintStats(){
