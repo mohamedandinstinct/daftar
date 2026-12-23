@@ -102,7 +102,7 @@
   .legend{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
   .lg{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfc4ae;line-height:1.25;min-width:0}
   .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
-  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;min-width:0;flex:1 1 auto}
+  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;min-width:0;flex:1 1 auto;white-space:nowrap}
   .lg .fin{margin-inline-start:auto;font-size:10px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;flex:0 0 auto}
   .chart-head{align-items:center;flex-wrap:wrap}
   .chart-head b{flex:1 1 100%}
@@ -277,6 +277,10 @@
   function fmtDate(iso){
     var p = iso.split('-');
     return p[2] + '/' + p[1] + '/' + p[0];   // en-GB
+  }
+  function fmtLegendDate(iso){
+    var d = fmtDate(iso);
+    return d.slice(0, 6) + d.slice(-2);
   }
 
   /* ---------------- periods ---------------- */
@@ -476,7 +480,7 @@
       sw.style.background = o.color;
       var rng = document.createElement('span');
       rng.className = 'rng';
-      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e) + ' · ' + fmtMoney(o.r.deposit) + ' in';
+      rng.textContent = fmtLegendDate(o.s) + '–' + fmtLegendDate(o.e);
       var fin = document.createElement('span');
       fin.className = 'fin';
       fin.textContent = fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r);
@@ -688,8 +692,8 @@
       var ld = o.r.days[o.r.days.length - 1];
       var logFinal = Math.log10(o.r.final);
       if (ld < xMin || ld > xMax || logFinal < yLo || logFinal > yHi) return null;
-      return { x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r) };
-    }).filter(Boolean).sort(function(a, b){ return a.v - b.v; });
+      return { i: o.i, x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r) };
+    }).filter(Boolean).sort(function(a, b){ return a.y - b.y; });
     var labelFont = '700 9px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
     ctx.font = labelFont;
     labels.forEach(function(l){
@@ -697,12 +701,55 @@
       l.tx = l.x + 5;
       if (l.tx + l.width > w - padR) l.tx = Math.max(padL + 2, l.x - l.width - 5);
     });
-    var minSep = 12.5;
-    for (var i = 1; i < labels.length; i++) {
-      var prevL = labels[i - 1], curL = labels[i];
-      var overlapX = curL.tx < prevL.tx + prevL.width + 4 && curL.tx + curL.width > prevL.tx - 4;
-      if (overlapX && Math.abs(curL.y - prevL.y) < minSep) curL.y = prevL.y + minSep;
+    function lineYAtPx(o, px){
+      if (px < padL || px > w - padR) return null;
+      var day = xMin + (px - padL) / plotW * (xMax - xMin);
+      var days = o.r.days, eq = o.r.eq;
+      if (day < days[0] || day > days[days.length - 1]) return null;
+      var left = 0, right = days.length - 1;
+      while (left + 1 < right) {
+        var mid = (left + right) >> 1;
+        if (days[mid] <= day) left = mid; else right = mid;
+      }
+      if (right === left) return Y(eq[left]);
+      var t = (day - days[left]) / (days[right] - days[left] || 1);
+      return Y(eq[left]) + (Y(eq[right]) - Y(eq[left])) * t;
     }
+    function lineCollisionScore(label, centerY){
+      var top = centerY - 7.5, bottom = centerY + 7.5, score = 0;
+      results.forEach(function(o){
+        if (o.i === label.i) return;
+        for (var px = label.tx - 2; px <= label.tx + label.width + 2; px += 3) {
+          var lineY = lineYAtPx(o, px);
+          if (lineY !== null && lineY >= top && lineY <= bottom) score++;
+        }
+      });
+      return score;
+    }
+    var placedLabels = [];
+    function labelCollisionScore(label, centerY){
+      var score = 0;
+      placedLabels.forEach(function(other){
+        var xOverlap = label.tx - 2 < other.tx + other.width + 2 && label.tx + label.width + 2 > other.tx - 2;
+        if (xOverlap && Math.abs(centerY - other.y) < 15) score += 100;
+      });
+      return score;
+    }
+    var offsets = [0, -16, 16, -24, 24, -32, 32];
+    labels.forEach(function(l){
+      var bestY = Math.max(padT + 8, Math.min(h - padB - 8, l.y));
+      var bestScore = Infinity, bestDistance = Infinity;
+      offsets.forEach(function(offset){
+        var candidateY = Math.max(padT + 8, Math.min(h - padB - 8, l.y + offset));
+        var score = lineCollisionScore(l, candidateY) + labelCollisionScore(l, candidateY);
+        var distance = Math.abs(candidateY - l.y);
+        if (score < bestScore || (score === bestScore && distance < bestDistance)) {
+          bestY = candidateY; bestScore = score; bestDistance = distance;
+        }
+      });
+      l.y = bestY;
+      placedLabels.push(l);
+    });
     var overflow = 0;
     if (labels.length) {
       var bottom = h - padB - 2;
