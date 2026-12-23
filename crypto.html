@@ -62,33 +62,35 @@
   .c-head b{font-size:13.5px;font-weight:700}
   .c-head span{margin-inline-start:auto;font-size:10.5px;color:#8d8271;text-align:right;line-height:1.35}
 
-  .prow{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto auto;gap:5px 7px;align-items:start;margin-bottom:6px;padding:7px 8px;border:1px solid rgba(226,190,96,.10);border-radius:12px;background:rgba(0,0,0,.10)}
+  .prow{display:grid;grid-template-columns:minmax(112px,1fr) minmax(140px,1.1fr) minmax(175px,1.3fr) 44px;gap:4px 5px;align-items:center;margin-bottom:4px;padding:5px 6px;border:1px solid rgba(226,190,96,.10);border-radius:10px;background:rgba(0,0,0,.10)}
   .pstart{min-width:0}
-  .prow label{display:block;font-size:9px;color:#8d8271;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+  .pstart-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:1px}
+  .prow label{display:block;font-size:8px;color:#8d8271;text-transform:uppercase;letter-spacing:.04em;margin:0}
+  .recalc{font-size:8px;line-height:1.2;color:#8ed08a;font-weight:800;white-space:nowrap}
   .prow input[type=date]{
-    width:100%;font:inherit;font-size:12px;font-weight:600;
+    display:block;width:100%;min-width:0;font:inherit;font-size:11px;font-weight:600;
     background:#100e0c;color:var(--ink);border:1px solid rgba(226,190,96,.16);
-    border-radius:9px;padding:6px 8px;min-height:44px;direction:ltr;
+    border-radius:8px;padding:3px 6px;min-height:44px;direction:ltr;
     -webkit-appearance:none;appearance:none;
   }
   .prow input[type=date]:focus{outline:none;border-color:rgba(212,175,55,.55)}
   .prow.bad input[type=date]{border-color:rgba(224,120,106,.6)}
-  .pcontrols{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-width:0}
-  .pcontrol{min-width:0}
-  .pcontrol-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
-  .pcontrol-head label{margin:0;white-space:nowrap}
-  .pcontrol .value{font-size:10.5px;color:#e8d69f;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .pcontrol input[type=range]{display:block;width:100%;height:20px;margin:3px 0 0;accent-color:var(--accent);touch-action:pan-y}
+  .pcontrols{display:contents}
+  .pcontrol{min-width:0;display:flex;align-items:center;gap:4px}
+  .pcontrol-head{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
+  .pcontrol-head label{margin:0;white-space:nowrap;font-size:8px}
+  .pcontrol .value{font-size:9px;color:#e8d69f;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pcontrol input[type=range]{display:block;flex:1 1 auto;min-width:34px;width:100%;height:18px;margin:0;accent-color:var(--accent);touch-action:pan-y}
   .pdel{
-    grid-column:2;grid-row:1;font:inherit;font-size:16px;line-height:1;color:#b7ab93;background:rgba(226,190,96,.07);
-    border:1px solid rgba(226,190,96,.13);border-radius:9px;min-height:44px;width:44px;cursor:pointer;align-self:end;
+    grid-column:4;grid-row:1;font:inherit;font-size:14px;line-height:1;color:#b7ab93;background:rgba(226,190,96,.07);
+    border:1px solid rgba(226,190,96,.13);border-radius:8px;min-height:44px;width:44px;cursor:pointer;align-self:center;
   }
   .pdel:active{background:rgba(226,190,96,.16)}
   .pdel:disabled{opacity:.35}
   .add{
-    width:100%;font:inherit;font-size:12px;font-weight:700;color:#f0d27a;
+    width:100%;font:inherit;font-size:11px;font-weight:700;color:#f0d27a;
     background:rgba(226,190,96,.10);border:1px dashed rgba(226,190,96,.30);
-    border-radius:11px;padding:9px 0;min-height:44px;cursor:pointer;margin-top:1px;
+    border-radius:10px;padding:6px 0;min-height:44px;cursor:pointer;margin-top:1px;
   }
   .add:active{background:rgba(226,190,96,.18)}
 
@@ -115,22 +117,42 @@
   .pstat{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(226,190,96,.11); border-left:3px solid var(--accent);
-    border-radius:12px; padding:7px 9px 8px; margin-top:5px;
+    border-radius:10px; padding:5px 8px 6px; margin-top:3px;
     box-shadow:0 5px 14px rgba(0,0,0,.18);
   }
-  .pstat .ph{display:flex;align-items:center;gap:6px;font-size:10px;color:#b3a78f;margin-bottom:5px}
-  .pstat .ph i{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+  .pstat .ph{display:flex;align-items:center;gap:5px;font-size:9px;color:#b3a78f;margin-bottom:3px;line-height:1.15}
+  .pstat .ph i{width:8px;height:8px;border-radius:3px;flex:0 0 auto}
   .pstat .ph .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
-  .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:10px;letter-spacing:.05em}
-  .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 7px}
-  .pcell .k{font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em}
-  .pcell .v{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.2px}
-  .pcell .sub{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;margin-top:2px}
+  .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:9px;letter-spacing:.04em}
+  .pgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 5px}
+  .pcell{min-width:0}
+  .pcell .k{font-size:8px;line-height:1.1;color:#8d8271;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+  .pcell .v{font-size:clamp(9px,2.7vw,11px);line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.35px;white-space:nowrap}
+  .pcell .sub{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;margin-top:1px}
   .pcell .sub.up{color:#8ed08a}
   .pcell .sub.down{color:#f0a49c}
   .pcell .v.up{color:#8ed08a}
   .pcell .v.down{color:#f0a49c}
-  .empty{font-size:12px;color:#8d8271;text-align:center;padding:10px 0 4px}
+  .empty{font-size:11px;color:#8d8271;text-align:center;padding:6px 0 3px}
+
+  @media (max-width: 519px){
+    .prow{grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto auto;gap:3px 5px;padding:5px 6px}
+    .pstart{grid-column:1;grid-row:1}
+    .pdel{grid-column:2;grid-row:1}
+    .pcontrols{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .pcontrol{gap:5px}
+    .pcontrol-head{gap:3px}
+    .pcontrol-head label{font-size:8px}
+    .pcontrol .value{font-size:9px}
+    .pcontrol input[type=range]{min-width:38px}
+  }
+  @media (max-width: 359px){
+    .pcontrols{gap:5px}
+    .pcontrol{display:block}
+    .pcontrol-head{justify-content:space-between;margin-bottom:0}
+    .pcontrol input[type=range]{width:100%;min-width:0;height:16px}
+    .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
 
   @media (orientation: landscape) and (max-height: 620px){
     html{height:100%}
@@ -310,15 +332,24 @@
 
       var start = document.createElement('div');
       start.className = 'pstart';
+      var startHead = document.createElement('div');
+      startHead.className = 'pstart-head';
       var startLabel = document.createElement('label');
       startLabel.textContent = 'Start';
+      var recalculated = document.createElement('span');
+      recalculated.className = 'recalc';
+      recalculated.setAttribute('role', 'status');
+      recalculated.setAttribute('aria-live', 'polite');
+      recalculated.textContent = '✓ Recalculated';
+      recalculated.hidden = true;
       var date = document.createElement('input');
       date.type = 'date'; date.value = p.s || ''; date.min = b.min; date.max = b.max;
       date.id = 'st' + i;
       date.setAttribute('aria-label', 'Period ' + (i + 1) + ' start date');
       startLabel.setAttribute('for', date.id);
-      date.addEventListener('change', function(){ periods[i].s = date.value; commit(); });
-      start.appendChild(startLabel); start.appendChild(date);
+      date.addEventListener('change', function(){ periods[i].s = date.value; commit(i); });
+      startHead.appendChild(startLabel); startHead.appendChild(recalculated);
+      start.appendChild(startHead); start.appendChild(date);
 
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'pdel'; del.textContent = '×';
@@ -332,10 +363,10 @@
       var controls = document.createElement('div');
       controls.className = 'pcontrols';
       controls.appendChild(makeRangeControl('Duration', 'Period ' + (i + 1) + ' duration', p.months, 12, 60, 1, fmtDuration, function(value){
-        periods[i].months = clampMonths(value); commit();
+        periods[i].months = clampMonths(value); commit(i);
       }, 'duration' + i));
       controls.appendChild(makeRangeControl('Start cash', 'Period ' + (i + 1) + ' starting cash', p.cash, 1000, 10000, 500, fmtMoney, function(value){
-        periods[i].cash = snapCash(value); commit();
+        periods[i].cash = snapCash(value); commit(i);
       }, 'cash' + i));
 
       row.appendChild(start); row.appendChild(del); row.appendChild(controls);
@@ -357,9 +388,15 @@
     return holder;
   }
 
-  function commit(){
+  function commit(index){
     savePeriods();
-    compute();
+    compute(); // compute() calls Engine.run from the initial deposit for every period.
+    if (!PREP) return;
+    var rows = elRows.querySelectorAll('.prow');
+    var badge = rows[index] && rows[index].querySelector('.recalc');
+    if (!badge) return;
+    badge.removeAttribute('hidden');
+    badge.textContent = '✓ Recalculated';
   }
 
   document.getElementById('add').addEventListener('click', function(){
@@ -635,19 +672,6 @@
       }
       if (overflow) labels.forEach(function(l){ l.y -= overflow; });
     }
-    if (ruleVisible) {
-      ctx.font = '9.5px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      var ruleTxt = '+100% = $2,000 (rule 3)';
-      var rw = ctx.measureText(ruleTxt).width;
-      var ry = Math.min(h - padB - 4, Math.max(padT + 12, y2 - 4));
-      ctx.fillStyle = 'rgba(8,8,9,.88)';
-      ctx.fillRect(padL + 1, ry - 12, rw + 8, 14);
-      ctx.fillStyle = 'rgba(239,232,216,.78)';
-      ctx.fillText(ruleTxt, padL + 5, ry);
-    }
-
     // end-of-line values, each on a small plate so they stay readable over lines
     ctx.font = '700 10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
     ctx.textBaseline = 'middle';
