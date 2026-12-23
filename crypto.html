@@ -866,8 +866,9 @@
       setNote();
       compute();
       topUp();
-    }).catch(function(err){
-      setStatus('The daily data did not load. Open the app once with a connection.', true);
+    }).catch(function(){
+      // A bundled dataset remains usable even if a later refresh or render step fails.
+      if (!DATA || !PREP) setStatus('The daily data did not load. Open the app once with a connection.', true);
     });
   }
 
