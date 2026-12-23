@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
-const PAGES = ['index.html', 'notes.html', 'btc.html', 'history.html', 'game.html'];
+const PAGES = ['index.html', 'notes.html', 'crypto.html', 'history.html', 'game.html'];
 
 /* ---------------- hidden اللي مش بيخفي ---------------- */
 

@@ -69,11 +69,11 @@ test('shell: الدرج مش مستثنى من الإيماءة (عشان الي
 test('shell: لوحة الاختيارات فيها الميزات وNotifications', () => {
   const shell = read('shell.js');
   assert.match(shell, /id = 'iaSheet'/);
-  for (const name of ['Notes', 'Road Beast', 'Bitcoin', 'السجل', 'Home', 'Notifications']) {
+  for (const name of ['Notes', 'Road Beast', 'Crypto', 'السجل', 'Home', 'Notifications']) {
     assert.match(shell, new RegExp(name), 'لوحة الاختيارات ناقصة: ' + name);
   }
   assert.match(shell, /notes\.html/);
-  assert.match(shell, /btc\.html/);
+  assert.match(shell, /crypto\.html/);
   assert.match(shell, /game\.html/);
 });
 
@@ -88,7 +88,7 @@ test('shell: الدرج بيفرّق بين الNew والOlder', () => {
 });
 
 test('shell: ملف الإيماءات متحمّل قبل shell.js في كل صفحة', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'game.html', 'history.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'game.html', 'history.html']) {
     const src = read(f);
     const g = src.indexOf('gestures.js');
     const sh = src.indexOf('shell.js');
@@ -100,7 +100,7 @@ test('shell: ملف الإيماءات متحمّل قبل shell.js في كل ص
 /* ---------------- شيل زرار «تحديث» ---------------- */
 
 test('تحديث: الزرار اتشال من كل الصفحات', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'history.html']) {
     const src = read(f);
     assert.doesNotMatch(src, /id="upd"/, f + ' still فيه زرار تحديث');
     assert.doesNotMatch(src, /\.upd\{/, f + ' still فيه ستايل زرار تحديث');
@@ -143,26 +143,26 @@ test('الشريط: بيقفل لوحده بعد شوية', () => {
 /* ---------------- Bitcoin في العرض ---------------- */
 
 test('العرض: الشارت بيكبر وبياخد عرض الشاشة', () => {
-  const btc = read('btc.html');
-  assert.match(btc, /@media \(orientation: landscape\)/);
-  const mq = btc.slice(btc.indexOf('@media (orientation: landscape)'));
+  const cr = read('crypto.html');
+  assert.match(cr, /@media \(orientation: landscape\)/);
+  const mq = cr.slice(cr.indexOf('@media (orientation: landscape)'));
   const body = mq.slice(0, mq.indexOf('}\n  }\n') + 6);
   assert.match(body, /main\{max-width:none/);
-  assert.match(body, /#chart\{flex:1 1 0/, 'الشارت still بطول ثابت');
+  assert.match(body, /#chart\{height:calc\(100vh/, 'الشارت مش بيكبر في العرض');
   assert.match(body, /grid-template-columns/, 'مفيش تقسيم للعرض');
 });
 
-test('العرض: مدى أوسع متاح في العرض', () => {
-  const btc = read('btc.html');
-  assert.match(btc, /'30d':\s*\{[^}]*okxLimit:\s*30/);
-  assert.match(btc, /data-p="30d"/);
-  assert.match(btc, /\.periods button\.wide\{display:none\}/, '30D لازم يكون مخفي في الطولي');
-  assert.match(btc, /\.periods button\.wide\{display:block\}/, '30D لازم يبان في العرض');
+test('العرض: الفترات بتتحفظ وبتتضاف من غير حد', () => {
+  const cr = read('crypto.html');
+  assert.match(cr, /localStorage\.setItem\(STORE/, 'الفترات مش بتتحفظ');
+  assert.match(cr, /localStorage\.getItem\(STORE/, 'الفترات مش بتتقري');
+  assert.match(cr, /periods\.push\(/, 'زرار الإضافة مش بيضيف فترة');
+  assert.doesNotMatch(cr, /periods\.length\s*>=?\s*\d+\s*\)\s*\{?\s*return/, 'فيه حد لعدد الفترات');
 });
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v87'/);
+  assert.match(sw, /var CACHE = 'daftar-v88'/);
   assert.match(sw, /'gestures\.js'/);
 });
 
@@ -201,7 +201,7 @@ test('درج: السحب ناحية الشمال جواه بيرجع القرا�
 /* ---------------- لغة التواريخ والوقت ---------------- */
 
 test('كل تاريخ/وقت في الواجهة بلوكيل إنجليزي ثابت، مهما كان لوكيل الجهاز', () => {
-  const files = ['app.js', 'shell.js', 'notes.html', 'btc.html', 'history.html', 'index.html',
+  const files = ['app.js', 'shell.js', 'notes.html', 'crypto.html', 'history.html', 'index.html',
                  'recorder.js', 'backup.js', 'refresh.js', 'push.js', 'net.js', 'undo.js'];
   for (const f of files) {
     const src = read(f);

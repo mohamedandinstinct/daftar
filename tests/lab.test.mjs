@@ -8,14 +8,12 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
-test('المختبر: الملفات موجودة ومتحمّلة ومتخزنة', () => {
-  const btc = read('btc.html');
-  assert.match(btc, /<section id="lab"/, 'مفيش مكان للمختبر في صفحة البيتكوين');
-  assert.match(btc, /<script src="backtest\.js"><\/script>/);
-  assert.match(btc, /<script src="lab\.js"><\/script>/);
+test('المختبر: اتشال من الصفحة، ومش بيتحمّل ولا بيتخزن', () => {
+  const crypto = read('crypto.html');
+  assert.doesNotMatch(crypto, /lab\.js|backtest\.js|id="lab"/, 'المختبر لسه متحمّل في الصفحة');
   const sw = read('sw.js');
   for (const f of ['backtest.js', 'lab.js', 'model-bank.json']) {
-    assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في كاش الـservice worker');
+    assert.doesNotMatch(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' لسه في كاش الـservice worker');
   }
 });
 

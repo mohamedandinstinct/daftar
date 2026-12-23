@@ -158,7 +158,7 @@ test('P1-1: قفل الصفحة بيثبّت المسح المستني', () => {
 const CASES = [
   ['notes.html', ['.back', '.shot', '.add', '.tool', '.vbtn', '.editing-bar button']],
   ['index.html', ['.push-btn', '.fr-btn', '.fr-link']],
-  ['btc.html', ['.back', '.periods button']],
+  ['crypto.html', ['.back', '.prow input[type=date]', '.pdel', '.add']],
   ['history.html', ['.back', '.retry']],
   ['game.html', ['.back']],
   ['offline.html', ['a', 'button']]
@@ -274,7 +274,7 @@ test('P1-5: التصدير مسار واحد للدفتر وللكارت', () =>
 /* ---------------- النسخة والملفات ---------------- */
 
 test('P1-2: الشريط السفلي معتم ومش بيغطي نص الصفحة', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'history.html']) {
     const src = read(f);
     const foot = rule(src, 'footer');
     assert.match(foot, /background:\s*#030304/, f + ': الشريط still شفاف');
@@ -296,7 +296,7 @@ test('P1-2: شريط التحديث العائم فوق الشريط السفل�
 
 test('P1: نسخة الكاش اتغيّرت والملفات الNewة متخزنة', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v87'/);
+  assert.match(sw, /var CACHE = 'daftar-v88'/);
   assert.doesNotMatch(sw, /daftar-v77/);
   for (const f of ['undo.js', 'net.js', 'backup.js']) {
     assert.match(sw, new RegExp("'" + f.replace('.', '\\.') + "'"), f + ' مش في قايمة الكاش');
@@ -304,7 +304,7 @@ test('P1: نسخة الكاش اتغيّرت والملفات الNewة متخز
 });
 
 test('P1: كل صفحة فيها الجرس بتحمّل net.js قبل shell.js', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'game.html', 'history.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'game.html', 'history.html']) {
     const src = read(f);
     const net = src.indexOf('net.js');
     const shell = src.indexOf('shell.js');

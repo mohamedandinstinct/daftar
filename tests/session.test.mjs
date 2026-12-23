@@ -15,7 +15,7 @@ const rec = globalThis.iaRec;
 const sw = read('sw.js');
 const version = JSON.parse(read('version.json'));
 const shell = read('shell.js');
-const pages = ['index.html', 'notes.html', 'btc.html', 'game.html', 'history.html'];
+const pages = ['index.html', 'notes.html', 'crypto.html', 'game.html', 'history.html'];
 
 test('تنسيق الوقت بالمللي ثانية', () => {
   assert.equal(C.fmt(0), '0:00.000');
@@ -71,9 +71,9 @@ test('كل الصفحات فيها السجل قبل باقي السكربتات
 
 test('الكاش فيه recorder.js والنسخة متطابقة', () => {
   assert.match(sw, /'recorder\.js'/);
-  assert.match(sw, /var CACHE = 'daftar-v87'/);
-  assert.equal(version.cache, 'daftar-v87');
-  assert.match(read('app.js'), /var BUILD = 'daftar-v87'/);
+  assert.match(sw, /var CACHE = 'daftar-v88'/);
+  assert.equal(version.cache, 'daftar-v88');
+  assert.match(read('app.js'), /var BUILD = 'daftar-v88'/);
 });
 
 test('الدرج فيه زرار التسجيل وزرار التصدير', () => {

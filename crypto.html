@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crypto · IA</title>
+<meta name="theme-color" content="#030304">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IA">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0a0a0b; --bg2:#17140f; --card:#141210; --card2:#1e1a15;
+    --ink:#efe8d8; --muted:#a89c86; --accent:#d4af37; --accent2:#e2be60;
+    --danger:#e0786a; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html{background:#030304; height:100%; overscroll-behavior-y:none}
+  body{min-height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior-y:none;
+  }
+  footer{
+    position:fixed; inset-inline:0; bottom:0; padding:10px 20px calc(12px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#8d8271; text-align:center; line-height:1.3;
+    background:#030304; border-top:1px solid rgba(226,190,96,.10);
+    box-shadow:0 -10px 24px rgba(0,0,0,.55);
+    pointer-events:none;
+  }
+  footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
+  .page-head{display:flex;align-items:center;gap:12px;padding:16px 20px 6px;width:100%;max-width:560px;margin-inline:auto}
+  .back{
+    text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
+    background:var(--card);border:1px solid rgba(226,190,96,.13);
+    padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+    min-height:44px;
+  }
+  .back:active{background:var(--card2)}
+  .back i{font-style:normal;font-size:16px;color:var(--accent);line-height:1}
+  .page-head .pt{flex:1;min-width:0}
+  .page-head h1{font-size:18px;margin:0;font-weight:700}
+  .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+  main{flex:1;padding:6px 16px calc(96px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin-inline:auto}
+
+  .card{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(226,190,96,.11); border-radius:var(--radius);
+    padding:14px 16px; box-shadow:0 10px 26px rgba(0,0,0,.25);
+    margin-top:12px;
+  }
+  .card:first-child{margin-top:4px}
+  .c-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .c-head b{font-size:13.5px;font-weight:700}
+  .c-head span{margin-inline-start:auto;font-size:10.5px;color:#8d8271;text-align:right;line-height:1.35}
+
+  /* ---- periods ---- */
+  .prow{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
+  .prow .pcol{min-width:0}
+  .prow label{display:block;font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+  .prow input[type=date]{
+    width:100%; font:inherit; font-size:13px; font-weight:600;
+    background:#100e0c; color:var(--ink); border:1px solid rgba(226,190,96,.16);
+    border-radius:11px; padding:9px 10px; min-height:44px; direction:ltr;
+    -webkit-appearance:none; appearance:none;
+  }
+  .prow input[type=date]:focus{outline:none;border-color:rgba(212,175,55,.55)}
+  .prow.bad input[type=date]{border-color:rgba(224,120,106,.6)}
+  .prow .swatch{position:absolute}
+  .pdel{
+    font:inherit;font-size:17px;line-height:1;color:#b7ab93;background:rgba(226,190,96,.07);
+    border:1px solid rgba(226,190,96,.13);border-radius:11px;min-height:44px;width:40px;cursor:pointer;
+    align-self:end;
+  }
+  .pdel:active{background:rgba(226,190,96,.16)}
+  .pdel:disabled{opacity:.35}
+  .add{
+    width:100%;font:inherit;font-size:13px;font-weight:700;color:#f0d27a;
+    background:rgba(226,190,96,.10);border:1px dashed rgba(226,190,96,.30);
+    border-radius:12px;padding:11px 0;min-height:44px;cursor:pointer;margin-top:2px;
+  }
+  .add:active{background:rgba(226,190,96,.18)}
+
+  /* ---- chart ---- */
+  .legend{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
+  .lg{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfc4ae;line-height:1.25}
+  .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
+  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f}
+  .lg .fin{margin-inline-start:auto;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr}
+  .chart-wrap{position:relative;margin-top:2px}
+  #chart{width:100%;height:272px;display:block;border-radius:12px;touch-action:pan-y}
+  .status{margin-top:8px;font-size:11px;color:#8d8271;text-align:center;min-height:15px;line-height:1.5}
+  .status.err{color:#f2b3ab}
+
+  /* ---- per-period stats ---- */
+  .pstat{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(226,190,96,.11); border-left:3px solid var(--accent);
+    border-radius:14px; padding:11px 14px 12px; margin-top:9px;
+    box-shadow:0 8px 20px rgba(0,0,0,.22);
+  }
+  .pstat .ph{display:flex;align-items:center;gap:7px;font-size:11px;color:#b3a78f;margin-bottom:9px}
+  .pstat .ph i{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+  .pstat .ph .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+  .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:10px;letter-spacing:.05em}
+  .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pcell .k{font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em}
+  .pcell .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.2px}
+  .pcell .v.up{color:#8ed08a}
+  .pcell .v.down{color:#f0a49c}
+  .empty{font-size:12px;color:#8d8271;text-align:center;padding:10px 0 4px}
+
+  @media (orientation: landscape) and (max-height: 620px){
+    html{height:100%}
+    body{height:100%; min-height:0; overflow:auto}
+    .page-head{max-width:none; padding:6px 20px 0}
+    .page-head h1{font-size:15px}
+    .page-head p{display:none}
+    .back{min-height:40px; padding:6px 12px}
+    main{max-width:none; padding:0 16px calc(30px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:minmax(240px, 320px) 1fr; gap:14px; align-items:start}
+    .card{margin-top:8px}
+    .chart-card{grid-column:2; grid-row:1 / span 2}
+    .legend{display:grid; grid-template-columns:1fr 1fr; column-gap:14px; row-gap:2px}
+    #chart{height:calc(100vh - 250px); min-height:150px}
+    .stats{grid-column:1; grid-row:2}
+    footer{padding:4px 20px calc(5px + env(safe-area-inset-bottom)); font-size:11px}
+  }
+</style>
+</head>
+<body>
+<header class="page-head">
+  <a class="back" href="./"><i>›</i> IA</a>
+  <div class="pt">
+    <h1>Crypto</h1>
+    <p>Test periods · $1,000 in, log scale</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="pH">
+    <div class="c-head">
+      <b id="pH">Test periods</b>
+      <span id="dataNote">Loading…</span>
+    </div>
+    <div id="rows"></div>
+    <button class="add" id="add" type="button">+ Add period</button>
+  </section>
+
+  <section class="card chart-card" aria-labelledby="cH">
+    <div class="c-head">
+      <b id="cH">What the growth would have looked like</b>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Portfolio growth for each test period, log scale"></canvas>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="stats" id="stats" aria-label="Per-period results"></section>
+</main>
+
+<footer><span class="foot"><span>IA · Works offline</span></span></footer>
+
+<script src="recorder.js"></script>
+<script src="sound.js"></script>
+<script src="net.js"></script>
+<script src="refresh.js"></script>
+<script src="app.js"></script>
+<script src="gestures.js"></script>
+<script src="shell.js"></script>
+<script src="crypto-engine.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  var E = window.CryptoEngine;
+  var COLORS = ['#4c9be8','#f0872f','#4caf50','#e0524a','#a173e0','#a9714b','#e377c2','#8f8f8f','#c3c22a','#3fc0c9','#7ec8e3','#d98cb3'];
+  var STORE = 'iaCryptoPeriods';
+  var DAY = 86400000;
+
+  var DATA = null, PREP = null, LIVE_LAST = null;
+  var periods = [];
+  var results = [];
+  var elRows = document.getElementById('rows');
+  var elLegend = document.getElementById('legend');
+  var elStats = document.getElementById('stats');
+  var elStatus = document.getElementById('status');
+  var elNote = document.getElementById('dataNote');
+  var canvas = document.getElementById('chart');
+
+  function todayIso(){
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fmtMoney(n){
+    return '$' + Math.round(n).toLocaleString('en-US');
+  }
+  function shortMoney(v){
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(v % 1e6 ? 1 : 0) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3) + 'k';
+    return '$' + v;
+  }
+  function fmtExact(n){
+    return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtDate(iso){
+    var p = iso.split('-');
+    return p[2] + '/' + p[1] + '/' + p[0];   // en-GB
+  }
+
+  /* ---------------- periods ---------------- */
+
+  function loadPeriods(){
+    try {
+      var raw = localStorage.getItem(STORE);
+      if (raw) {
+        var a = JSON.parse(raw);
+        if (Array.isArray(a) && a.length) {
+          periods = a.filter(function(p){ return p && p.s && p.e; }).slice(0, 40);
+        }
+      }
+    } catch (err) {}
+    if (!periods.length) periods = [{ s: '2022-01-01', e: '' }];
+  }
+  function savePeriods(){
+    try { localStorage.setItem(STORE, JSON.stringify(periods)); } catch (err) {}
+  }
+
+  function bounds(){
+    var min = PREP ? PREP.first : '2017-08-17';
+    var max = todayIso();
+    if (PREP && PREP.last < max) max = PREP.last;
+    return { min: min, max: max };
+  }
+
+  function paintRows(){
+    var b = bounds();
+    elRows.innerHTML = '';
+    periods.forEach(function(p, i){
+      var row = document.createElement('div');
+      row.className = 'prow';
+      row.setAttribute('data-i', String(i));
+
+      var c1 = document.createElement('div');
+      c1.className = 'pcol';
+      var l1 = document.createElement('label');
+      l1.textContent = 'Start';
+      var in1 = document.createElement('input');
+      in1.type = 'date'; in1.value = p.s || ''; in1.min = b.min; in1.max = b.max;
+      in1.setAttribute('aria-label', 'Period ' + (i + 1) + ' start date');
+      in1.addEventListener('change', function(){ periods[i].s = in1.value; commit(); });
+      l1.setAttribute('for', 'st' + i); in1.id = 'st' + i;
+      c1.appendChild(l1); c1.appendChild(in1);
+
+      var c2 = document.createElement('div');
+      c2.className = 'pcol';
+      var l2 = document.createElement('label');
+      l2.textContent = 'End';
+      var in2 = document.createElement('input');
+      in2.type = 'date'; in2.value = p.e || ''; in2.min = b.min; in2.max = b.max;
+      in2.setAttribute('aria-label', 'Period ' + (i + 1) + ' end date');
+      in2.addEventListener('change', function(){ periods[i].e = in2.value; commit(); });
+      l2.setAttribute('for', 'en' + i); in2.id = 'en' + i;
+      c2.appendChild(l2); c2.appendChild(in2);
+
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'pdel'; del.textContent = '×';
+      del.setAttribute('aria-label', 'Remove period ' + (i + 1));
+      del.disabled = periods.length < 2;
+      del.addEventListener('click', function(){
+        if (periods.length < 2) return;
+        periods.splice(i, 1); savePeriods(); paintRows(); compute();
+      });
+
+      row.appendChild(c1); row.appendChild(c2); row.appendChild(del);
+      elRows.appendChild(row);
+    });
+  }
+
+  function commit(){
+    savePeriods();
+    compute();
+  }
+
+  document.getElementById('add').addEventListener('click', function(){
+    var last = periods[periods.length - 1];
+    var b = bounds();
+    periods.push({ s: (last && last.e) || (last && last.s) || '2022-01-01', e: b.max });
+    savePeriods(); paintRows(); compute();
+    var inputs = elRows.querySelectorAll('input');
+    if (inputs.length) { try { inputs[inputs.length - 2].focus(); } catch (err) {} }
+  });
+
+  /* ---------------- compute ---------------- */
+
+  function compute(){
+    if (!PREP) return;
+    var b = bounds();
+    var out = [], bad = 0;
+    periods.forEach(function(p, i){
+      if (!p.s || !p.e) return;
+      if (p.e < p.s) { bad++; return; }
+      var s = E.isoToDay(p.s), e = E.isoToDay(p.e);
+      var r = E.run(PREP, s, e);
+      if (!r || r.eq.length < 2) { bad++; return; }
+      out.push({ i: i, s: p.s, e: p.e, r: r, color: COLORS[i % COLORS.length] });
+    });
+    results = out;
+    paintLegend();
+    paintStats();
+    draw();
+    var note = '';
+    if (bad) note = bad === 1 ? 'One period needs a later end date.' : bad + ' periods need a later end date.';
+    if (!out.length && !bad) note = 'Pick a start and an end date to draw a line.';
+    setStatus(note, !!bad);
+  }
+
+  function setStatus(text, isErr){
+    elStatus.textContent = text || '';
+    elStatus.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  function paintLegend(){
+    elLegend.innerHTML = '';
+    results.forEach(function(o){
+      var row = document.createElement('div');
+      row.className = 'lg';
+      var sw = document.createElement('i');
+      sw.style.background = o.color;
+      var rng = document.createElement('span');
+      rng.className = 'rng';
+      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e);
+      var fin = document.createElement('span');
+      fin.className = 'fin';
+      fin.textContent = fmtExact(o.r.final);
+      fin.style.color = o.color;
+      row.appendChild(sw); row.appendChild(rng); row.appendChild(fin);
+      elLegend.appendChild(row);
+    });
+  }
+
+  function paintStats(){
+    elStats.innerHTML = '';
+    results.forEach(function(o){
+      var card = document.createElement('div');
+      card.className = 'pstat';
+      card.style.borderLeftColor = o.color;
+
+      var head = document.createElement('div');
+      head.className = 'ph';
+      var dot = document.createElement('i');
+      dot.style.background = o.color;
+      var rng = document.createElement('span');
+      rng.className = 'rng';
+      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e);
+      head.appendChild(dot); head.appendChild(rng);
+
+      var grid = document.createElement('div');
+      grid.className = 'pgrid';
+      var pct = (o.r.final / o.r.deposit - 1) * 100;
+      addCell(grid, 'Final', fmtMoney(o.r.final), pct >= 0 ? 'up' : 'down');
+      addCell(grid, 'Buys', String(o.r.buys), '');
+      addCell(grid, 'Sells', String(o.r.sells), '');
+
+      card.appendChild(head);
+      card.appendChild(grid);
+      elStats.appendChild(card);
+    });
+  }
+  function addCell(grid, k, v, cls){
+    var c = document.createElement('div');
+    c.className = 'pcell';
+    var kk = document.createElement('div');
+    kk.className = 'k'; kk.textContent = k;
+    var vv = document.createElement('div');
+    vv.className = 'v' + (cls ? ' ' + cls : ''); vv.textContent = v;
+    c.appendChild(kk); c.appendChild(vv);
+    grid.appendChild(c);
+  }
+
+  /* ---------------- chart ---------------- */
+
+  function draw(){
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth || canvas.parentNode.clientWidth || 320;
+    var h = canvas.clientHeight || 250;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!results.length) return;
+
+    var padL = 40, padR = 58, padT = 14, padB = 20;
+    var x0 = Infinity, x1 = -Infinity, lo = Infinity, hi = -Infinity;
+    results.forEach(function(o){
+      if (o.r.days[0] < x0) x0 = o.r.days[0];
+      var lastDay = o.r.days[o.r.days.length - 1];
+      if (lastDay > x1) x1 = lastDay;
+      o.r.eq.forEach(function(v){ if (v < lo) lo = v; if (v > hi) hi = v; });
+    });
+    if (x1 <= x0) x1 = x0 + 1;
+    lo = Math.min(lo, 900); hi = Math.max(hi, 2200);
+    var yLo = Math.log10(lo) - 0.06, yHi = Math.log10(hi) + 0.06;
+    var plotW = w - padL - padR, plotH = h - padT - padB;
+    function X(day){ return padL + plotW * ((day - x0) / (x1 - x0)); }
+    function Y(v){ return padT + plotH * (1 - (Math.log10(v) - yLo) / (yHi - yLo)); }
+
+    // gridlines: decades solid-ish, 2x and 5x faint
+    ctx.font = '10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    var e0 = Math.floor(yLo), e1 = Math.ceil(yHi);
+    for (var e = e0; e <= e1; e++) {
+      [1, 2, 5].forEach(function(m){
+        var v = m * Math.pow(10, e);
+        var y = Y(v);
+        if (y < padT - 1 || y > h - padB + 1) return;
+        var major = m === 1;
+        ctx.beginPath();
+        ctx.strokeStyle = major ? 'rgba(226,190,96,.16)' : 'rgba(226,190,96,.06)';
+        ctx.lineWidth = 1;
+        ctx.moveTo(padL, Math.round(y) + 0.5);
+        ctx.lineTo(w - padR, Math.round(y) + 0.5);
+        ctx.stroke();
+        if (major) {
+          ctx.fillStyle = '#8d8271';
+          ctx.fillText(shortMoney(v), padL - 6, y);
+        }
+      });
+    }
+
+    // year ticks
+    var startYear = new Date(x0 * DAY).getUTCFullYear();
+    var endYear = new Date(x1 * DAY).getUTCFullYear();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    var minGap = 34, lastX = -999;
+    for (var yy = startYear; yy <= endYear; yy++) {
+      var day = Math.round(Date.UTC(yy, 0, 1) / DAY);
+      if (day < x0 || day > x1) continue;
+      var px = X(day);
+      if (px - lastX < minGap) continue;
+      lastX = px;
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(226,190,96,.07)';
+      ctx.moveTo(Math.round(px) + 0.5, padT);
+      ctx.lineTo(Math.round(px) + 0.5, h - padB);
+      ctx.stroke();
+      ctx.fillStyle = '#8d8271';
+      ctx.fillText(String(yy), px, h - padB + 5);
+    }
+
+    // the +100% rule line
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(239,232,216,.55)';
+    ctx.lineWidth = 1;
+    var y2 = Y(2000);
+    ctx.beginPath();
+    ctx.moveTo(padL, Math.round(y2) + 0.5);
+    ctx.lineTo(w - padR, Math.round(y2) + 0.5);
+    ctx.stroke();
+    ctx.restore();
+
+    // the lines
+    results.forEach(function(o){
+      ctx.beginPath();
+      var days = o.r.days, eq = o.r.eq;
+      ctx.moveTo(X(days[0]), Y(eq[0]));
+      for (var i = 1; i < days.length; i++) ctx.lineTo(X(days[i]), Y(eq[i]));
+      ctx.strokeStyle = o.color;
+      ctx.lineWidth = 1.7;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    });
+
+    // direct labels at the end of each line, staggered so they don't collide
+    var labels = results.map(function(o){
+      var ld = o.r.days[o.r.days.length - 1];
+      return { x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) };
+    }).sort(function(a, b){ return a.v - b.v; });
+    var minSep = 11.5;
+    for (var i = 1; i < labels.length; i++) {
+      var prevL = labels[i - 1];
+      // only nudge when the two ends sit close together on the x axis
+      if (Math.abs(labels[i].x - prevL.x) < 72 && Math.abs(labels[i].y - prevL.y) < minSep) {
+        labels[i].y = prevL.y + minSep;
+      }
+    }
+    var overflow = 0;
+    if (labels.length) {
+      var bottom = h - padB + 2;
+      for (var j = labels.length - 1; j >= 0; j--) {
+        if (j === labels.length - 1 && labels[j].y > bottom) overflow = labels[j].y - bottom;
+      }
+      if (overflow) labels.forEach(function(l){ l.y -= overflow; });
+    }
+    // the rule line's own label, drawn last so the lines never cover it
+    ctx.font = '9.5px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    var ruleTxt = '+100% = $2,000 (rule 3)';
+    var rw = ctx.measureText(ruleTxt).width;
+    var ry = Math.min(h - padB - 4, Math.max(padT + 12, y2 - 4));
+    ctx.fillStyle = 'rgba(8,8,9,.88)';
+    ctx.fillRect(padL + 1, ry - 12, rw + 8, 14);
+    ctx.fillStyle = 'rgba(239,232,216,.78)';
+    ctx.fillText(ruleTxt, padL + 5, ry);
+
+    // end-of-line values, each on a small plate so they stay readable over lines
+    ctx.font = '700 10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.textBaseline = 'middle';
+    labels.forEach(function(l){
+      var tw = ctx.measureText(l.text).width;
+      var tx = l.x + 5;
+      if (tx + tw > w - 3) tx = Math.max(padL + 2, l.x - tw - 5);
+      var ty = Math.max(padT + 5, Math.min(h - padB - 3, l.y));
+      ctx.fillStyle = 'rgba(8,8,9,.80)';
+      ctx.fillRect(tx - 2, ty - 6.5, tw + 4, 13);
+      ctx.fillStyle = l.color;
+      ctx.fillText(l.text, tx, ty);
+    });
+  }
+
+  var raf = null;
+  window.addEventListener('resize', function(){
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(draw);
+  });
+
+  /* ---------------- data ---------------- */
+
+  function setNote(){
+    if (!PREP) return;
+    var max = bounds().max;
+    var extra = '';
+    if (max === PREP.last && PREP.last < todayIso()) extra = ' · last closed day';
+    elNote.textContent = 'Data through ' + fmtDate(PREP.last) + extra;
+  }
+
+  // best-effort: top up the bundled days from the same Binance source.
+  // Fails quietly (offline, blocked) and the bundled data stays the truth.
+  function topUp(){
+    if (!DATA || !PREP) return Promise.resolve();
+    var lastDay = PREP.lastDay;
+    var todayDay = E.isoToDay(todayIso());
+    if (todayDay <= lastDay) return Promise.resolve();
+    var syms = DATA.symbols;
+    var jobs = syms.map(function(sym){
+      var from = (lastDay + 1) * DAY;
+      var url = 'https://data-api.binance.vision/api/v3/klines?symbol=' + sym.s +
+                'USDT&interval=1d&startTime=' + from + '&limit=500';
+      return fetch(url, { cache: 'no-store' }).then(function(res){
+        return res.ok ? res.json() : null;
+      }).then(function(rows){
+        if (!Array.isArray(rows) || !rows.length) return false;
+        var firstDay = Math.floor(rows[0][0] / DAY);
+        if (firstDay !== lastDay + 1) return false;   // gap: leave this symbol alone
+        var added = 0;
+        rows.forEach(function(r){
+          var d = Math.floor(r[0] / DAY);
+          if (d * DAY + DAY > Date.now()) return;      // bar still open
+          sym.d.push([parseFloat(r[1]), parseFloat(r[2]), parseFloat(r[3]), parseFloat(r[4])]);
+          added++;
+        });
+        return added > 0;
+      }).catch(function(){ return false; });
+    });
+    return Promise.all(jobs).then(function(any){
+      if (any.some(Boolean)) {
+        PREP = E.prepare(DATA);
+        setNote();
+        compute();
+      }
+    }).catch(function(){});
+  }
+
+  function boot(){
+    loadPeriods();
+    paintRows();
+    setStatus('Loading the daily data…', false);
+    fetch('assets/crypto-daily.json', { cache: 'force-cache' }).then(function(r){
+      if (!r.ok) throw new Error('data ' + r.status);
+      return r.json();
+    }).then(function(raw){
+      DATA = raw;
+      PREP = E.prepare(raw);
+      periods.forEach(function(p){ if (!p.e || p.e > PREP.last) p.e = PREP.last; });
+      savePeriods();
+      paintRows();
+      setNote();
+      compute();
+      topUp();
+    }).catch(function(err){
+      setStatus('The daily data did not load. Open the app once with a connection.', true);
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

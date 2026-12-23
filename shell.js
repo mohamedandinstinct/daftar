@@ -194,7 +194,7 @@
   var FEATURES = [
     { href: 'notes.html', name: 'Notes', hint: 'Your notes and photos' },
     { href: 'game.html', name: 'Road Beast', hint: 'Bikes and your phone' },
-    { href: 'btc.html', name: 'Bitcoin', hint: 'Price and chart' },
+    { href: 'crypto.html', name: 'Crypto', hint: 'Test periods' },
     { href: 'history.html', name: 'Notification log', hint: 'Everything you got' },
     { href: './', name: 'Home', hint: 'All features' }
   ];

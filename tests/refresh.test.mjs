@@ -47,9 +47,9 @@ test('نسخة: السيرفر مختلف عن الشغال = فيه New', () =>
 });
 
 test('نسخة: version.json وsw.js وapp.js على نفس الرقم', () => {
-  assert.match(sw, /var CACHE = 'daftar-v87'/);
-  assert.match(app, /var BUILD = 'daftar-v87'/);
-  assert.equal(version.cache, 'daftar-v87');
+  assert.match(sw, /var CACHE = 'daftar-v88'/);
+  assert.match(app, /var BUILD = 'daftar-v88'/);
+  assert.equal(version.cache, 'daftar-v88');
 });
 
 /* الفحص القوي: التلاتة متساويين، والنسخة مش أقدم من اللي السيرفر بيقدّمها.
@@ -209,7 +209,7 @@ test('iOS: اللمسة جوه سكرولر مش بتشغّل تحديث الص�
 });
 
 test('iOS: سحب النظام (pull-to-refresh) مقفول على html', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html', 'game.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'history.html', 'game.html']) {
     const src = read(f);
     const html = src.slice(src.indexOf('html{'), src.indexOf('}', src.indexOf('html{')));
     assert.match(html, /overscroll-behavior-y:none/, f + ': سحب Safari still شغال');
@@ -217,7 +217,7 @@ test('iOS: سحب النظام (pull-to-refresh) مقفول على html', () => 
 });
 
 test('iOS: الإيماءة متسجّلة على كل الصفحات (game كمان)', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html', 'history.html', 'game.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html', 'history.html', 'game.html']) {
     const src = read(f);
     const r = src.indexOf('refresh.js');
     const a = src.indexOf('app.js');

@@ -90,13 +90,16 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>This page is not stored on your phone.<br>Check your connection and try again.</p>'
  + '<a href="./">Open the app</a></div></body></html>';
 
-var CACHE = 'daftar-v87';
+var CACHE = 'daftar-v88';
 var ASSETS = [
   './',
   'index.html',
   'notes.html',
   'game.html',
   'btc.html',
+  'crypto.html',
+  'crypto-engine.js',
+  'assets/crypto-daily.json',
   'history.html',
   'offline.html',
   'game.js',
@@ -111,9 +114,6 @@ var ASSETS = [
   'backup.js',
   'recorder.js',
   'sound.js',
-  'backtest.js',
-  'lab.js',
-  'model-bank.json',
   'assets/player.png',
   'assets/rival.png',
   'assets/car.png',

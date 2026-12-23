@@ -22,11 +22,14 @@ test('D3: صف الإشعار في اللوحة مش flex، والعنوان ب�
   assert.doesNotMatch(shell, /\.ia-t\{[^}]*overflow-wrap:anywhere/);
 });
 
-test('D1: حالة Bitcoin بتتظبط بعد كل تحميل، مش أول مرة بس', () => {
+test('D1: صفحة الكريبتو بتشتغل على المحرك وبتفتكر الفترات', () => {
+  const crypto = read('crypto.html');
+  assert.match(crypto, /<script src="crypto-engine\.js"><\/script>/, 'المحرك مش متحمّل');
+  assert.match(crypto, /assets\/crypto-daily\.json/, 'ملف البيانات مش متحمّل');
+  assert.match(crypto, /localStorage\.setItem\(STORE/, 'الفترات مش بتتحفظ');
+  assert.match(crypto, /E\.run\(PREP, s, e\)/, 'مفيش تشغيل للمحرك على الفترة');
   const btc = read('btc.html');
-  assert.match(btc, /function syncStatus\(/);
-  const handler = btc.slice(btc.indexOf("getElementById('periods')"));
-  assert.match(handler.slice(0, 900), /syncStatus\(\)/);
+  assert.match(btc, /crypto\.html/, 'btc.html مش بيحوّل للصفحة الجديدة');
 });
 
 test('D7: صفحة الأوفلاين متخزنة، والنسخة اتغيّرت', () => {

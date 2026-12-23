@@ -44,7 +44,7 @@ test('manifest: التدوير مفتوح، واللغة إنجليزي LTR', ()
 });
 
 test('الوضع الأفقي: كل صفحة فيها قاعدة landscape', () => {
-  for (const f of ['index.html', 'notes.html', 'btc.html']) {
+  for (const f of ['index.html', 'notes.html', 'crypto.html']) {
     assert.match(read(f), /orientation: landscape/, f + ' مش فيه قاعدة أفقية');
   }
 });
