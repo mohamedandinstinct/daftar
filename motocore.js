@@ -173,6 +173,13 @@
     return dx < halfW && Math.abs(num(dz)) < halfL;
   }
 
+  /* بايك على بايك: تلامس من غير وقعة */
+  function bikeContact(playerX, objX, dz) {
+    var d = DIMS.rival, b = DIMS.bike;
+    var dx = Math.abs(num(objX) - num(playerX)) * ROAD_HALF_M;
+    return dx < (d.w + b.w) / 2 + 0.04 && Math.abs(num(dz)) < (d.l + b.l) / 2;
+  }
+
   /* جهة الخصم بالنسبة للاعب: -1 شمال، 1 يمين، 0 فوقه بالظبط */
   function sideOf(playerX, objX) {
     var d = num(objX) - num(playerX);
@@ -228,7 +235,7 @@
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
     leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
     hillAt: hillAt, gradeAt: gradeAt,
-    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf,
+    ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf, bikeContact: bikeContact,
     stickToDrive: stickToDrive, padZone: padZone, inKickReach: inKickReach
   };
 })(typeof window !== 'undefined' ? window : globalThis);

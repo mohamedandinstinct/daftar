@@ -78,8 +78,8 @@
 
   /* أزرار التحكم جوه الشاشة: بتشتغل من غير أي إذن، ومساحتها أكبر من 44 */
   /* الأسهم: عايزين ‹ على الشمال و› على اليمين مهما كان اتجاه الصفحة */
-  /* Virtual Joystick + Action Pad: 112px على الجناب، مش بيغطوا البايك */
-  .stick,.actionpad{
+  /* Virtual Joystick على الشمال، ولوحة اليمين كلها: لكمة كبيرة فوقها رفسة */
+  .stick{
     position:absolute; width:112px; height:112px; border-radius:50%;
     bottom:calc(20px + env(safe-area-inset-bottom));
     border:2px solid rgba(226,190,96,.55); z-index:8; touch-action:none;
@@ -88,7 +88,29 @@
   }
   .stick{left:8px; opacity:.34; transition:opacity .18s ease}
   .stick.live{opacity:1}
-  .actionpad{right:32px}
+  /* يمين الشاشة: اللكمة بتاخد أغلب العمود، والرفسة شريط فوقها */
+  .rpad{
+    position:absolute; right:8px; bottom:calc(10px + env(safe-area-inset-bottom));
+    width:clamp(104px, 31%, 132px); height:46%;
+    display:flex; flex-direction:column; gap:8px; z-index:9; touch-action:none;
+  }
+  .rbtn{
+    pointer-events:auto; touch-action:none; width:100%; border-radius:22px;
+    border:2px solid rgba(226,190,96,.55); color:#f6e8bd;
+    background:linear-gradient(165deg, rgba(226,190,96,.15), rgba(18,16,13,.40));
+    box-shadow:0 10px 24px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
+    -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);
+    font:800 13px/1 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;
+    letter-spacing:.06em; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; -webkit-user-select:none; user-select:none;
+  }
+  .rbtn:active{transform:scale(.985); background:linear-gradient(165deg, rgba(226,190,96,.42), rgba(18,16,13,.55))}
+  .rbtn .fist{width:clamp(38px, 9vh, 58px); height:clamp(38px, 9vh, 58px); display:block; opacity:.95}
+  .rbtn .lbl{opacity:.92}
+  .rpad-punch{flex:1 1 auto; min-height:96px}
+  .rpad-punch.ready{border-color:#e2be60; background:linear-gradient(165deg, rgba(226,190,96,.42), rgba(18,16,13,.52));
+    box-shadow:0 0 0 3px rgba(226,190,96,.22), 0 10px 24px rgba(0,0,0,.4)}
+  .rpad-kick{flex:0 0 auto; height:clamp(46px, 11%, 58px); border-radius:16px; font-size:11.5px}
   .stick-knob{
     position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px;
     border-radius:50%; background:linear-gradient(145deg,#e2be60,#d4af37);
@@ -99,14 +121,6 @@
   .sl-brake{left:50%; bottom:4px; transform:translateX(-50%)}
   .sl-left{left:5px; top:50%; transform:translateY(-50%)}
   .sl-right{right:5px; top:50%; transform:translateY(-50%)}
-  .azone{
-    position:absolute; width:50px; height:50px; border-radius:14px; display:grid; place-items:center;
-    font:800 10px/1 -apple-system,BlinkMacSystemFont,"SF Arabic",Tahoma,Arial,sans-serif;
-    color:#efe8d8; background:rgba(20,18,16,.45); border:1px solid rgba(226,190,96,.2);
-    min-width:44px; min-height:44px;
-  }
-  .z-tl{left:4px; top:4px}.z-tr{right:4px; top:4px}.z-bl{left:4px; bottom:4px}.z-br{right:4px; bottom:4px}
-  .azone.on{background:rgba(212,175,55,.5); border-color:#e2be60; color:#0f0c07}
   .ctl-btn{
     pointer-events:auto; -webkit-user-select:none; user-select:none; touch-action:none;
     width:74px; height:74px; min-width:44px; min-height:44px; border-radius:20px; border:1px solid rgba(226,190,96,.34);
@@ -115,20 +129,7 @@
     box-shadow:0 6px 16px rgba(0,0,0,.35); transition:transform .1s ease, background .1s ease;
   }
   .ctl-btn:active,.ctl-btn.on{background:rgba(212,175,55,.28); transform:scale(.96)}
-  .punch{
-    pointer-events:auto; position:absolute; right:12px; bottom:calc(96px + env(safe-area-inset-bottom) * 0);
-    width:72px; height:72px; min-width:44px; min-height:44px; border-radius:50%;
-    border:0; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#100d07;
-    font:800 14px/1 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;
-    box-shadow:0 8px 22px rgba(212,175,55,.35); touch-action:none;
-  }
-  .punch:active{transform:scale(.94)}
-  .punch.dim{opacity:.42; box-shadow:none; filter:saturate(.5)}
-  .punch.ready{opacity:1; box-shadow:0 0 0 3px rgba(226,190,96,.25), 0 8px 22px rgba(212,175,55,.45)}
   .pause-btn{position:absolute; top:8px; right:8px; left:auto; z-index:7}
-  /* أزرار البنزين والفرامل واللكمتين: 64px في الزوايا، ومحمية من اللمس المزدوج */
-
-  .punch{z-index:8}
 
   /* مؤشر الميل + «Calibrate» */
   .tiltbox{position:absolute; top:8px; inset-inline-end:8px; display:flex; align-items:center; gap:8px}
@@ -188,10 +189,9 @@
     .chip b{font-size:15px}
     #stage{margin:calc(env(safe-area-inset-top) + 4px) 10px calc(env(safe-area-inset-bottom) + 4px)}
     .ctl-btn{width:64px; height:64px; font-size:26px}
-    .punch{width:64px; height:64px; font-size:13px; bottom:calc(84px + env(safe-area-inset-bottom) * 0)}
+    .rpad{width:clamp(112px, 15%, 150px); height:58%; gap:7px}
     @media (max-height: 700px){
     .ctl-btn{width:64px;height:64px}
-    .punch{width:64px;height:64px}
     .overlay h2{font-size:19px}
     .overlay p{font-size:12.5px}
   }
@@ -231,11 +231,9 @@
     <span class="slbl sl-right">▶</span>
     <div class="stick-knob" id="stickKnob"></div>
   </div>
-  <div class="actionpad" id="actionPad">
-    <button class="azone z-tl" type="button" data-act="punch-l">↖ L</button>
-    <button class="azone z-tr" type="button" data-act="punch-r">↗ R</button>
-    <button class="azone z-bl" type="button" data-act="kick-l">↙ L</button>
-    <button class="azone z-br" type="button" data-act="kick-r">↘ R</button>
+  <div class="rpad" id="rpad">
+    <button class="rbtn rpad-kick" id="kickBtn" type="button" data-act="kick" aria-label="Kick"><span class="lbl">KICK</span></button>
+    <button class="rbtn rpad-punch" id="punchBtn" type="button" data-act="punch" aria-label="Punch"><svg class="fist" viewBox="0 0 32 32" aria-hidden="true"><path d="M8.6 15.2V8.4a2.3 2.3 0 0 1 4.6 0v4.2h.9V6.2a2.3 2.3 0 0 1 4.6 0v6.4h.9V8.4a2.3 2.3 0 0 1 4.6 0V17c0 5.6-3.3 9.4-8.6 9.4h-2.2c-3.6 0-5.6-2.4-5.6-6.2v-2.4a2.3 2.3 0 0 1 4.6 0v1.6z" fill="currentColor"/></svg><span class="lbl">PUNCH</span></button>
   </div>
 
   <div class="overlay" id="overlay">
