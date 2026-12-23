@@ -181,6 +181,10 @@
     .pcontrol-head label{font-size:7px}
     .pcontrol .value{font-size:8.5px}
   }
+  /* الست خانات نتايج: تلاتة فوق وتلاتة تحت على الموبايل */
+  @media (max-width: 420px){
+    .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
   /* شاشات أضيق من 360: التاريخ يرجع سطر لوحده، والمدتين تحت بعض */
   @media (max-width: 359px){
     .prow{grid-template-columns:minmax(0,1fr) 36px;grid-template-rows:auto auto;gap:4px 5px}
