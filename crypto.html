@@ -71,14 +71,22 @@
   .pstart-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:1px}
   .prow label{display:block;font-size:8px;color:#8d8271;text-transform:uppercase;letter-spacing:.04em;margin:0}
   .recalc{font-size:8px;line-height:1.2;color:#8ed08a;font-weight:800;white-space:nowrap}
-  .prow input[type=date]{
-    display:block;width:100%;min-width:0;font:inherit;font-size:11px;font-weight:600;
+  .pdate{position:relative;display:block;width:100%;min-width:0}
+  .pdate-txt{
+    display:flex;align-items:center;justify-content:center;width:100%;min-width:0;
+    font:inherit;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.02em;
     background:#100e0c;color:var(--ink);border:1px solid rgba(226,190,96,.16);
-    border-radius:8px;padding:3px 6px;min-height:44px;direction:ltr;
+    border-radius:8px;padding:0 5px;min-height:44px;direction:ltr;white-space:nowrap;overflow:hidden;
+  }
+  /* The native picker stays in place but invisible, so the field shows one compact
+     dd/mm/yyyy date at a fixed width instead of the browser's long native rendering. */
+  .prow input[type=date]{
+    position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;
+    background:transparent;color:transparent;font-size:16px;opacity:0;cursor:pointer;
     -webkit-appearance:none;appearance:none;
   }
-  .prow input[type=date]:focus{outline:none;border-color:rgba(212,175,55,.55)}
-  .prow.bad input[type=date]{border-color:rgba(224,120,106,.6)}
+  .pdate:focus-within .pdate-txt{border-color:rgba(212,175,55,.55);box-shadow:0 0 0 1px rgba(212,175,55,.25)}
+  .prow.bad .pdate-txt{border-color:rgba(224,120,106,.6)}
   .pcontrols{display:contents}
   .pcontrol{min-width:0;display:flex;align-items:center;gap:4px}
   .pcontrol-head{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
@@ -104,6 +112,8 @@
   .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
   .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;min-width:0;flex:1 1 auto;white-space:nowrap}
   .lg .fin{margin-inline-start:auto;font-size:10px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;flex:0 0 auto}
+  .lgmore{grid-column:1 / -1;justify-self:start;align-self:flex-start;font:inherit;font-size:9.5px;font-weight:700;color:#e8d69f;background:rgba(226,190,96,.08);border:1px dashed rgba(226,190,96,.28);border-radius:8px;padding:4px 9px;min-height:30px;cursor:pointer}
+  .lgmore:active{background:rgba(226,190,96,.18)}
   .chart-head{align-items:center;flex-wrap:wrap}
   .chart-head b{flex:1 1 100%}
   .chart-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto}
@@ -128,10 +138,10 @@
   .pstat .ph i{width:8px;height:8px;border-radius:3px;flex:0 0 auto}
   .pstat .ph .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
   .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:9px;letter-spacing:.04em}
-  .pgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 5px}
+  .pgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1.05fr) minmax(0,.62fr) minmax(0,.62fr);gap:2px 5px}
   .pcell{min-width:0}
   .pcell .k{font-size:8px;line-height:1.1;color:#8d8271;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
-  .pcell .v{font-size:clamp(9px,2.7vw,11px);line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.35px;white-space:nowrap}
+  .pcell .v{font-size:clamp(9px,2.7vw,11px);line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.35px;white-space:nowrap;text-align:right}
   .pcell .sub{font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;margin-top:1px}
   .pcell .sub.up{color:#8ed08a}
   .pcell .sub.down{color:#f0a49c}
@@ -141,7 +151,7 @@
 
   /* الهاتف: التاريخ والمدتين على سطر واحد، وخانة التاريخ صغيرة */
   @media (max-width: 519px){
-    .prow{grid-template-columns:100px minmax(0,1fr) minmax(0,1fr) 40px;grid-template-rows:auto;gap:3px 6px;padding:6px}
+    .prow{grid-template-columns:88px minmax(0,1fr) minmax(0,1fr) 40px;grid-template-rows:auto;gap:3px 6px;padding:6px}
     .pstart{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
     .pstart-head{flex-wrap:wrap;gap:2px;margin-bottom:0}
     .pstart-head label{font-size:7.5px}
@@ -153,10 +163,18 @@
     .pcontrol-head label{font-size:7.5px}
     .pcontrol .value{font-size:9px}
     .pcontrol input[type=range]{width:100%;min-width:0;height:20px}
-    .prow input[type=date]{font-size:10px;padding:2px 4px;min-height:40px}
+    .pdate-txt{font-size:10px;padding:0 4px;min-height:40px}
+    .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:9px;row-gap:2px;margin-bottom:6px}
+    .lg{font-size:9.5px;gap:5px}
+    .lg i{width:9px;height:3px}
+    .lg .rng{font-size:9.5px}
+    .lg .fin{font-size:9.5px}
+    .lg .fin .amt{display:none}
   }
   @media (max-width: 389px){
-    .prow{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) 40px;gap:3px 5px}
+    .prow{grid-template-columns:80px minmax(0,1fr) minmax(0,1fr) 40px;gap:3px 5px}
+    .pdate-txt{font-size:9.5px}
+    .lg,.lg .rng,.lg .fin{font-size:9px}
     .pcontrol-head label{font-size:7px}
     .pcontrol .value{font-size:8.5px}
   }
@@ -168,7 +186,8 @@
     .pcontrols{grid-column:1 / -1;grid-row:2;gap:6px}
     .pcontrol-head label{font-size:7px}
     .pcontrol input[type=range]{height:18px}
-    .prow input[type=date]{font-size:10px;padding:2px 5px}
+    .pdate-txt{font-size:10px;padding:0 5px}
+    .legend{grid-template-columns:minmax(0,1fr)}
     .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
 
@@ -284,6 +303,7 @@
   function fmtExact(n){
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
+  function pctTone(o){ return (o.r.final / o.r.deposit - 1) * 100 >= 0 ? '#8ed08a' : '#f0a49c'; }
   function fmtReturn(r){
     var roundedPct = Math.round((r.final / r.deposit - 1) * 100);
     return (roundedPct >= 0 ? '+' : '') + roundedPct.toLocaleString('en-US') + '%';
@@ -383,14 +403,25 @@
       recalculated.setAttribute('aria-live', 'polite');
       recalculated.textContent = '✓ Recalculated';
       recalculated.hidden = true;
+      var dateWrap = document.createElement('div');
+      dateWrap.className = 'pdate';
       var date = document.createElement('input');
       date.type = 'date'; date.value = p.s || ''; date.min = b.min; date.max = b.max;
       date.id = 'st' + i;
       date.setAttribute('aria-label', 'Period ' + (i + 1) + ' start date');
+      var dateTxt = document.createElement('span');
+      dateTxt.className = 'pdate-txt';
+      dateTxt.setAttribute('aria-hidden', 'true');
+      dateTxt.textContent = p.s ? fmtDate(p.s) : '—';
       startLabel.setAttribute('for', date.id);
-      date.addEventListener('change', function(){ periods[i].s = date.value; commit(i); });
+      date.addEventListener('change', function(){
+        periods[i].s = date.value;
+        dateTxt.textContent = date.value ? fmtDate(date.value) : '—';
+        commit(i);
+      });
+      dateWrap.appendChild(date); dateWrap.appendChild(dateTxt);
       startHead.appendChild(startLabel); startHead.appendChild(recalculated);
-      start.appendChild(startHead); start.appendChild(date);
+      start.appendChild(startHead); start.appendChild(dateWrap);
 
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'pdel'; del.textContent = '×';
@@ -485,9 +516,13 @@
     elStatus.className = 'status' + (isErr ? ' err' : '');
   }
 
+  // Collapsing the legend only changes what is listed here; every period stays plotted.
+  var legendOpen = false;
   function paintLegend(){
     elLegend.innerHTML = '';
-    results.forEach(function(o){
+    var collapsed = !legendOpen && results.length > 4;
+    var shown = collapsed ? results.slice(0, 4) : results;
+    shown.forEach(function(o){
       var row = document.createElement('div');
       row.className = 'lg';
       var sw = document.createElement('i');
@@ -497,11 +532,27 @@
       rng.textContent = fmtLegendDate(o.s) + '–' + fmtLegendDate(o.e);
       var fin = document.createElement('span');
       fin.className = 'fin';
-      fin.textContent = fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r);
+      var amt = document.createElement('span');
+      amt.className = 'amt';
+      amt.textContent = fmtMoney(o.r.final) + ' · ';
+      var pct = document.createElement('span');
+      pct.className = 'pct';
+      pct.textContent = fmtReturn(o.r);
+      fin.appendChild(amt); fin.appendChild(pct);
       fin.style.color = o.color;
+      pct.style.color = pctTone(o);
       row.appendChild(sw); row.appendChild(rng); row.appendChild(fin);
       elLegend.appendChild(row);
     });
+    if (results.length > 4) {
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'lgmore';
+      more.textContent = collapsed ? 'Show all ' + results.length : 'Show less';
+      more.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      more.addEventListener('click', function(){ legendOpen = !legendOpen; paintLegend(); });
+      elLegend.appendChild(more);
+    }
   }
 
   function paintStats(){
@@ -701,20 +752,29 @@
     });
     ctx.restore();
 
-    // Keep the value and return together beside each line endpoint.
-    var labels = results.map(function(o){
+    // End-of-line labels: the period's start year, its closing value, then the
+    // return. No plate behind them. Each label is placed where it touches neither
+    // another label nor another series path; one is dropped only when no such
+    // place exists anywhere near its line end.
+    var LABEL_H = 12;
+    var labelFont = '700 9px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.font = labelFont;
+    var cands = results.map(function(o){
       var ld = o.r.days[o.r.days.length - 1];
       var logFinal = Math.log10(o.r.final);
       if (ld < xMin || ld > xMax || logFinal < yLo || logFinal > yHi) return null;
-      return { i: o.i, x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r) };
-    }).filter(Boolean).sort(function(a, b){ return a.y - b.y; });
-    var labelFont = '700 9px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
-    ctx.font = labelFont;
-    labels.forEach(function(l){
-      l.width = ctx.measureText(l.text).width;
-      l.tx = l.x + 5;
-      if (l.tx + l.width > w - padR) l.tx = Math.max(padL + 2, l.x - l.width - 5);
-    });
+      var parts = [
+        { t: o.s.slice(0, 4), c: o.color },
+        { t: ' · ', c: '#8d8271' },
+        { t: fmtMoney(o.r.final), c: o.color },
+        { t: ' · ', c: '#8d8271' },
+        { t: fmtReturn(o.r), c: pctTone(o) }
+      ];
+      var wsum = 0;
+      parts.forEach(function(p){ p.w = ctx.measureText(p.t).width; wsum += p.w; });
+      return { i: o.i, x: X(ld), y: Y(o.r.final), w: wsum, parts: parts };
+    }).filter(Boolean);
+
     function lineYAtPx(o, px){
       if (px < padL || px > w - padR) return null;
       var day = xMin + (px - padL) / plotW * (xMax - xMin);
@@ -729,59 +789,75 @@
       var t = (day - days[left]) / (days[right] - days[left] || 1);
       return Y(eq[left]) + (Y(eq[right]) - Y(eq[left])) * t;
     }
-    function lineCollisionScore(label, centerY){
-      var top = centerY - 7.5, bottom = centerY + 7.5, score = 0;
-      results.forEach(function(o){
-        if (o.i === label.i) return;
-        for (var px = label.tx - 2; px <= label.tx + label.width + 2; px += 3) {
-          var lineY = lineYAtPx(o, px);
-          if (lineY !== null && lineY >= top && lineY <= bottom) score++;
-        }
-      });
-      return score;
-    }
-    var placedLabels = [];
-    function labelCollisionScore(label, centerY){
-      var score = 0;
-      placedLabels.forEach(function(other){
-        var xOverlap = label.tx - 2 < other.tx + other.width + 2 && label.tx + label.width + 2 > other.tx - 2;
-        if (xOverlap && Math.abs(centerY - other.y) < 15) score += 100;
-      });
-      return score;
-    }
-    var offsets = [0, -16, 16, -24, 24, -32, 32];
-    labels.forEach(function(l){
-      var bestY = Math.max(padT + 8, Math.min(h - padB - 8, l.y));
-      var bestScore = Infinity, bestDistance = Infinity;
-      offsets.forEach(function(offset){
-        var candidateY = Math.max(padT + 8, Math.min(h - padB - 8, l.y + offset));
-        var score = lineCollisionScore(l, candidateY) + labelCollisionScore(l, candidateY);
-        var distance = Math.abs(candidateY - l.y);
-        if (score < bestScore || (score === bestScore && distance < bestDistance)) {
-          bestY = candidateY; bestScore = score; bestDistance = distance;
-        }
-      });
-      l.y = bestY;
-      placedLabels.push(l);
+    // one Y per pixel column for every series, so collision tests stay cheap
+    var cols = Math.max(1, Math.ceil(plotW));
+    var pathPix = {};
+    results.forEach(function(o){
+      var arr = new Array(cols + 1);
+      for (var k = 0; k <= cols; k++) arr[k] = lineYAtPx(o, padL + k);
+      pathPix[o.i] = arr;
     });
-    var overflow = 0;
-    if (labels.length) {
-      var bottom = h - padB - 2;
-      for (var j = labels.length - 1; j >= 0; j--) {
-        if (j === labels.length - 1 && labels[j].y > bottom) overflow = labels[j].y - bottom;
+    // Clear of every series path, its own included: a label may sit just past its
+    // own line end but never on top of any line.
+    function pathClear(l, x0, cy){
+      var top = cy - LABEL_H / 2 - 1, bottom = cy + LABEL_H / 2 + 1;
+      var a = Math.max(0, Math.floor(x0 - padL) - 1);
+      var b = Math.min(cols, Math.ceil(x0 + l.w - padL) + 1);
+      var ownEnd = Math.round(l.x - padL);
+      for (var r = 0; r < results.length; r++) {
+        var o = results[r];
+        var arr = pathPix[o.i];
+        var own = o.i === l.i;
+        for (var k = a; k <= b; k++) {
+          if (own && Math.abs(k - ownEnd) <= 8) continue;
+          var ly = arr[k];
+          if (ly != null && ly >= top && ly <= bottom) return false;
+        }
       }
-      if (overflow) labels.forEach(function(l){ l.y -= overflow; });
+      return true;
     }
-    // end-of-line values and returns, each on a small plate beside its line
+    function labelsClear(x0, wl, cy, placed){
+      for (var k = 0; k < placed.length; k++) {
+        var p = placed[k];
+        if (x0 - 3 < p.tx + p.w + 3 && x0 + wl + 3 > p.tx - 3 && Math.abs(cy - p.y) < LABEL_H + 4) return false;
+      }
+      return true;
+    }
+    var placed = [];
+    var midY = (padT + h - padB) / 2;
+    cands.sort(function(a, b){ return Math.abs(b.y - midY) - Math.abs(a.y - midY); });
+    var dyList = [0, -12, 12, -24, 24, -36, 36, -48, 48];
+    cands.forEach(function(l){
+      var dxList = [5, -l.w - 5, 34, -l.w - 34, 66, -l.w - 66];
+      var spots = [];
+      dyList.forEach(function(dy){
+        dxList.forEach(function(dx){ spots.push({ dy: dy, dx: dx }); });
+      });
+      spots.sort(function(a, b){
+        return (Math.abs(a.dy) + Math.abs(a.dx) * 0.55) - (Math.abs(b.dy) + Math.abs(b.dx) * 0.55);
+      });
+      for (var s = 0; s < spots.length; s++) {
+        var cy = l.y + spots[s].dy;
+        if (cy - LABEL_H / 2 < padT + 1 || cy + LABEL_H / 2 > h - padB - 1) continue;
+        var x0 = l.x + spots[s].dx;
+        if (x0 < padL + 1 || x0 + l.w > w - 2) continue;
+        if (!labelsClear(x0, l.w, cy, placed)) continue;
+        if (!pathClear(l, x0, cy)) continue;
+        l.tx = x0; l.y = cy;
+        placed.push(l);
+        break;
+      }
+    });
     ctx.font = labelFont;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    labels.forEach(function(l){
-      var tw = l.width, tx = l.tx;
-      var ty = Math.max(padT + 5, Math.min(h - padB - 3, l.y));
-      ctx.fillStyle = 'rgba(8,8,9,.80)';
-      ctx.fillRect(tx - 2, ty - 6.5, tw + 4, 13);
-      ctx.fillStyle = l.color;
-      ctx.fillText(l.text, tx, ty);
+    placed.forEach(function(l){
+      var x = l.tx;
+      l.parts.forEach(function(p){
+        ctx.fillStyle = p.c;
+        ctx.fillText(p.t, x, l.y);
+        x += p.w;
+      });
     });
   }
 
