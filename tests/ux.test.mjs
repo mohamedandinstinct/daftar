@@ -162,7 +162,7 @@ test('العرض: الفترات بتتحفظ وبتتضاف من غير حد', 
 
 test('العرض: نسخة الكاش اتغيّرت وgestures.js متخزّن', () => {
   const sw = read('sw.js');
-  assert.match(sw, /var CACHE = 'daftar-v88'/);
+  assert.match(sw, /var CACHE = 'daftar-v89'/);
   assert.match(sw, /'gestures\.js'/);
 });
 
