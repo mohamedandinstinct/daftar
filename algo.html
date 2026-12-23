@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Algorithm · IA</title>
+<meta name="theme-color" content="#030304">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IA">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#0a0a0b; --bg2:#17140f; --card:#141210; --card2:#1e1a15;
+    --ink:#efe8d8; --muted:#a89c86; --accent:#d4af37; --accent2:#e2be60;
+    --danger:#e0786a; --radius:18px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html{background:#030304; height:100%; overscroll-behavior-y:none}
+  body{min-height:100%}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg) 55%, #030304 100%); background-color:#030304;
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; min-height:100vh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overscroll-behavior-y:none;
+  }
+  footer{
+    position:fixed; inset-inline:0; bottom:0; padding:10px 20px calc(12px + env(safe-area-inset-bottom));
+    font-size:11.5px; color:#8d8271; text-align:center; line-height:1.3;
+    background:#030304; border-top:1px solid rgba(226,190,96,.10);
+    box-shadow:0 -10px 24px rgba(0,0,0,.55);
+    pointer-events:none;
+  }
+  footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
+  .page-head{display:flex;align-items:center;gap:8px;padding:10px 16px 4px;width:100%;max-width:560px;margin-inline:auto}
+  .back{
+    text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
+    background:var(--card);border:1px solid rgba(226,190,96,.13);
+    padding:8px 13px;border-radius:11px;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+    min-height:44px;
+  }
+  .back:active{background:var(--card2)}
+  .back i{font-style:normal;font-size:16px;color:var(--accent);line-height:1}
+  .page-head .pt{flex:1;min-width:0}
+  .page-head h1{font-size:18px;margin:0;font-weight:700}
+  .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+  main{flex:1;padding:4px 12px calc(76px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin-inline:auto}
+
+  .card{
+    background:linear-gradient(180deg,var(--card2),var(--card));
+    border:1px solid rgba(226,190,96,.11); border-radius:var(--radius);
+    padding:10px 12px; box-shadow:0 10px 26px rgba(0,0,0,.25);
+    margin-top:8px;
+  }
+  .card:first-child{margin-top:2px}
+  .c-head{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+  .c-head b{font-size:13.5px;font-weight:700}
+  .c-head span{margin-inline-start:auto;font-size:10.5px;color:#8d8271;text-align:right;line-height:1.35}
+
+  /* ---- the five rules ---- */
+  .rules{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:r}
+  .rules li{
+    counter-increment:r; display:grid; grid-template-columns:24px minmax(0,1fr); gap:9px; align-items:start;
+    padding:7px 9px; border:1px solid rgba(226,190,96,.10); border-radius:11px; background:rgba(0,0,0,.10);
+  }
+  .rules li::before{
+    content:counter(r); display:grid; place-items:center; width:24px; height:24px; border-radius:8px;
+    font-size:12px; font-weight:800; color:#0b0906; background:linear-gradient(135deg,var(--accent),var(--accent2));
+    font-variant-numeric:tabular-nums;
+  }
+  .rules .rt{font-size:13.5px; line-height:1.45; font-weight:700; min-width:0; overflow-wrap:anywhere}
+  .rules .rs{display:block; margin-top:2px; font-size:11.5px; line-height:1.4; font-weight:500; color:var(--muted)}
+
+  /* ---- the ladder ---- */
+  .lt{width:100%; border-collapse:collapse; table-layout:fixed; font-variant-numeric:tabular-nums}
+  .lt caption{caption-side:top; text-align:start; font-size:11px; color:#8d8271; padding:0 0 6px}
+  .lt th{
+    font-size:8.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#8d8271;
+    text-align:right; padding:0 0 5px; border-bottom:1px solid rgba(226,190,96,.14);
+  }
+  .lt th:first-child{text-align:left}
+  .lt td{
+    font-size:13px; font-weight:800; padding:7px 0; text-align:right;
+    border-bottom:1px solid rgba(226,190,96,.07); direction:ltr; unicode-bidi:isolate;
+  }
+  .lt td:first-child{text-align:left; color:#f0d27a}
+  .lt tr:last-child td{border-bottom:0}
+  .lt tr.on td{color:var(--ink)}
+  .lt tr.next td{color:#8d8271; font-weight:700}
+  .lt .stp{font-size:11px; font-weight:700; color:#b3a78f}
+  .ladder-note{margin:7px 0 0; font-size:11px; line-height:1.5; color:#8d8271}
+
+  /* ---- the steps ---- */
+  .steps{list-style:none;margin:0;padding:0;display:grid;gap:7px;counter-reset:s}
+  .steps li{counter-increment:s; display:grid; grid-template-columns:22px minmax(0,1fr); gap:8px; align-items:start}
+  .steps li::before{
+    content:counter(s); display:grid; place-items:center; width:22px; height:22px; border-radius:7px;
+    font-size:11px; font-weight:800; color:#e8d69f; background:rgba(226,190,96,.10);
+    border:1px solid rgba(226,190,96,.20); font-variant-numeric:tabular-nums; margin-top:1px;
+  }
+  .steps .sb{font-size:12.5px; line-height:1.5; min-width:0; overflow-wrap:anywhere}
+  .steps .sb b{font-weight:800; color:#f4ecdc}
+  .steps .sb code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px;
+    background:rgba(0,0,0,.28); border:1px solid rgba(226,190,96,.10); border-radius:6px;
+    padding:0 4px; direction:ltr; unicode-bidi:isolate; white-space:nowrap;
+  }
+  .note{
+    margin-top:8px; padding:8px 10px; border-radius:11px; font-size:11.5px; line-height:1.55;
+    background:rgba(226,190,96,.06); border:1px solid rgba(226,190,96,.16); border-left:3px solid var(--accent);
+    color:#cfc4ae;
+  }
+  .note b{color:#f0d27a}
+
+  /* ---- the tester link ---- */
+  .go{
+    display:flex; align-items:center; gap:10px; margin-top:8px; padding:11px 13px; min-height:48px;
+    text-decoration:none; color:var(--ink); font-size:13px; font-weight:700;
+    background:rgba(226,190,96,.09); border:1px solid rgba(226,190,96,.24); border-radius:13px;
+  }
+  .go:active{background:rgba(226,190,96,.17)}
+  .go small{display:block; font-size:11px; font-weight:500; color:var(--muted); margin-top:2px}
+  .go .arw{margin-inline-start:auto; color:var(--accent); font-size:17px; line-height:1; flex:0 0 auto}
+  .tline{margin:7px 0 0; font-size:11px; line-height:1.5; color:#8d8271}
+
+  @media (orientation: landscape) and (max-height: 620px){
+    html{height:auto}
+    body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+    .page-head{max-width:900px;padding:6px 10px 0}
+    .page-head h1{font-size:15px}
+    .page-head p{display:none}
+    .back{min-height:40px;padding:6px 12px}
+    main{max-width:900px;padding:0 10px calc(38px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start}
+    .card{margin-top:0;padding:7px 10px}
+    .card.wide{grid-column:1 / -1}
+    .steps{display:block;columns:2;column-gap:16px}
+    .steps li{break-inside:avoid;margin-bottom:6px}
+    footer{position:static;inset:auto;padding:4px 20px calc(5px + env(safe-area-inset-bottom));font-size:11px}
+  }
+  @media (orientation: landscape) and (min-height: 621px){
+    .steps{display:block;columns:2;column-gap:18px}
+    .steps li{break-inside:avoid;margin-bottom:7px}
+  }
+  @media (max-width: 359px){
+    .rules .rt{font-size:12.5px}
+    .steps .sb{font-size:12px}
+    .lt td{font-size:12px}
+  }
+</style>
+</head>
+<body>
+<header class="page-head">
+  <a class="back" href="./"><i>›</i> IA</a>
+  <div class="pt">
+    <h1>Algorithm</h1>
+    <p>The rules, the ladder and the steps · updated 23/12/2026</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="rH">
+    <div class="c-head"><b id="rH">The five rules</b><span>His rules, as he set them</span></div>
+    <ol class="rules">
+      <li><span class="rt">No leverage, ever.<span class="rs">Spot only. Nothing is borrowed.</span></span></li>
+      <li><span class="rt">The loss never goes above 20% of the base.<span class="rs">20% of the base, not of the starting cash.</span></span></li>
+      <li><span class="rt">The target is more than a 100% gain from the base over the period.</span></li>
+      <li><span class="rt">The period is between 1 and 5 years.</span></li>
+      <li><span class="rt">The base starts as the money put in, and it multiplies by 1.5 every time rule 3 is achieved.</span></li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="lH">
+    <div class="c-head"><b id="lH">The ladder</b><span>Base 1,000 = the money put in</span></div>
+    <table class="lt">
+      <caption>The floor is always 80% of the base. When the account reaches twice the base, the base steps up and the floor steps up with it.</caption>
+      <thead>
+        <tr><th scope="col">Base</th><th scope="col">Floor</th><th scope="col">Steps up at</th></tr>
+      </thead>
+      <tbody>
+        <tr class="on"><td>1,000</td><td>800</td><td><span class="stp">2,000</span></td></tr>
+        <tr><td>1,500</td><td>1,200</td><td><span class="stp">3,000</span></td></tr>
+        <tr><td>2,250</td><td>1,800</td><td><span class="stp">4,500</span></td></tr>
+        <tr><td>3,375</td><td>2,700</td><td><span class="stp">6,750</span></td></tr>
+      </tbody>
+    </table>
+    <p class="ladder-note">Each step is 1.5× the base, and 80% of the new base becomes the floor. The ladder only moves up, never down.</p>
+  </section>
+
+  <section class="card wide" aria-labelledby="sH">
+    <div class="c-head"><b id="sH">The steps</b><span>One pass a day · stops run all day</span></div>
+    <ol class="steps">
+      <li><span class="sb"><b>Start of day.</b> Mark the account at the day's opening price, not yesterday's close.</span></li>
+      <li><span class="sb"><b>Ladder.</b> If the account has reached twice the base, the base becomes 1.5× the base and the floor becomes 80% of the new base.</span></li>
+      <li><span class="sb"><b>Indicators.</b> For each of the six coins (BNB, BTC, ETH, LINK, SOL, XRP) with at least 30 days of history, from yesterday's close: EMA(10), EMA(20), EMA(30), the 20-day return, and the 20-day volatility (the spread of the last 20 daily returns).</span></li>
+      <li><span class="sb"><b>Who drops out.</b> A held coin is dropped if the close is below <code>0.98 × EMA(20)</code>, or EMA(10) is below EMA(30), or the 20-day return is below <code>−2%</code>.</span></li>
+      <li><span class="sb"><b>Who comes in.</b> A new coin is added if the close is above EMA(20) and EMA(10) is above EMA(30) and the 20-day return is above 0.</span></li>
+      <li><span class="sb"><b>Rank.</b> Score is the 20-day return divided by the 20-day volatility, plus <code>0.25</code> for a coin already held. Keep the top 4 by score and sell everything else.</span></li>
+      <li><span class="sb"><b>Risk budget.</b> <code>3 × (account − 81% of base) ÷ account</code>, and a cap of <code>4.5% ÷ basket volatility</code>. The budget is the smaller of the two.</span></li>
+      <li><span class="sb"><b>Weights.</b> Inverse volatility across the coins held, each coin capped at 50% of the account. The rest stays in cash.</span></li>
+      <li><span class="sb"><b>Trade.</b> Only when a target differs from the current position by more than 5% of the account. Sells go first, then buys.</span></li>
+      <li><span class="sb"><b>Stop, running all day.</b> Every position has a stop at 20% below the day's open, or closer when the account is near the floor. If the day's low touches it, the whole position is sold at once.</span></li>
+      <li><span class="sb"><b>End of day.</b> Record the account value and go back to step 1 tomorrow.</span></li>
+    </ol>
+    <div class="note">The stop runs through the day; the ranking does not. <b>Ranking more often than daily was tested and did worse</b>, so the ranking stays once a day.</div>
+  </section>
+
+  <section class="card wide" aria-labelledby="tH">
+    <div class="c-head"><b id="tH">The tester</b><span>Crypto page</span></div>
+    <a class="go" href="crypto.html">
+      <span>Run these rules on real history<small>Pick a start date, a duration and a start cash</small></span>
+      <span class="arw" aria-hidden="true">›</span>
+    </a>
+    <p class="tline">Daily Binance bars, 0.15% cost per side. Every number there comes from running this same rule set.</p>
+  </section>
+</main>
+
+<footer><span class="foot"><span>IA · Works offline</span></span></footer>
+
+<script src="recorder.js"></script>
+<script src="sound.js"></script>
+<script src="net.js"></script>
+<script src="refresh.js"></script>
+<script src="app.js"></script>
+<script src="gestures.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>
