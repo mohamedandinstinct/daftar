@@ -61,6 +61,10 @@
   .c-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
   .c-head b{font-size:13.5px;font-weight:700}
   .c-head span{margin-inline-start:auto;font-size:10.5px;color:#8d8271;text-align:right;line-height:1.35}
+  #rows{display:grid;gap:5px}
+  .period-item{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:stretch}
+  .period-item .prow,.period-item .pstat{margin:0}
+  .stats-slot{min-width:0}
 
   .prow{display:grid;grid-template-columns:minmax(112px,1fr) minmax(140px,1.1fr) minmax(175px,1.3fr) 44px;gap:4px 5px;align-items:center;margin-bottom:4px;padding:5px 6px;border:1px solid rgba(226,190,96,.10);border-radius:10px;background:rgba(0,0,0,.10)}
   .pstart{min-width:0}
@@ -96,10 +100,10 @@
 
   /* ---- chart ---- */
   .legend{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}
-  .lg{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfc4ae;line-height:1.25}
+  .lg{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfc4ae;line-height:1.25;min-width:0}
   .lg i{width:14px;height:3px;border-radius:2px;flex:0 0 auto}
-  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f}
-  .lg .fin{margin-inline-start:auto;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr}
+  .lg .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;color:#b3a78f;min-width:0;flex:1 1 auto}
+  .lg .fin{margin-inline-start:auto;font-size:10px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;white-space:nowrap;flex:0 0 auto}
   .chart-head{align-items:center;flex-wrap:wrap}
   .chart-head b{flex:1 1 100%}
   .chart-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto}
@@ -155,19 +159,32 @@
   }
 
   @media (orientation: landscape) and (max-height: 620px){
-    html{height:100%}
-    body{height:100%; min-height:0; overflow:auto}
-    .page-head{max-width:none; padding:6px 20px 0}
+    html{height:auto}
+    body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+    .page-head{max-width:900px;padding:6px 10px 0}
     .page-head h1{font-size:15px}
     .page-head p{display:none}
-    .back{min-height:40px; padding:6px 12px}
-    main{max-width:none; padding:0 16px calc(30px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:minmax(240px, 320px) 1fr; gap:14px; align-items:start}
-    .card{margin-top:8px}
-    .chart-card{grid-column:2; grid-row:1 / span 2}
-    .legend{display:grid; grid-template-columns:1fr 1fr; column-gap:14px; row-gap:2px}
-    #chart{height:calc(100vh - 250px); min-height:150px}
-    .stats{grid-column:1; grid-row:2}
-    footer{padding:4px 20px calc(5px + env(safe-area-inset-bottom)); font-size:11px}
+    .back{min-height:40px;padding:6px 12px}
+    main{max-width:none;padding:0 10px calc(38px + env(safe-area-inset-bottom));display:block}
+    .card{margin-top:6px;padding:6px 8px}
+    .chart-card,.periods-card{max-width:900px;margin-inline:auto}
+    .chart-card{grid-column:auto;grid-row:auto}
+    .chart-card .c-head{margin-bottom:4px}
+    .legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:7px;row-gap:2px}
+    .chart-hint{display:none}
+    #chart{height:calc(100vh - 300px);min-height:90px;max-height:160px}
+    .period-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+    .period-item .prow{grid-template-columns:minmax(88px,.9fr) minmax(95px,1fr) minmax(110px,1.15fr) 44px;gap:3px;padding:4px}
+    .period-item .pstart-head{gap:2px}
+    .period-item .pstart-head label,.period-item .pcontrol-head label{font-size:7px}
+    .period-item .pcontrol-head{gap:2px}
+    .period-item .pcontrol .value{font-size:8px}
+    .period-item .pcontrol input[type=range]{min-width:24px;height:16px}
+    .period-item .pstat{padding:5px 6px}
+    .period-item .pgrid{gap:2px 3px}
+    .period-item .pcell .k{font-size:7px}
+    .period-item .pcell .v{font-size:9px}
+    footer{position:static;inset:auto;padding:4px 20px calc(5px + env(safe-area-inset-bottom));font-size:11px}
   }
 </style>
 </head>
@@ -181,15 +198,6 @@
 </header>
 
 <main>
-  <section class="card" aria-labelledby="pH">
-    <div class="c-head">
-      <b id="pH">Test periods</b>
-      <span id="dataNote">Loading…</span>
-    </div>
-    <div id="rows"></div>
-    <button class="add" id="add" type="button">+ Add period</button>
-  </section>
-
   <section class="card chart-card" aria-labelledby="cH">
     <div class="c-head chart-head">
       <b id="cH">What the growth would have looked like</b>
@@ -207,7 +215,14 @@
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </section>
 
-  <section class="stats" id="stats" aria-label="Per-period results"></section>
+  <section class="card periods-card" aria-labelledby="pH">
+    <div class="c-head">
+      <b id="pH">Test periods</b>
+      <span id="dataNote">Loading…</span>
+    </div>
+    <div id="rows" aria-label="Periods and matching results"></div>
+    <button class="add" id="add" type="button">+ Add period</button>
+  </section>
 </main>
 
 <footer><span class="foot"><span>IA · Works offline</span></span></footer>
@@ -234,7 +249,6 @@
   var results = [];
   var elRows = document.getElementById('rows');
   var elLegend = document.getElementById('legend');
-  var elStats = document.getElementById('stats');
   var elStatus = document.getElementById('status');
   var elNote = document.getElementById('dataNote');
   var canvas = document.getElementById('chart');
@@ -255,6 +269,10 @@
   }
   function fmtExact(n){
     return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function fmtReturn(r){
+    var roundedPct = Math.round((r.final / r.deposit - 1) * 100);
+    return (roundedPct >= 0 ? '+' : '') + roundedPct.toLocaleString('en-US') + '%';
   }
   function fmtDate(iso){
     var p = iso.split('-');
@@ -326,6 +344,11 @@
     var b = bounds();
     elRows.innerHTML = '';
     periods.forEach(function(p, i){
+      var item = document.createElement('div');
+      item.className = 'period-item';
+      item.setAttribute('data-i', String(i));
+      item.setAttribute('role', 'group');
+      item.setAttribute('aria-label', 'Period ' + (i + 1) + ' controls and results');
       var row = document.createElement('div');
       row.className = 'prow';
       row.setAttribute('data-i', String(i));
@@ -370,7 +393,11 @@
       }, 'cash' + i));
 
       row.appendChild(start); row.appendChild(del); row.appendChild(controls);
-      elRows.appendChild(row);
+      var statsSlot = document.createElement('div');
+      statsSlot.className = 'stats-slot';
+      item.appendChild(row);
+      item.appendChild(statsSlot);
+      elRows.appendChild(item);
     });
   }
   function makeRangeControl(labelText, aria, value, min, max, step, formatter, onChange, id){
@@ -452,7 +479,7 @@
       rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e) + ' · ' + fmtMoney(o.r.deposit) + ' in';
       var fin = document.createElement('span');
       fin.className = 'fin';
-      fin.textContent = fmtExact(o.r.final);
+      fin.textContent = fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r);
       fin.style.color = o.color;
       row.appendChild(sw); row.appendChild(rng); row.appendChild(fin);
       elLegend.appendChild(row);
@@ -460,8 +487,12 @@
   }
 
   function paintStats(){
-    elStats.innerHTML = '';
+    var slots = elRows.querySelectorAll('.stats-slot');
+    slots.forEach(function(slot){ slot.innerHTML = ''; });
     results.forEach(function(o){
+      var item = elRows.querySelector('.period-item[data-i="' + o.i + '"]');
+      var slot = item && item.querySelector('.stats-slot');
+      if (!slot) return;
       var card = document.createElement('div');
       card.className = 'pstat';
       card.style.borderLeftColor = o.color;
@@ -478,8 +509,7 @@
       var grid = document.createElement('div');
       grid.className = 'pgrid';
       var pct = (o.r.final / o.r.deposit - 1) * 100;
-      var roundedPct = Math.round(pct);
-      var pctText = (roundedPct >= 0 ? '+' : '') + roundedPct.toLocaleString('en-US') + '%';
+      var pctText = fmtReturn(o.r);
       addCell(grid, 'Start cash', fmtMoney(o.r.deposit), '');
       addCell(grid, 'Final', fmtMoney(o.r.final), '');
       addCell(grid, 'Percentage', pctText, pct >= 0 ? 'up' : 'down');
@@ -488,7 +518,7 @@
 
       card.appendChild(head);
       card.appendChild(grid);
-      elStats.appendChild(card);
+      slot.appendChild(card);
     });
   }
   function addCell(grid, k, v, cls, sub){
@@ -550,6 +580,7 @@
     var logSpan = yHi - yLo;
     var logStep = logSpan > 1.2 ? 0.30103 : (logSpan > 0.75 ? 0.2 : (logSpan > 0.4 ? 0.1 : Math.max(0.01, logSpan / 4)));
     var firstLog = Math.ceil((yLo - 1e-9) / logStep) * logStep;
+    var compactAxisLabels = h < 120;
     for (var ly = firstLog, tickN = 0; ly <= yHi + 1e-8 && tickN < 100; ly += logStep, tickN++) {
       var v = Math.pow(10, ly);
       var y = Y(v);
@@ -562,7 +593,7 @@
       ctx.lineTo(w - padR, Math.round(y) + 0.5);
       ctx.stroke();
       ctx.fillStyle = '#8d8271';
-      ctx.fillText(shortMoney(v), padL - 6, y);
+      if (!compactAxisLabels || tickN % 2 === 0) ctx.fillText(shortMoney(v), padL - 6, y);
     }
 
     // time ticks adapt from years at full range down to individual days
@@ -652,17 +683,25 @@
     });
     ctx.restore();
 
-    // direct labels appear only when their actual period endpoint is in view
+    // Keep the value and return together beside each line endpoint.
     var labels = results.map(function(o){
       var ld = o.r.days[o.r.days.length - 1];
       var logFinal = Math.log10(o.r.final);
       if (ld < xMin || ld > xMax || logFinal < yLo || logFinal > yHi) return null;
-      return { x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) };
+      return { x: X(ld), y: Y(o.r.final), v: o.r.final, color: o.color, text: fmtMoney(o.r.final) + ' · ' + fmtReturn(o.r) };
     }).filter(Boolean).sort(function(a, b){ return a.v - b.v; });
-    var minSep = 11.5;
+    var labelFont = '700 9px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    ctx.font = labelFont;
+    labels.forEach(function(l){
+      l.width = ctx.measureText(l.text).width;
+      l.tx = l.x + 5;
+      if (l.tx + l.width > w - padR) l.tx = Math.max(padL + 2, l.x - l.width - 5);
+    });
+    var minSep = 12.5;
     for (var i = 1; i < labels.length; i++) {
-      var prevL = labels[i - 1];
-      if (Math.abs(labels[i].x - prevL.x) < 72 && Math.abs(labels[i].y - prevL.y) < minSep) labels[i].y = prevL.y + minSep;
+      var prevL = labels[i - 1], curL = labels[i];
+      var overlapX = curL.tx < prevL.tx + prevL.width + 4 && curL.tx + curL.width > prevL.tx - 4;
+      if (overlapX && Math.abs(curL.y - prevL.y) < minSep) curL.y = prevL.y + minSep;
     }
     var overflow = 0;
     if (labels.length) {
@@ -672,13 +711,11 @@
       }
       if (overflow) labels.forEach(function(l){ l.y -= overflow; });
     }
-    // end-of-line values, each on a small plate so they stay readable over lines
-    ctx.font = '700 10px -apple-system,BlinkMacSystemFont,Tahoma,Arial,sans-serif';
+    // end-of-line values and returns, each on a small plate beside its line
+    ctx.font = labelFont;
     ctx.textBaseline = 'middle';
     labels.forEach(function(l){
-      var tw = ctx.measureText(l.text).width;
-      var tx = l.x + 5;
-      if (tx + tw > w - padR) tx = Math.max(padL + 2, l.x - tw - 5);
+      var tw = l.width, tx = l.tx;
       var ty = Math.max(padT + 5, Math.min(h - padB - 3, l.y));
       ctx.fillStyle = 'rgba(8,8,9,.80)';
       ctx.fillRect(tx - 2, ty - 6.5, tw + 4, 13);
