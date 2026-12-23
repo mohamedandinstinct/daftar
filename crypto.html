@@ -235,11 +235,11 @@
     try { localStorage.setItem(STORE, JSON.stringify(periods)); } catch (err) {}
   }
 
+  // the first date a test can run, and today: the end follows the calendar
+  // day. The engine itself stops at the last closed bar, and the note says so.
   function bounds(){
     var min = PREP ? PREP.first : '2017-08-17';
-    var max = todayIso();
-    if (PREP && PREP.last < max) max = PREP.last;
-    return { min: min, max: max };
+    return { min: min, max: todayIso() };
   }
 
   function paintRows(){
@@ -543,9 +543,7 @@
 
   function setNote(){
     if (!PREP) return;
-    var max = bounds().max;
-    var extra = '';
-    if (max === PREP.last && PREP.last < todayIso()) extra = ' · last closed day';
+    var extra = PREP.last < todayIso() ? ' · last closed day' : '';
     elNote.textContent = 'Data through ' + fmtDate(PREP.last) + extra;
   }
 
@@ -596,7 +594,7 @@
     }).then(function(raw){
       DATA = raw;
       PREP = E.prepare(raw);
-      periods.forEach(function(p){ if (!p.e || p.e > PREP.last) p.e = PREP.last; });
+      periods.forEach(function(p){ if (!p.e) p.e = todayIso(); });
       savePeriods();
       paintRows();
       setNote();
