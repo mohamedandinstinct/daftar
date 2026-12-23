@@ -37,7 +37,7 @@
     pointer-events:none;
   }
   footer .foot{display:inline-flex;align-items:center;gap:10px;pointer-events:auto}
-  .page-head{display:flex;align-items:center;gap:12px;padding:16px 20px 6px;width:100%;max-width:560px;margin-inline:auto}
+  .page-head{display:flex;align-items:center;gap:8px;padding:10px 16px 4px;width:100%;max-width:560px;margin-inline:auto}
   .back{
     text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;
     background:var(--card);border:1px solid rgba(226,190,96,.13);
@@ -49,43 +49,46 @@
   .page-head .pt{flex:1;min-width:0}
   .page-head h1{font-size:18px;margin:0;font-weight:700}
   .page-head p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
-  main{flex:1;padding:6px 16px calc(96px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin-inline:auto}
+  main{flex:1;padding:4px 12px calc(76px + env(safe-area-inset-bottom));width:100%;max-width:560px;margin-inline:auto}
 
   .card{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(226,190,96,.11); border-radius:var(--radius);
-    padding:14px 16px; box-shadow:0 10px 26px rgba(0,0,0,.25);
-    margin-top:12px;
+    padding:10px 12px; box-shadow:0 10px 26px rgba(0,0,0,.25);
+    margin-top:8px;
   }
-  .card:first-child{margin-top:4px}
+  .card:first-child{margin-top:2px}
   .c-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
   .c-head b{font-size:13.5px;font-weight:700}
   .c-head span{margin-inline-start:auto;font-size:10.5px;color:#8d8271;text-align:right;line-height:1.35}
 
-  /* ---- periods ---- */
-  .prow{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:center;margin-bottom:8px}
-  .prow .pcol{min-width:0}
-  .prow label{display:block;font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+  .prow{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto auto;gap:5px 7px;align-items:start;margin-bottom:6px;padding:7px 8px;border:1px solid rgba(226,190,96,.10);border-radius:12px;background:rgba(0,0,0,.10)}
+  .pstart{min-width:0}
+  .prow label{display:block;font-size:9px;color:#8d8271;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
   .prow input[type=date]{
-    width:100%; font:inherit; font-size:13px; font-weight:600;
-    background:#100e0c; color:var(--ink); border:1px solid rgba(226,190,96,.16);
-    border-radius:11px; padding:9px 10px; min-height:44px; direction:ltr;
-    -webkit-appearance:none; appearance:none;
+    width:100%;font:inherit;font-size:12px;font-weight:600;
+    background:#100e0c;color:var(--ink);border:1px solid rgba(226,190,96,.16);
+    border-radius:9px;padding:6px 8px;min-height:44px;direction:ltr;
+    -webkit-appearance:none;appearance:none;
   }
   .prow input[type=date]:focus{outline:none;border-color:rgba(212,175,55,.55)}
   .prow.bad input[type=date]{border-color:rgba(224,120,106,.6)}
-  .prow .swatch{position:absolute}
+  .pcontrols{grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-width:0}
+  .pcontrol{min-width:0}
+  .pcontrol-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+  .pcontrol-head label{margin:0;white-space:nowrap}
+  .pcontrol .value{font-size:10.5px;color:#e8d69f;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .pcontrol input[type=range]{display:block;width:100%;height:20px;margin:3px 0 0;accent-color:var(--accent);touch-action:pan-y}
   .pdel{
-    font:inherit;font-size:17px;line-height:1;color:#b7ab93;background:rgba(226,190,96,.07);
-    border:1px solid rgba(226,190,96,.13);border-radius:11px;min-height:44px;width:40px;cursor:pointer;
-    align-self:end;
+    grid-column:2;grid-row:1;font:inherit;font-size:16px;line-height:1;color:#b7ab93;background:rgba(226,190,96,.07);
+    border:1px solid rgba(226,190,96,.13);border-radius:9px;min-height:44px;width:44px;cursor:pointer;align-self:end;
   }
   .pdel:active{background:rgba(226,190,96,.16)}
   .pdel:disabled{opacity:.35}
   .add{
-    width:100%;font:inherit;font-size:13px;font-weight:700;color:#f0d27a;
+    width:100%;font:inherit;font-size:12px;font-weight:700;color:#f0d27a;
     background:rgba(226,190,96,.10);border:1px dashed rgba(226,190,96,.30);
-    border-radius:12px;padding:11px 0;min-height:44px;cursor:pointer;margin-top:2px;
+    border-radius:11px;padding:9px 0;min-height:44px;cursor:pointer;margin-top:1px;
   }
   .add:active{background:rgba(226,190,96,.18)}
 
@@ -98,12 +101,12 @@
   .chart-head{align-items:center;flex-wrap:wrap}
   .chart-head b{flex:1 1 100%}
   .chart-tools{display:flex;align-items:center;gap:5px;margin-inline-start:auto}
-  .chart-tools button{font:inherit;font-size:12px;font-weight:700;color:#e8d69f;background:rgba(226,190,96,.08);border:1px solid rgba(226,190,96,.20);border-radius:8px;min-width:36px;min-height:34px;padding:0 9px;cursor:pointer}
+  .chart-tools button{font:inherit;font-size:12px;font-weight:700;color:#e8d69f;background:rgba(226,190,96,.08);border:1px solid rgba(226,190,96,.20);border-radius:8px;min-width:36px;min-height:44px;padding:0 9px;cursor:pointer}
   .chart-tools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .chart-tools button:active{background:rgba(226,190,96,.18)}
   .chart-hint{margin-top:5px;text-align:center;font-size:10px;color:#8d8271;line-height:1.35}
   .chart-wrap{position:relative;margin-top:2px}
-  #chart{width:100%;height:272px;display:block;border-radius:12px;touch-action:none;cursor:grab}
+  #chart{width:100%;height:240px;display:block;border-radius:12px;touch-action:none;cursor:grab}
   #chart.dragging{cursor:grabbing}
   .status{margin-top:8px;font-size:11px;color:#8d8271;text-align:center;min-height:15px;line-height:1.5}
   .status.err{color:#f2b3ab}
@@ -112,16 +115,16 @@
   .pstat{
     background:linear-gradient(180deg,var(--card2),var(--card));
     border:1px solid rgba(226,190,96,.11); border-left:3px solid var(--accent);
-    border-radius:14px; padding:11px 14px 12px; margin-top:9px;
-    box-shadow:0 8px 20px rgba(0,0,0,.22);
+    border-radius:12px; padding:7px 9px 8px; margin-top:5px;
+    box-shadow:0 5px 14px rgba(0,0,0,.18);
   }
-  .pstat .ph{display:flex;align-items:center;gap:7px;font-size:11px;color:#b3a78f;margin-bottom:9px}
+  .pstat .ph{display:flex;align-items:center;gap:6px;font-size:10px;color:#b3a78f;margin-bottom:5px}
   .pstat .ph i{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
   .pstat .ph .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
   .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:10px;letter-spacing:.05em}
-  .pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 7px}
   .pcell .k{font-size:9.5px;color:#8d8271;text-transform:uppercase;letter-spacing:.06em}
-  .pcell .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.2px}
+  .pcell .v{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.2px}
   .pcell .sub{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;margin-top:2px}
   .pcell .sub.up{color:#8ed08a}
   .pcell .sub.down{color:#f0a49c}
@@ -151,7 +154,7 @@
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="pt">
     <h1>Crypto</h1>
-    <p>Test periods · $1,000 in, log scale</p>
+    <p>Test periods · Custom start cash, log scale</p>
   </div>
 </header>
 
@@ -176,9 +179,9 @@
     </div>
     <div class="legend" id="legend"></div>
     <div class="chart-wrap">
-      <canvas id="chart" role="img" aria-label="Portfolio growth for each test period, log scale. Scroll or pinch to zoom, drag to pan. Use Home to reset." aria-describedby="chartHint" tabindex="0"></canvas>
+      <canvas id="chart" role="img" aria-label="Portfolio growth for each test period, log scale. Each dashed line marks a 100% gain from that period's start cash. Scroll or pinch to zoom, drag to pan, Home to reset." aria-describedby="chartHint" tabindex="0"></canvas>
     </div>
-    <div class="chart-hint" id="chartHint">Scroll or pinch to zoom · drag to pan · Reset for full range</div>
+    <div class="chart-hint" id="chartHint">Scroll or pinch to zoom · drag to pan · Reset. Dashed lines mark +100% from each start cash.</div>
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </section>
 
@@ -238,27 +241,63 @@
 
   /* ---------------- periods ---------------- */
 
+  function clampMonths(n){
+    n = Number(n);
+    if (!isFinite(n)) n = 60;
+    return Math.max(12, Math.min(60, Math.round(n)));
+  }
+  function snapCash(n){
+    n = Number(n);
+    if (!isFinite(n)) n = 1000;
+    return Math.max(1000, Math.min(10000, 1000 + Math.round((n - 1000) / 500) * 500));
+  }
+  function durationFromLegacy(s, e){
+    if (!s || !e) return 60;
+    var days = E.isoToDay(e) - E.isoToDay(s);
+    if (!isFinite(days) || days <= 0) return 12;
+    return clampMonths(Math.round(days / 30.436875));
+  }
+  function addMonthsIso(iso, months){
+    if (!iso) return '';
+    var parts = iso.split('-');
+    var year = Number(parts[0]), month = Number(parts[1]) - 1 + Number(months), day = Number(parts[2]);
+    var target = new Date(Date.UTC(year, month, 1));
+    var lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(day, lastDay));
+    return target.getUTCFullYear() + '-' + String(target.getUTCMonth() + 1).padStart(2, '0') + '-' + String(target.getUTCDate()).padStart(2, '0');
+  }
+  function periodEnd(p){ return p && p.s ? addMonthsIso(p.s, p.months) : ''; }
+  function fmtDuration(months){
+    months = clampMonths(months);
+    var years = Math.floor(months / 12), rem = months % 12;
+    var out = years + (years === 1 ? ' year' : ' years');
+    return rem ? out + ' ' + rem + ' mo' : out;
+  }
+
   function loadPeriods(){
     try {
       var raw = localStorage.getItem(STORE);
       if (raw) {
         var a = JSON.parse(raw);
         if (Array.isArray(a) && a.length) {
-          periods = a.filter(function(p){ return p && p.s && p.e; }).slice(0, 40);
+          periods = a.filter(function(p){ return p && p.s; }).slice(0, 40).map(function(p){
+            var months = p.months != null ? p.months : durationFromLegacy(p.s, p.e);
+            var cash = p.cash != null ? p.cash : (p.deposit != null ? p.deposit : 1000);
+            return { s: p.s, months: clampMonths(months), cash: snapCash(cash) };
+          });
         }
       }
     } catch (err) {}
-    if (!periods.length) periods = [{ s: '2022-01-01', e: '' }];
+    if (!periods.length) periods = [{ s: '2022-01-01', months: 60, cash: 1000 }];
+    savePeriods();
   }
   function savePeriods(){
     try { localStorage.setItem(STORE, JSON.stringify(periods)); } catch (err) {}
   }
 
-  // the first date a test can run, and today: the end follows the calendar
-  // day. The engine itself stops at the last closed bar, and the note says so.
+  // Starts use available history; the selected duration adds whole calendar months.
   function bounds(){
-    var min = PREP ? PREP.first : '2017-08-17';
-    return { min: min, max: todayIso() };
+    return { min: PREP ? PREP.first : '2017-08-17', max: PREP ? PREP.last : todayIso() };
   }
 
   function paintRows(){
@@ -269,27 +308,17 @@
       row.className = 'prow';
       row.setAttribute('data-i', String(i));
 
-      var c1 = document.createElement('div');
-      c1.className = 'pcol';
-      var l1 = document.createElement('label');
-      l1.textContent = 'Start';
-      var in1 = document.createElement('input');
-      in1.type = 'date'; in1.value = p.s || ''; in1.min = b.min; in1.max = b.max;
-      in1.setAttribute('aria-label', 'Period ' + (i + 1) + ' start date');
-      in1.addEventListener('change', function(){ periods[i].s = in1.value; commit(); });
-      l1.setAttribute('for', 'st' + i); in1.id = 'st' + i;
-      c1.appendChild(l1); c1.appendChild(in1);
-
-      var c2 = document.createElement('div');
-      c2.className = 'pcol';
-      var l2 = document.createElement('label');
-      l2.textContent = 'End';
-      var in2 = document.createElement('input');
-      in2.type = 'date'; in2.value = p.e || ''; in2.min = b.min; in2.max = b.max;
-      in2.setAttribute('aria-label', 'Period ' + (i + 1) + ' end date');
-      in2.addEventListener('change', function(){ periods[i].e = in2.value; commit(); });
-      l2.setAttribute('for', 'en' + i); in2.id = 'en' + i;
-      c2.appendChild(l2); c2.appendChild(in2);
+      var start = document.createElement('div');
+      start.className = 'pstart';
+      var startLabel = document.createElement('label');
+      startLabel.textContent = 'Start';
+      var date = document.createElement('input');
+      date.type = 'date'; date.value = p.s || ''; date.min = b.min; date.max = b.max;
+      date.id = 'st' + i;
+      date.setAttribute('aria-label', 'Period ' + (i + 1) + ' start date');
+      startLabel.setAttribute('for', date.id);
+      date.addEventListener('change', function(){ periods[i].s = date.value; commit(); });
+      start.appendChild(startLabel); start.appendChild(date);
 
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'pdel'; del.textContent = '×';
@@ -300,9 +329,32 @@
         periods.splice(i, 1); savePeriods(); paintRows(); compute();
       });
 
-      row.appendChild(c1); row.appendChild(c2); row.appendChild(del);
+      var controls = document.createElement('div');
+      controls.className = 'pcontrols';
+      controls.appendChild(makeRangeControl('Duration', 'Period ' + (i + 1) + ' duration', p.months, 12, 60, 1, fmtDuration, function(value){
+        periods[i].months = clampMonths(value); commit();
+      }, 'duration' + i));
+      controls.appendChild(makeRangeControl('Start cash', 'Period ' + (i + 1) + ' starting cash', p.cash, 1000, 10000, 500, fmtMoney, function(value){
+        periods[i].cash = snapCash(value); commit();
+      }, 'cash' + i));
+
+      row.appendChild(start); row.appendChild(del); row.appendChild(controls);
       elRows.appendChild(row);
     });
+  }
+  function makeRangeControl(labelText, aria, value, min, max, step, formatter, onChange, id){
+    var holder = document.createElement('div'); holder.className = 'pcontrol';
+    var head = document.createElement('div'); head.className = 'pcontrol-head';
+    var label = document.createElement('label'); label.textContent = labelText; label.setAttribute('for', id);
+    var out = document.createElement('span'); out.className = 'value'; out.textContent = formatter(value);
+    var input = document.createElement('input');
+    input.type = 'range'; input.id = id; input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(value);
+    input.setAttribute('aria-label', aria);
+    input.addEventListener('input', function(){ out.textContent = formatter(Number(input.value)); });
+    input.addEventListener('change', function(){ onChange(Number(input.value)); });
+    head.appendChild(label); head.appendChild(out);
+    holder.appendChild(head); holder.appendChild(input);
+    return holder;
   }
 
   function commit(){
@@ -313,25 +365,27 @@
   document.getElementById('add').addEventListener('click', function(){
     var last = periods[periods.length - 1];
     var b = bounds();
-    periods.push({ s: (last && last.e) || (last && last.s) || '2022-01-01', e: b.max });
+    var start = last ? periodEnd(last) : '2022-01-01';
+    if (start > b.max) start = b.max;
+    if (start < b.min) start = b.min;
+    periods.push({ s: start, months: 12, cash: 1000 });
     savePeriods(); paintRows(); compute();
-    var inputs = elRows.querySelectorAll('input');
-    if (inputs.length) { try { inputs[inputs.length - 2].focus(); } catch (err) {} }
+    var dates = elRows.querySelectorAll('input[type=date]');
+    if (dates.length) { try { dates[dates.length - 1].focus(); } catch (err) {} }
   });
 
   /* ---------------- compute ---------------- */
 
   function compute(){
     if (!PREP) return;
-    var b = bounds();
     var out = [], bad = 0;
     periods.forEach(function(p, i){
-      if (!p.s || !p.e) return;
-      if (p.e < p.s) { bad++; return; }
-      var s = E.isoToDay(p.s), e = E.isoToDay(p.e);
-      var r = E.run(PREP, s, e);
+      var end = periodEnd(p);
+      if (!p.s || !end || end < p.s) { bad++; return; }
+      var s = E.isoToDay(p.s), e = E.isoToDay(end);
+      var r = E.run(PREP, s, e, { deposit: p.cash });
       if (!r || r.eq.length < 2) { bad++; return; }
-      out.push({ i: i, s: p.s, e: p.e, r: r, color: COLORS[i % COLORS.length] });
+      out.push({ i: i, s: p.s, e: end, months: p.months, cash: p.cash, r: r, color: COLORS[i % COLORS.length] });
     });
     results = out;
     view = null;
@@ -339,8 +393,8 @@
     paintStats();
     draw();
     var note = '';
-    if (bad) note = bad === 1 ? 'One period needs a later end date.' : bad + ' periods need a later end date.';
-    if (!out.length && !bad) note = 'Pick a start and an end date to draw a line.';
+    if (bad) note = bad === 1 ? 'One period has too little data to draw.' : bad + ' periods have too little data to draw.';
+    if (!out.length && !bad) note = 'Pick a start date to draw a line.';
     setStatus(note, !!bad);
   }
 
@@ -358,7 +412,7 @@
       sw.style.background = o.color;
       var rng = document.createElement('span');
       rng.className = 'rng';
-      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e);
+      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e) + ' · ' + fmtMoney(o.r.deposit) + ' in';
       var fin = document.createElement('span');
       fin.className = 'fin';
       fin.textContent = fmtExact(o.r.final);
@@ -381,7 +435,7 @@
       dot.style.background = o.color;
       var rng = document.createElement('span');
       rng.className = 'rng';
-      rng.textContent = fmtDate(o.s) + ' → ' + fmtDate(o.e);
+      rng.textContent = 'Start ' + fmtDate(o.s) + ' · ' + fmtDuration(o.months);
       head.appendChild(dot); head.appendChild(rng);
 
       var grid = document.createElement('div');
@@ -389,7 +443,9 @@
       var pct = (o.r.final / o.r.deposit - 1) * 100;
       var roundedPct = Math.round(pct);
       var pctText = (roundedPct >= 0 ? '+' : '') + roundedPct.toLocaleString('en-US') + '%';
-      addCell(grid, 'Final', fmtMoney(o.r.final), pct >= 0 ? 'up' : 'down', pctText);
+      addCell(grid, 'Start cash', fmtMoney(o.r.deposit), '');
+      addCell(grid, 'Final', fmtMoney(o.r.final), '');
+      addCell(grid, 'Percentage', pctText, pct >= 0 ? 'up' : 'down');
       addCell(grid, 'Buys', String(o.r.buys), '');
       addCell(grid, 'Sells', String(o.r.sells), '');
 
@@ -436,6 +492,9 @@
       var lastDay = o.r.days[o.r.days.length - 1];
       if (lastDay > x1) x1 = lastDay;
       o.r.eq.forEach(function(v){ if (v < lo) lo = v; if (v > hi) hi = v; });
+      var guide = o.r.deposit * 2;
+      if (guide < lo) lo = guide;
+      if (guide > hi) hi = guide;
     });
     if (x1 <= x0) x1 = x0 + 1;
     lo = Math.min(lo, 900); hi = Math.max(hi, 2200);
@@ -514,23 +573,33 @@
       }
     }
 
-    // the $2,000 rule line and all period curves share the same zoomed plot area
-    var ruleVisible = Math.log10(2000) >= yLo && Math.log10(2000) <= yHi;
-    var y2 = ruleVisible ? Y(2000) : null;
+    // A single subtle guide for each distinct +100% level, matched to a period line.
+    var guides = Object.create(null);
+    results.forEach(function(o){
+      var level = o.r.deposit * 2;
+      var key = String(level);
+      if (!guides[key]) guides[key] = { level: level, color: o.color };
+    });
     ctx.save();
     ctx.beginPath();
     ctx.rect(padL, padT, plotW, plotH);
     ctx.clip();
-    if (ruleVisible) {
+    Object.keys(guides).forEach(function(key){
+      var g = guides[key];
+      var logLevel = Math.log10(g.level);
+      if (logLevel < yLo || logLevel > yHi) return;
+      var gy = Y(g.level);
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = 'rgba(239,232,216,.55)';
+      ctx.strokeStyle = g.color;
+      ctx.globalAlpha = 0.42;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(padL, Math.round(y2) + 0.5);
-      ctx.lineTo(w - padR, Math.round(y2) + 0.5);
+      ctx.moveTo(padL, Math.round(gy) + 0.5);
+      ctx.lineTo(w - padR, Math.round(gy) + 0.5);
       ctx.stroke();
-      ctx.setLineDash([]);
-    }
+      ctx.globalAlpha = 1;
+    });
+    ctx.setLineDash([]);
 
     // the lines, clipped to the current view
     results.forEach(function(o){
@@ -792,7 +861,6 @@
     }).then(function(raw){
       DATA = raw;
       PREP = E.prepare(raw);
-      periods.forEach(function(p){ if (!p.e) p.e = todayIso(); });
       savePeriods();
       paintRows();
       setNote();
