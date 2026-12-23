@@ -105,6 +105,10 @@
     border-radius:10px;padding:6px 0;min-height:44px;cursor:pointer;margin-top:1px;
   }
   .add:active{background:rgba(226,190,96,.18)}
+  .engine-note{margin:0 0 7px;font-size:10.5px;line-height:1.5;color:#a89c86}
+  .engine-note b{color:#e8d69f;font-weight:800}
+  .engine-note .warn{color:#e8b06a;font-weight:700}
+  .pdd{margin-top:3px;font-size:9px;font-weight:800;line-height:1.3;color:#f0a49c}
 
   /* ---- chart ---- */
   .legend{display:grid;grid-template-columns:9px 52px 52px minmax(0,1fr) minmax(0,1fr);column-gap:6px;row-gap:3px;margin:6px 0 0;align-items:baseline;max-width:560px}
@@ -137,7 +141,7 @@
   .pstat .ph i{width:8px;height:8px;border-radius:3px;flex:0 0 auto}
   .pstat .ph .rng{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
   .pstat .ph .n{margin-inline-start:auto;font-weight:800;color:#8d8271;font-size:9px;letter-spacing:.04em}
-  .pgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1.05fr) minmax(0,.62fr) minmax(0,.62fr);gap:2px 5px}
+  .pgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1.05fr) minmax(0,.62fr) minmax(0,.62fr) minmax(0,.7fr);gap:2px 5px}
   .pcell{min-width:0}
   .pcell .k{font-size:8px;line-height:1.1;color:#8d8271;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
   .pcell .v{font-size:clamp(9px,2.7vw,11px);line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;letter-spacing:-.35px;white-space:nowrap;text-align:right}
@@ -252,6 +256,7 @@
       <b id="pH">Test periods</b>
       <span id="dataNote">Loading…</span>
     </div>
+    <p class="engine-note" id="engineNote" hidden></p>
     <div id="rows" aria-label="Periods and matching results"></div>
     <button class="add" id="add" type="button">+ Add period</button>
   </section>
@@ -276,13 +281,14 @@
   var STORE = 'iaCryptoPeriods';
   var DAY = 86400000;
 
-  var DATA = null, PREP = null, LIVE_LAST = null;
+  var DATA = null, PREP = null, VP = null, LIVE_LAST = null;
   var periods = [];
   var results = [];
   var elRows = document.getElementById('rows');
   var elLegend = document.getElementById('legend');
   var elStatus = document.getElementById('status');
   var elNote = document.getElementById('dataNote');
+  var elEngine = document.getElementById('engineNote');
   var canvas = document.getElementById('chart');
   var view = null, chartFullView = null, plotBox = null;
   var pointers = Object.create(null), dragState = null, pinchState = null;
@@ -568,11 +574,18 @@
       addCell(grid, 'Start cash', fmtMoney(o.r.deposit), '');
       addCell(grid, 'Final', fmtMoney(o.r.final), '');
       addCell(grid, 'Percentage', pctText, pct >= 0 ? 'up' : 'down');
+      addCell(grid, 'Max drop', '-' + ((o.r.maxDD || 0) * 100).toFixed(1) + '%', (o.r.maxDD || 0) > 0.20 ? 'down' : '');
       addCell(grid, 'Buys', String(o.r.buys), '');
       addCell(grid, 'Sells', String(o.r.sells), '');
 
       card.appendChild(head);
       card.appendChild(grid);
+      if ((o.r.maxDD || 0) > 0.20) {
+        var over = document.createElement('div');
+        over.className = 'pdd';
+        over.textContent = 'Past the 20% limit. R7 has no stop.';
+        card.appendChild(over);
+      }
       slot.appendChild(card);
     });
   }
@@ -998,6 +1011,68 @@
     elNote.textContent = 'Data through ' + fmtDate(PREP.last) + extra;
   }
 
+  // What is running, and the two things this engine does not do.
+  function engineLine(text){
+    var d = document.createElement('div');
+    d.textContent = text;
+    return d;
+  }
+  function paintEngine(){
+    if (!elEngine) return;
+    if (!PREP) { elEngine.hidden = true; return; }
+    elEngine.hidden = false;
+    elEngine.innerHTML = '';
+
+    var head = document.createElement('div');
+    var b = document.createElement('b');
+    b.textContent = 'R7 dual momentum';
+    head.appendChild(b);
+    head.appendChild(document.createTextNode(' · three assets: ' + E.SYMS.join(' · ') +
+      ' · top two each Monday · 100% spot, no leverage · ' +
+      'rebalance past 20% drift · next-open fills · 0.15% fee per side.'));
+    elEngine.appendChild(head);
+
+    var vp;
+    if (PREP.vpActive) {
+      var zones = [];
+      try {
+        zones = (E.explain(PREP, PREP.lastDay) || []).map(function(a){
+          var mult = a.vpMult === 0.5 ? '×0.50' : a.vpMult === 0.25 ? '×0.25' : '×1.00';
+          var where = a.vpZone === 'ABOVE_VAH' ? 'above the value area'
+            : a.vpZone === 'INSIDE_VA' ? 'inside it'
+            : a.vpZone === 'BELOW_VAL' ? 'below it' : 'warming up';
+          return a.s + ' ' + mult + ' ' + where;
+        });
+      } catch (err) { zones = []; }
+      vp = 'Volume profile active: 90 days of hourly bars per coin (at least 1,620), ' +
+        '×1.00 above the value area, ×0.50 inside, ×0.25 below.' +
+        (zones.length ? ' On ' + fmtDate(E.dayToIso(PREP.lastDay)) + ': ' + zones.join(' · ') + '.' : '') +
+        (PREP.vp && PREP.vp.last && PREP.vp.last < PREP.last
+          ? ' The hourly table ends ' + fmtDate(PREP.vp.last) + '; newer days sit at ×1.00 until it is rebuilt.' : '');
+    } else {
+      vp = 'Volume profile inactive: the hourly bars did not load, so it runs at its ' +
+        'warming-up ×1.00 and never scales a position.';
+    }
+    elEngine.appendChild(engineLine(vp));
+
+    var full = null;
+    try { full = E.run(PREP, PREP.firstDay, PREP.lastDay, { deposit: 1000 }); } catch (err) { full = null; }
+    var warn = document.createElement('div');
+    var w = document.createElement('span');
+    w.className = 'warn';
+    w.textContent = 'No stop.';
+    warn.appendChild(w);
+    var tail = ' R7 has none, so the −20% loss rule is not enforced here';
+    if (full && full.days.length > 1) {
+      var yrs = (full.days[full.days.length - 1] - full.days[0]) / 365.25;
+      var cagr = Math.pow(full.final / full.deposit, 1 / yrs) - 1;
+      tail += ': on this data its worst drawdown is ' + (full.maxDD * 100).toFixed(1) +
+        '% while it makes ' + (cagr * 100).toFixed(1) + '% a year, so the 20% limit is not met';
+    }
+    warn.appendChild(document.createTextNode(tail + '.'));
+    elEngine.appendChild(warn);
+  }
+
   // best-effort: top up the bundled days from the same Binance source.
   // Fails quietly (offline, blocked) and the bundled data stays the truth.
   function topUp(){
@@ -1028,8 +1103,9 @@
     });
     return Promise.all(jobs).then(function(any){
       if (any.some(Boolean)) {
-        PREP = E.prepare(DATA);
+        PREP = E.prepare(DATA, VP);
         setNote();
+        paintEngine();
         compute();
       }
     }).catch(function(){});
@@ -1039,15 +1115,26 @@
     loadPeriods();
     paintRows();
     setStatus('Loading the daily data…', false);
-    fetch('assets/crypto-daily.json', { cache: 'force-cache' }).then(function(r){
+    var daily = fetch('assets/crypto-daily.json', { cache: 'force-cache' }).then(function(r){
       if (!r.ok) throw new Error('data ' + r.status);
       return r.json();
-    }).then(function(raw){
-      DATA = raw;
-      PREP = E.prepare(raw);
+    });
+    // The hourly volume profile is an extra: without it the engine runs that
+    // component at its warming-up ×1.00 and the note above says so.
+    var hourly = fetch('crypto-vp.json', { cache: 'force-cache' }).then(function(r){
+      return r.ok ? r.json() : null;
+    }).catch(function(){ return null; });
+    Promise.all([daily, hourly]).then(function(res){
+      DATA = res[0];
+      VP = res[1];
+      PREP = E.prepare(DATA, VP);
+      // R7 ranks across its three assets, so its history starts where all
+      // three have bars. A saved period older than that is drawn from there.
+      periods.forEach(function(p){ if (p.s && p.s < PREP.first) p.s = PREP.first; });
       savePeriods();
       paintRows();
       setNote();
+      paintEngine();
       compute();
       topUp();
     }).catch(function(){
