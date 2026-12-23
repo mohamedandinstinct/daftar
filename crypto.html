@@ -139,22 +139,36 @@
   .pcell .v.down{color:#f0a49c}
   .empty{font-size:11px;color:#8d8271;text-align:center;padding:6px 0 3px}
 
+  /* الهاتف: التاريخ والمدتين على سطر واحد، وخانة التاريخ صغيرة */
   @media (max-width: 519px){
-    .prow{grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto auto;gap:3px 5px;padding:5px 6px}
-    .pstart{grid-column:1;grid-row:1}
-    .pdel{grid-column:2;grid-row:1}
-    .pcontrols{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .pcontrol{gap:5px}
-    .pcontrol-head{gap:3px}
-    .pcontrol-head label{font-size:8px}
+    .prow{grid-template-columns:100px minmax(0,1fr) minmax(0,1fr) 40px;grid-template-rows:auto;gap:3px 6px;padding:6px}
+    .pstart{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+    .pstart-head{flex-wrap:wrap;gap:2px;margin-bottom:0}
+    .pstart-head label{font-size:7.5px}
+    .recalc{font-size:7.5px}
+    .pdel{grid-column:4;grid-row:1;width:40px;min-height:40px;align-self:center}
+    .pcontrols{grid-column:2 / 4;grid-row:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+    .pcontrol{display:block;min-width:0}
+    .pcontrol-head{justify-content:space-between;gap:3px;margin-bottom:0}
+    .pcontrol-head label{font-size:7.5px}
     .pcontrol .value{font-size:9px}
-    .pcontrol input[type=range]{min-width:38px}
+    .pcontrol input[type=range]{width:100%;min-width:0;height:20px}
+    .prow input[type=date]{font-size:10px;padding:2px 4px;min-height:40px}
   }
+  @media (max-width: 389px){
+    .prow{grid-template-columns:96px minmax(0,1fr) minmax(0,1fr) 40px;gap:3px 5px}
+    .pcontrol-head label{font-size:7px}
+    .pcontrol .value{font-size:8.5px}
+  }
+  /* شاشات أضيق من 360: التاريخ يرجع سطر لوحده، والمدتين تحت بعض */
   @media (max-width: 359px){
-    .pcontrols{gap:5px}
-    .pcontrol{display:block}
-    .pcontrol-head{justify-content:space-between;margin-bottom:0}
-    .pcontrol input[type=range]{width:100%;min-width:0;height:16px}
+    .prow{grid-template-columns:minmax(0,1fr) 36px;grid-template-rows:auto auto;gap:4px 5px}
+    .pstart{grid-column:1;grid-row:1}
+    .pdel{grid-column:2;grid-row:1;width:36px}
+    .pcontrols{grid-column:1 / -1;grid-row:2;gap:6px}
+    .pcontrol-head label{font-size:7px}
+    .pcontrol input[type=range]{height:18px}
+    .prow input[type=date]{font-size:10px;padding:2px 5px}
     .pgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   }
 
