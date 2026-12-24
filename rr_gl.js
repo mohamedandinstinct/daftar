@@ -208,6 +208,8 @@ function compile(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) ERR.push(gl.getShaderInfoLog(s));
   return s;
 }
+let __api = null;
+function boot() {
 const prog = gl.createProgram();
 gl.attachShader(prog, compile(gl.VERTEX_SHADER, IS_GL2 ? VS : toGLSL1(VS, true)));
 gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, IS_GL2 ? FS : toGLSL1(FS, false)));
@@ -796,6 +798,11 @@ const screenQuad = (() => {
 // Chain of segments: per-segment curvature (shear) and height. Hills are real.
 /* the road comes from the game: curveAt/hillAt at a distance, integrated exactly the
    way the canvas renderer integrates it, so the bend you see is the bend you steer. */
+const roadMeshDyn = new Mesh().upload(true);
+const vergeMeshDyn = new Mesh().upload(true);
+const leftVergeMeshDyn = new Mesh().upload(true);
+const paintMeshDyn = new Mesh().upload(true);
+let whiteTex = tex2d(4, 4, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); }, { quant: false });
 function buildRoad(dist, playerX) {
   const m = new Mesh();
   const N = CFG.nodes, L = CFG.segLen, half = CFG.roadW / 2;
@@ -811,11 +818,6 @@ function buildRoad(dist, playerX) {
     X += hd * ds;
     nodes.push({ x: X - pX, y: BRIDGE.hillAt(s0) - camH, z: -(d + 0.0001), i: i });
   }
-const roadMeshDyn = new Mesh().upload(true);
-const vergeMeshDyn = new Mesh().upload(true);
-const leftVergeMeshDyn = new Mesh().upload(true);
-const paintMeshDyn = new Mesh().upload(true);
-let whiteTex = tex2d(4, 4, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); }, { quant: false });
   const vlen = 6.5; // metres per texture repeat along the road
   for (let i = 0; i < N - 1; i++) {
     const a = nodes[i], b = nodes[i + 1];
@@ -895,7 +897,7 @@ const S = { coast: true, town: false, fogNear: 90, fogFar: 330 };
 // much wider horizontal field, so the road reads as a grey expanse. FOVMODE picks the
 // correction: 0 = fixed vertical (old), 1 = partial compensation, 2 = hold the 4:3
 // horizontal field exactly.
-const FOVMODE = +(q.get('fov') || 0);
+const FOVMODE = +(new URLSearchParams(location.search).get('fov') || 0);
 const REF_ASPECT = 4 / 3;
 function focalFor(aspect) {
   if (FOVMODE === 0) return CFG.focal;
@@ -1387,20 +1389,12 @@ function drawPlayerSprite() {
 }
 
 /* ------------------------------------------------------------------- API */
-const RRGL = {
-  active: false,
-  err: ERR,
-  isGL2: () => IS_GL2,
-  init: function (canvas, bridge, w, h) {
-    if (!initGL(canvas, bridge)) return false;
-    resizeGL(w, h);
-    RRGL.active = true;
-    return true;
-  },
-  resize: function (w, h) { if (!RRGL.active) return; resizeGL(w, h); },
-  stats: function () { return { calls: stat.calls, tris: stat.tris, gl2: IS_GL2, err: ERR, assets: ASSET_STATE }; },
+/* the renderer needs a live GL context to build its programs and textures, so all of
+   that lives in boot() and runs on the first init. The public object below is stable
+   from load: call init(canvas, bridge, w, h), then frame(state) once per frame. */
+__api = {
+  resize: function (w, h) { resizeGL(w, h); },
   frame: function (st) {
-    if (!RRGL.active) return;
     if (st) {
       FR.dist = st.dist; FR.playerX = st.playerX; FR.speed = st.speed;
       FR.objects = st.objects || FR.objects; FR.state = st.state || FR.state;
@@ -1411,6 +1405,23 @@ const RRGL = {
     renderFrame();
     drawPlayerSprite();
   },
+  stats: function () { return { calls: stat.calls, tris: stat.tris, gl2: IS_GL2, err: ERR, assets: ASSET_STATE }; },
 };
-window.RRGL = RRGL;
+}
+
+window.RRGL = {
+  active: false,
+  err: ERR,
+  init: function (canvas, bridge, w, h) {
+    if (!initGL(canvas, bridge)) return false;
+    resizeGL(w, h);
+    if (!__api) boot();
+    window.RRGL.active = true;
+    return true;
+  },
+  resize: function (w, h) { if (__api) __api.resize(w, h); },
+  frame: function (st) { if (window.RRGL.active && __api) __api.frame(st); },
+  stats: function () { return __api ? __api.stats() : { err: ERR }; },
+  isGL2: function () { return IS_GL2; },
+};
 })();
