@@ -39,8 +39,26 @@ if (window.innerHeight > window.innerWidth) {
 }
 const W = cv.clientWidth, H = cv.clientHeight;
 cv.width = W; cv.height = H;
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false });
-if (!gl) { ERR.push('no webgl2'); throw new Error('no webgl2'); }
+// WebGL2 first, then WebGL1: phones and in-app browsers often ship without WebGL2.
+// If neither exists, say so in the page instead of leaving a black rectangle.
+const GLOPTS = { antialias: false, alpha: false };
+let gl = null, IS_GL2 = false;
+if (!/[?&]gl1=1/.test(location.search)) {
+  gl = cv.getContext('webgl2', GLOPTS);
+  IS_GL2 = !!gl;
+}
+if (!gl) {
+  gl = cv.getContext('webgl', GLOPTS) || cv.getContext('experimental-webgl', GLOPTS);
+  IS_GL2 = false;
+}
+if (!gl) {
+  document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;'
+    + 'background:#101014;color:#e8e8ee;font:600 15px/1.6 system-ui;text-align:center;padding:28px">'
+    + '<div>This device or browser does not support WebGL, so the look preview cannot draw here.<br>'
+    + 'Open it in Chrome or Safari directly rather than inside an in-app browser.</div></div>';
+  ERR.push('no webgl');
+  throw new Error('no webgl');
+}
 
 const CFG = {
   // false perspective: screen scale ~ 1 / (d * (d/D0)^K). K=0 is true perspective.
@@ -157,6 +175,14 @@ function noise(ctx, w, h, n, cols, alpha) {
 }
 
 /* --------------------------------------------------------------- shader */
+function toGLSL1(src, isVert) {
+  let t = src.replace('#version 300 es', '');
+  if (isVert) t = t.replace(/\bin (?=vec|float|sampler)/g, 'attribute ').replace(/\bout (?=vec|float)/g, 'varying ');
+  else t = t.replace(/\bin (?=vec|float|sampler)/g, 'varying ')
+          .replace(/out vec4 outCol;/, '')
+          .replace(/\boutCol\b/g, 'gl_FragColor');
+  return t.replace(/\btexture\(/g, 'texture2D(');
+}
 const VS = `#version 300 es
 in vec3 aPos; in vec3 aNor; in vec2 aUV; in vec3 aCol;
 uniform mat4 uView; uniform mat4 uModel; uniform mat3 uNrm;
@@ -211,8 +237,8 @@ function compile(type, src) {
   return s;
 }
 const prog = gl.createProgram();
-gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, IS_GL2 ? VS : toGLSL1(VS, true)));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, IS_GL2 ? FS : toGLSL1(FS, false)));
 gl.linkProgram(prog);
 if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) ERR.push(gl.getProgramInfoLog(prog));
 gl.useProgram(prog);
