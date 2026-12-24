@@ -86,7 +86,7 @@
     background:radial-gradient(circle at 50% 45%, rgba(30,27,22,.55), rgba(10,10,11,.85));
     box-shadow:0 10px 26px rgba(0,0,0,.45);
   }
-  .stick{left:8px; opacity:.34; transition:opacity .18s ease}
+  .stick{left:8px; opacity:.62; transition:opacity .18s ease}
   .stick.live{opacity:1}
   /* يمين الشاشة: اللكمة بتاخد أغلب العمود، والرفسة شريط فوقها */
   .rpad{
@@ -131,12 +131,6 @@
   .ctl-btn:active,.ctl-btn.on{background:rgba(212,175,55,.28); transform:scale(.96)}
   .pause-btn{position:absolute; top:8px; right:8px; left:auto; z-index:7}
 
-  /* مؤشر الميل + «Calibrate» */
-  .tiltbox{position:absolute; top:8px; inset-inline-end:8px; display:flex; align-items:center; gap:8px}
-  .tilt-track{width:76px; height:8px; border-radius:99px; background:rgba(3,3,4,.65);
-    border:1px solid rgba(226,190,96,.3); position:relative; overflow:hidden}
-  .tilt-dot{position:absolute; top:0; bottom:0; width:12px; border-radius:99px;
-    background:linear-gradient(135deg,var(--accent),var(--accent2)); left:50%; transform:translateX(-50%)}
   .mini{
     pointer-events:auto; min-height:44px; min-width:44px; padding:8px 14px; border-radius:12px;
     background:rgba(20,18,16,.8); border:1px solid rgba(226,190,96,.34); color:#f0dfae;
@@ -164,7 +158,19 @@
   }
   .btn:active{transform:scale(.97)}
   .btn.ghost{background:transparent; color:#f0dfae; border:1px solid rgba(212,175,55,.42); box-shadow:none; font-weight:700}
-  .perm-note{font-size:11.5px; color:var(--muted); line-height:1.5; max-width:280px}
+
+  /* رسالة الميل للأفقي: بتظهر بس لو الجهاز رافض يقفل الشاشة أفقي */
+  .rothint{
+    position:absolute; inset:0; z-index:12; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center;
+    background:rgba(3,3,4,.92); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px);
+  }
+  .rot-icon{width:58px; height:34px; border:3px solid var(--accent2); border-radius:8px;
+    animation:rotTurn 2.6s ease-in-out infinite}
+  @keyframes rotTurn{0%,22%{transform:rotate(0)}58%,100%{transform:rotate(-90deg)}}
+  .rot-title{margin:0; font-size:18px; font-weight:800}
+  .rot-sub{margin:0; font-size:13px; color:var(--muted); line-height:1.6; max-width:290px}
+  .rothint .btn{max-width:220px; margin-top:4px}
 
   #toast{
     position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 104px); transform:translate(-50%,-10px);
@@ -202,7 +208,7 @@
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="title">
     <h1>Road Beast</h1>
-    <p>Tilt your phone, dodge the traffic, punch who is next to you</p>
+    <p>Dodge the traffic, punch who is next to you</p>
   </div>
 </header>
 
@@ -214,13 +220,6 @@
 
 <div id="stage">
   <canvas id="game"></canvas>
-
-  <div class="tiltbox" id="tiltBox" hidden>
-    <button class="mini" id="btnPerm" type="button">Allow tilt</button>
-    <button class="mini" id="btnCal" type="button" hidden>Calibrate</button>
-    <button class="mini" id="btnTiltToggle" type="button" hidden>Tilt: on</button>
-    <div class="tilt-track" id="tiltTrack" aria-hidden="true" hidden><span class="tilt-dot" id="tiltDot"></span></div>
-  </div>
 
   <button class="mini pause-btn" id="btnPause" type="button">Pause</button>
 
@@ -238,16 +237,21 @@
 
   <div class="overlay" id="overlay">
     <h2 id="ovTitle">Road Beast</h2>
-    <p id="ovText">You are on a bike and the road is flying. Tilt your phone to lean, dodge the cars, and punch the riders next to you.</p>
+    <p id="ovText">You are on a bike and the road is flying. Drag the stick to steer, gas and brake, and punch the riders next to you.</p>
     <div class="big" id="ovScore" hidden>0</div>
     <div class="sub" id="ovSub" hidden></div>
     <div class="ov-actions">
       <button class="btn" id="ovBtn" type="button">Start</button>
       <a class="btn ghost" id="ovExit" href="./" hidden>Exit</a>
-      <button class="btn ghost" id="permBtn" type="button" hidden>Allow tilt</button>
-      <p class="perm-note" id="permNote" hidden></p>
     </div>
   </div>
+</div>
+
+<div class="rothint" id="rotHint" hidden>
+  <div class="rot-icon" aria-hidden="true"></div>
+  <p class="rot-title">Turn your phone sideways</p>
+  <p class="rot-sub">Road Beast is built for landscape. Rotate the phone and the road fills the screen.</p>
+  <button class="btn" id="rotDismiss" type="button">Play anyway</button>
 </div>
 
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>

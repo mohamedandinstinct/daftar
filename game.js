@@ -1,8 +1,9 @@
 /* IA — «Road Beast»: سباق موتوسيكلات بمنظر من ورا الدراجة.
    الطريق بيتحسب بإسقاط بسيط (pseudo-3D) على canvas، من غير صور ولا مكتبات،
    وبيشتغل أوفلاين لأن الـservice worker بيخزن الملفات.
-   الميل من DeviceOrientationEvent، وفيه أسهم لمس بديلة بتشتغل من غير أي إذن.
-   المنطق الصافي (الميل، Speed، الانحناء، المدى) في motocore.js. */
+   التوجيه بعصاية لمس واحدة على الشمال، واللكمة والرفس على اليمين.
+   اللعبة بتفتح بالعرض، ولو الجهاز رفض القفل بتظهر رسالة «لف الموبايل».
+   المنطق الصافي (Speed، الانحناء، المدى) في motocore.js. */
 (function () {
   'use strict';
 
@@ -64,10 +65,6 @@
   var ovScore = document.getElementById('ovScore');
   var ovSub = document.getElementById('ovSub');
   var ovBtn = document.getElementById('ovBtn');
-  var permBtn = document.getElementById('permBtn');
-  var permNote = document.getElementById('permNote');
-  var tiltBox = document.getElementById('tiltBox');
-  var tiltDot = document.getElementById('tiltDot');
   var btnPause = document.getElementById('btnPause');
   var toastEl = document.getElementById('toast');
   var hudEl = document.querySelector('.hud');
@@ -77,11 +74,7 @@
   var punchBtn = document.getElementById('punchBtn');
   var kickBtn = document.getElementById('kickBtn');
   var ovExit = document.getElementById('ovExit');
-  var btnCal = document.getElementById('btnCal');
-  var btnTiltToggle = document.getElementById('btnTiltToggle');
   var ctlRow = null;
-  var btnPerm = document.getElementById('btnPerm');
-  var tiltTrack = document.getElementById('tiltTrack');
   var toastEl = document.getElementById('toast');
 
   /* ---------- ثوابت ---------- */
@@ -97,9 +90,6 @@
   var CRASH_T = 1.5;
   var RAMP_KMH_S = 60;
   var BEST_KEY = 'ia.moto.best.v1';
-  var PERM_KEY = 'ia.moto.perm.v1';
-  var CAL_KEY = 'ia.moto.cal.v1';
-  var TILT_ON_KEY = 'ia.moto.tiltenabled.v1';
   var CAR_COLORS = ['#6d3b34', '#3f4a63', '#4a4a46', '#5c4a2e', '#3c4f49'];
 
   /* ---------- حالة ---------- */
@@ -107,7 +97,7 @@
   var skyGrad = null, groundGrad = null, vignette = null;
   var state = 'ready';          // ready | playing | crash | over | paused
   var distance = 0, speedKmh = 0, targetKmh = C.START_KMH;
-  var playerX = 0, steer = 0, touchSteer = 0, tiltSteer = 0;
+  var playerX = 0, steer = 0, touchSteer = 0;
   var hearts = 3, knockouts = 0, score = 0, best = 0;
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
@@ -153,8 +143,8 @@
   /* التوست لازم يقف في مساحة فاضية: تحت كروت الـHUD بالظبط، في العمودي والأفقي */
   function placeToast() {
     if (!toastEl) return;
-    /* التوست تحت أعمق عنصر ظاهر فوق الكانفس: الـHUD أو صف الميل (slider/Tilt/Calibrate) أو زرار الوقفة */
-    var row = [hudEl, document.getElementById('tiltBox'), document.getElementById('btnPause')];
+    /* التوست تحت أعمق عنصر ظاهر فوق الكانفس: الـHUD أو زرار الوقفة */
+    var row = [hudEl, document.getElementById('btnPause')];
     var bottom = 0;
     for (var i = 0; i < row.length; i++) {
       var el = row[i];
@@ -652,14 +642,6 @@
     ovBtn.textContent = cfg.btn || 'Start';
     ovBtn.dataset.act = cfg.act || 'start';
     if (ovExit) ovExit.hidden = !cfg.exit;
-    if (cfg.perm) {
-      permBtn.hidden = false;
-      permNote.hidden = !cfg.permNote;
-      permNote.textContent = cfg.permNote || '';
-    } else {
-      permBtn.hidden = true;
-      permNote.hidden = true;
-    }
     overlay.classList.remove('hide');
   }
   function hideOverlay() { overlay.classList.add('hide'); }
@@ -733,7 +715,7 @@
     punchT = Math.max(0, punchT - dt);
     wheel += (speedKmh / 3.6) / 0.33 * dt;
 
-    steer = C.clamp(tiltSteer + touchSteer, -1, 1);
+    steer = C.clamp(touchSteer, -1, 1);
     var l = C.leanStep(lean, leanVel, steer, dt, 120, 13);
     lean = l.lean;
     leanVel = l.vel;
@@ -1018,7 +1000,7 @@
     distance = 0;
     speedKmh = C.START_KMH * 0.55;
     targetKmh = C.START_KMH;
-    playerX = 0; steer = 0; touchSteer = 0; tiltSteer = 0;
+    playerX = 0; steer = 0; touchSteer = 0;
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     nextSpawnAt = 26;
@@ -1027,10 +1009,9 @@
     hideOverlay();
     paintHud(true);
     setPunch(false);
-    calibrate(true);
     window.iaGameNoGestures = true;
     startLoop();
-  if (window.iaRec) window.iaRec.event('state', {name: 'game-start', data: {tilt: tiltOn}});
+  if (window.iaRec) window.iaRec.event('state', {name: 'game-start', data: {steer: 'stick'}});
   }
 
   function pause() {
@@ -1118,164 +1099,52 @@
     }
   }
 
-  /* ---------- الميل ---------- */
-  var neutralByAngle = {};
-  var tiltRaw = null, tiltOn = false, tiltSeen = false, tiltAsked = false;
-  try {
-    neutralByAngle = JSON.parse(localStorage.getItem(CAL_KEY) || '{}') || {};
-  } catch (e) { neutralByAngle = {}; }
-
-  function screenAngle() {
-    if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
-    if (typeof window.orientation === 'number') return window.orientation;
-    return 0;
+  /* ---------- لاندسكيب دايمًا ---------- */
+  /* الميل اتشال خلاص: التوجيه من الجويستيك بس. اللعبة بتفتح أفقي،
+     وبنطلب من المتصفح يقفل الشاشة على الأفقي أول ما يبدأ اللعب. */
+  var rotHint = document.getElementById('rotHint');
+  var rotDismissed = false;
+  function inPortrait() { return window.innerHeight > window.innerWidth * 1.02; }
+  function paintRotHint() {
+    if (!rotHint) return;
+    rotHint.hidden = rotDismissed || !inPortrait();
   }
-  function needsPerm() {
-    return typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+  function tryLandscape() {
+    if (rotDismissed) return;
+    var lock = function () {
+      try {
+        if (screen && screen.orientation && screen.orientation.lock) {
+          var p = screen.orientation.lock('landscape');
+          if (p && p.catch) p.catch(function () { paintRotHint(); });
+        }
+      } catch (e) { /* الجهاز رافض: الرسالة هي اللي بتحكي */ }
+      paintRotHint();
+    };
+    try {
+      if (document.documentElement.requestFullscreen) {
+        var fp = document.documentElement.requestFullscreen();
+        if (fp && fp.then) fp.then(lock, lock); else lock();
+      } else lock();
+    } catch (e) { lock(); }
   }
-  function paintTilt() {
-    if (!tiltDot) return;
-    tiltDot.style.left = C.clamp(50 + tiltSteer * 50, 4, 96) + '%';
-  }
-  function onOrient(e) {
-    var ax = C.axisFor(screenAngle());
-    var v = ax.axis === 'beta' ? e.beta : e.gamma;
-    if (v === null || v === undefined || !isFinite(v)) return;
-    if (ax.invert) v = -v;
-    tiltSeen = true;
-    tiltRaw = v;
-    if (!tiltEnabled) return;      // الميل مقفول: بنسجّل الزاوية للكالبريت بس
-    var key = String(screenAngle());
-    var neutral = typeof neutralByAngle[key] === 'number' ? neutralByAngle[key] : 0;
-    tiltSteer = C.tiltToSteer({ tilt: v, neutral: neutral, dead: 2.5, max: 18 });
-    paintTilt();
-  }
-  /* iOS بيدي إذن الميل لكل تحميل صفحة على حدة: لازم DeviceOrientationEvent.requestPermission
-     تتنادى Restart جوه ضغطة المستخدم، وإلا الأحداث مش بتوصل خالص حتى لو الإذن متسجل «granted».
-     عشان كده مبنفعش نعتمد على اللي متخزن: بنربط الليسنر على طول، وبنطلب الإذن من أول ضغطة. */
-  var permSaved = '';
-  try { permSaved = localStorage.getItem(PERM_KEY) || ''; } catch (e) { permSaved = ''; }
-  var listenerOn = false, tiltAsking = false;
-  /* اختيار المستخدم: يلعب بالميل ولا بالأسهم. الميل شغال = الأسهم بتختفي. */
-  var tiltEnabled = true;
-  try { tiltEnabled = localStorage.getItem(TILT_ON_KEY) !== '0'; } catch (e) { tiltEnabled = true; }
-  function applyTiltMode() {
-    var useTilt = tiltEnabled && tiltOn;
-    /* مفيش أسهم خلاص: الجويستيك بيوجّه لما الميل مقفول */
-    if (!useTilt) touchSteer = 0;
-    if (btnTiltToggle) {
-      btnTiltToggle.hidden = false;
-      btnTiltToggle.textContent = !tiltEnabled ? 'Tilt: off'
-        : (tiltOn ? 'Tilt: on' : 'Tilt: tap to allow');
-      btnTiltToggle.classList.toggle('on', tiltEnabled);
-    }
-    if (!tiltEnabled) { tiltSteer = 0; touchSteer = 0; }
-  }
-
-  function attachOrient() {
-    if (listenerOn) return;
-    listenerOn = true;
-    window.addEventListener('deviceorientation', onOrient, true);
-    window.addEventListener('deviceorientationabsolute', onOrient, true);
-  }
-  attachOrient();          // الربط مش محتاج إذن، والأحداث نفسها هي اللي محتاجاه
-
-  function markPerm(v) { permSaved = v; try { localStorage.setItem(PERM_KEY, v); } catch (e) {} }
-
-  function syncTiltUI() {
-    setTimeout(placeToast, 0);
-    if (tiltOn) {
-      tiltBox.hidden = false;
-      btnPerm.hidden = true;
-      btnCal.hidden = false;
-      tiltTrack.hidden = false;
-    } else {
-      tiltBox.hidden = false;
-      btnPerm.hidden = !tiltEnabled;      // لو الميل مقفول بالخيار، مش محتاجين زرار إذن
-      btnPerm.textContent = 'Allow tilt';
-      btnCal.hidden = true;
-      tiltTrack.hidden = true;
-    }
-  }
-
-  function enableTilt(silent) {
-    if (tiltOn) return;
-    tiltOn = true;
-    tiltAsked = false;
-    markPerm('granted');
-    permBtn.hidden = true;
-    permNote.hidden = true;
-    syncTiltUI();
-    applyTiltMode();
-    attachOrient();
-    if (!silent) toast('Tilt is on - lean your phone', 1400);
-    setTimeout(function () {
-      if (!tiltSeen) noTilt('Your phone is not sending tilt - tap "Allow tilt" again, or drag the joystick');
-    }, 1800);
-  }
-  function noTilt(msg) {
-    tiltOn = false;
-    tiltSteer = 0;
-    tiltAsked = true;
-    tiltSeen = false;
-    syncTiltUI();
-    permBtn.hidden = !tiltEnabled;
-    btnPerm.hidden = !tiltEnabled;
-    applyTiltMode();
-    if (state === 'ready' || state === 'over' || state === 'paused') {
-      permNote.hidden = false;
-      permNote.textContent = msg;
-    } else {
-      toast(msg, 2600);
-    }
-  }
-  /* الطريق الوحيد الصح: الطلب من جوه ضغطة المستخدم، في كل تحميل.
-     لو الإذن متسجل قبل كده iOS بيرجّعه granted على طول من غير أي سؤال. */
-  function askTilt() {
-    if (tiltOn) return;
-    if (!needsPerm()) { enableTilt(true); return; }
-    if (tiltAsking) return;
-    tiltAsking = true;
-    var p;
-    try { p = DeviceOrientationEvent.requestPermission(); }
-    catch (e) { tiltAsking = false; noTilt('No tilt on this device - drag the joystick'); return; }
-    Promise.resolve(p).then(function (res) {
-      tiltAsking = false;
-      if (res === 'granted') { enableTilt(true); return; }
-      if (res === 'denied') markPerm('denied');
-      noTilt('Tilt permission is off - tap "Allow tilt" again, or drag the joystick');
-    }).catch(function () {
-      tiltAsking = false;
-      noTilt('Tilt permission is off - tap "Allow tilt" again, or drag the joystick');
+  if (rotHint) {
+    var rotBtn = document.getElementById('rotDismiss');
+    if (rotBtn) rotBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      rotDismissed = true;
+      paintRotHint();
+      toast('Landscape fills the screen - turn the phone any time', 2200);
     });
   }
-  /* بنلقط أول ضغطة في اللعبة عشان الإذن يرجع بهدوء من غير ما نسأل لو متسجل */
-  function armTilt() { if (!tiltOn) askTilt(); }
-
-  /* أول لمسة في أي حتة من الصفحة بترجّع إذن الميل بهدوء:
-     iOS بيرجّعه granted من غير سؤال لو الإذن متسجل، فالمستخدم مش محتاج يدوس زرار */
-  var armedOnce = 0;
-  function armOnFirstTouch(e) {
-    if (tiltOn) return;
-    var now = Date.now();
-    if (now - armedOnce < 800) return;
-    armedOnce = now;
-    askTilt();
-  }
-  document.addEventListener('pointerdown', armOnFirstTouch, true);
-  document.addEventListener('touchstart', armOnFirstTouch, true);
-  function calibrate(silent) {
-    var key = String(screenAngle());
-    if (!tiltOn || tiltRaw === null) {
-      if (!silent) toast('No tilt - drag the joystick');
-      return;
+  try {
+    if (screen && screen.orientation && screen.orientation.lock) {
+      var lp = screen.orientation.lock('landscape');
+      if (lp && lp.catch) lp.catch(function () {});
     }
-    neutralByAngle[key] = tiltRaw;
-    try { localStorage.setItem(CAL_KEY, JSON.stringify(neutralByAngle)); } catch (e) {}
-    tiltSteer = 0;
-    paintTilt();
-    if (!silent) toast('Calibrated');
-  }
+  } catch (e) { /* مش مسموح من غير ضغطة: بنستنى زرار البدء */ }
+  window.addEventListener('resize', paintRotHint);
+  window.addEventListener('orientationchange', function () { setTimeout(paintRotHint, 250); });
+  paintRotHint();
 
   /* ---------- اللمس والكيبورد ---------- */
   var touchL = 0, touchR = 0;
@@ -1358,27 +1227,15 @@
   }
 
   function readyScreen() {
-    var needPerm = needsPerm() && !tiltOn && !tiltAsked;
     showOverlay({
       title: 'Road Beast',
-      text: 'Tilt your phone to lean. Dodge the cars. Tap anywhere to punch the rider next to you.',
+      text: 'Drag the stick on the left to steer, gas and brake. Punch the rider beside you, and stay off the cars.',
       btn: 'Start',
-      act: 'start',
-      perm: needPerm,
-      permNote: needPerm ? 'The game reads your phone tilt to steer. If you would rather not, the joystick on the left steers without any permission.' : ''
+      act: 'start'
     });
   }
 
   /* ---------- الأحداث ---------- */
-  if (btnTiltToggle) btnTiltToggle.addEventListener('click', function (e) {
-    e.preventDefault();
-    tiltEnabled = !tiltEnabled;
-    try { localStorage.setItem(TILT_ON_KEY, tiltEnabled ? '1' : '0'); } catch (err) {}
-    if (tiltEnabled && !tiltOn) askTilt();     // الضغطة نفسها بترجّع الإذن
-    applyTiltMode();
-    syncTiltUI();
-    toast(tiltEnabled ? 'Tilt on - lean the phone, joystick for gas' : 'Tilt off - joystick steers', 1700);
-  });
   if (btnPause) btnPause.addEventListener('click', function (e) {
     e.preventDefault();
     if (state === 'playing' || state === 'crash') pause();
@@ -1400,8 +1257,7 @@
     brakeAmt = d.brake;
     gasOn = d.throttle > 0.02;
     brakeOn = d.brake > 0.02;
-    var useTilt = tiltEnabled && tiltOn;
-    touchSteer = useTilt ? 0 : d.steer;
+    touchSteer = d.steer;
   }
   function stickRelease() {
     stickPointer = null;
@@ -1437,7 +1293,7 @@
   document.addEventListener('pointerdown', function (e) {
     if (state !== 'playing' && state !== 'crash') return;
     var t = e.target;
-    if (t && t.closest && t.closest('button, a, #rpad, #tiltBox, .overlay')) return;
+    if (t && t.closest && t.closest('button, a, #rpad, .overlay')) return;
     if (!stageEl) return;
     var st = stageEl.getBoundingClientRect();
     var rx = e.clientX - st.left, ry = e.clientY - st.top;
@@ -1447,9 +1303,8 @@
     var minCx = st.left + 60, maxCx = Math.max(minCx, bike.left - 60);   // إحداثيات شاشة
     if (e.clientX > maxCx + 24) return;              // لمس بعيد عن الشريط الشمال = مش تحكم
     var cx2 = Math.min(Math.max(e.clientX, minCx), maxCx);
-    var row = document.getElementById('tiltBox');
     var rowBottom = 0;
-    [document.querySelector('.hud'), row, document.getElementById('btnPause')].forEach(function (el) {
+    [document.querySelector('.hud'), document.getElementById('btnPause')].forEach(function (el) {
       if (!el || el.hidden) return;
       var b = el.getBoundingClientRect();
       if (b.height > 0 && b.bottom > rowBottom) rowBottom = b.bottom;
@@ -1458,7 +1313,6 @@
     stickPlaceAt(cx2, e.clientY);
     stickPointer = e.pointerId;
     try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
-    armTilt();
     stickMove(e);
     clearTimeout(stickHideT);
   }, true);
@@ -1467,7 +1321,6 @@
       e.preventDefault();
       stickPointer = e.pointerId;
       try { stickEl.setPointerCapture(e.pointerId); } catch (err) {}
-      armTilt();
       stickMove(e);
     });
     stickEl.addEventListener('pointermove', function (e) { if (stickPointer === e.pointerId) stickMove(e); });
@@ -1481,7 +1334,6 @@
   var punchHoldT = 0;
   function punchPress(e) {
     if (e) e.preventDefault();
-    armTilt();
     strike('punch', 0);          // الناحية بتتحدد لوحدها: ناحية أقرب خصم
     clearInterval(punchHoldT);
     punchHoldT = setInterval(function () {
@@ -1500,26 +1352,20 @@
   if (kickBtn) {
     kickBtn.addEventListener('pointerdown', function (e) {
       e.preventDefault();
-      armTilt();
       strike('kick', 0);
     });
     kickBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  btnCal.addEventListener('click', function (e) { e.preventDefault(); calibrate(false); });
-  permBtn.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
-  btnPerm.addEventListener('click', function (e) { e.preventDefault(); askTilt(); });
 
   ovBtn.addEventListener('click', function () {
-    armTilt();                       // ضغطة المستخدم نفسها: هنا بس iOS بيقبل الطلب
-    if (ovBtn.dataset.act === 'resume') resume(); else startRun();
+    if (ovBtn.dataset.act === 'resume') resume(); else { tryLandscape(); startRun(); }
   });
 
   /* اللمس: ضغطة صغيرة = لكمة على ناحية الإيد، وسحب لتحت = وقفة فورية */
   var tap = null;
   stage.addEventListener('pointerdown', function (e) {
     if (e.target && e.target.closest && e.target.closest('button')) return;
-    armTilt();
-    if (state === 'ready' || state === 'over') { startRun(); return; }
+    if (state === 'ready' || state === 'over') { tryLandscape(); startRun(); return; }
     tap = { x: e.clientX, y: e.clientY, t: Date.now() };
   });
   stage.addEventListener('pointermove', function (e) {
@@ -1546,17 +1392,16 @@
     else if (e.key === ' ' || e.key === 'Spacebar') {
       e.preventDefault();
       if (state === 'ready' || state === 'over') startRun(); else punch();
-    } else if (e.key === 'c' || e.key === 'C') { calibrate(false); }
-    else if (e.key === 'Escape') { pause(); }
+    } else if (e.key === 'Escape') { pause(); }
   });
   document.addEventListener('keyup', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setTouch(-1, false);
     else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setTouch(1, false);
   });
 
-  window.addEventListener('pageshow', function () { attachOrient(); syncTiltUI(); });
+  window.addEventListener('pageshow', function () { paintRotHint(); });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { attachOrient(); syncTiltUI(); }
+    if (!document.hidden) paintRotHint();
     if (document.hidden && state === 'playing') pause();
   });
 
@@ -1567,15 +1412,12 @@
   window.addEventListener('resize', resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   window.addEventListener('orientationchange', function () {
-    setTimeout(function () {
-      resize();
-      if (tiltOn) calibrate(true);
-    }, 260);
+    setTimeout(function () { resize(); paintRotHint(); }, 260);
   });
 
   /* ---------- خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة) ---------- */
   window.iaMoto = {
-    start: startRun, pause: pause, resume: resume, calibrate: calibrate,
+    start: startRun, pause: pause, resume: resume,
     punch: function (side) { punch(side === undefined ? 0 : side); },
     strike: function (kind, side) { strike(kind || 'punch', side === undefined ? 0 : side); },
     gas: function (v) { gasAmt = C.clamp(Number(v) || 0, 0, 1); gasOn = gasAmt > 0; },
@@ -1583,16 +1425,7 @@
     stick: function (dx, dy) { stickMove({ clientX: stickEl.getBoundingClientRect().left + stickEl.getBoundingClientRect().width / 2 + (Number(dx) || 0), clientY: stickEl.getBoundingClientRect().top + stickEl.getBoundingClientRect().height / 2 + (Number(dy) || 0) }); },
     stickRelease: function () { stickRelease(); },
     steer: function (v) { touchSteer = C.clamp(Number(v) || 0, -1, 1); },
-    tilt: function (v) {
-      tiltRaw = Number(v);
-      tiltSeen = true;
-      var key = String(screenAngle());
-      var neutral = typeof neutralByAngle[key] === 'number' ? neutralByAngle[key] : 0;
-      tiltSteer = C.tiltToSteer({ tilt: tiltRaw, neutral: neutral, dead: 2.5, max: 18 });
-      paintTilt();
-    },
     crash: crash,
-    allowTilt: function () { enableTilt(); },
     /* خطّاف اختبار: بيحط عربية/خصم على مسافة وحارة محددة */
     place: function (kind, dz, x) {
       objects.push({
@@ -1614,7 +1447,7 @@
       return {
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps, knockouts: knockouts,
-        gas: Number(gasAmt.toFixed(2)), brake: Number(brakeAmt.toFixed(2)), tilt: tiltOn, tiltSeen: tiltSeen, perm: permSaved, lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
+        gas: Number(gasAmt.toFixed(2)), brake: Number(brakeAmt.toFixed(2)), lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
         playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2)),
         pushVel: Number(pushVel.toFixed(2)), wobble: Number(wobble.toFixed(2)), stagger: Number(staggerT.toFixed(2)),
         bonus: bonus, crashSpeed: Math.round(crashSpeed),
@@ -1628,9 +1461,6 @@
   paintHud(true);
   readyScreen();
   draw(0);
-  syncTiltUI();
-  applyTiltMode();
-  if (!needsPerm()) enableTilt(true);
-  /* لو الإذن متسجل قبل كده: أول لمسة بترجّعه من غير أي كلام */
+  paintRotHint();
   setInterval(gesturesOff, 400);
 })();

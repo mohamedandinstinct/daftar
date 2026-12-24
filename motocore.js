@@ -1,37 +1,11 @@
 /* IA — منطق لعبة «وحش الطريق» كدوال صافية (زي gestures.js و refresh.js):
-   الميل، محور الميل حسب اتجاه الشاشة، السرعة، انحناء الطريق، المسافات، والمدى.
+   السرعة، انحناء الطريق، المسافات، والمدى.
    game.js بيستخدمها، والاختبارات بتجرّبها لوحدها من غير DOM. */
 (function (root) {
   if (root.iaMotoCore) return;
 
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
-
-  /* الميل → إشارة توجيه في [-1, 1]
-     dead: المنطقة الميتة (درجات) عشان الإيد ما تتحركش من نفسها
-     max: أقصى ميل = توجيه كامل
-     invert: لو الشاشة مقلوبة */
-  function tiltToSteer(input) {
-    var i = input || {};
-    var dead = i.dead === undefined ? 2.5 : num(i.dead);
-    var max = i.max === undefined ? 18 : num(i.max);
-    if (max <= dead) max = dead + 1;
-    var d = (num(i.tilt) - num(i.neutral)) * (i.invert ? -1 : 1);
-    var a = Math.abs(d);
-    if (a <= dead) return 0;
-    var t = clamp((a - dead) / (max - dead), 0, 1);
-    return d < 0 ? -t : t;
-  }
-
-  /* اتجاه الشاشة (screen.orientation.angle) → محور الميل وإشارته.
-     في الوضع الرأسي الميل يمين/شمال = gamma، وفي الأفقي بيبقى beta. */
-  function axisFor(angle) {
-    var a = ((Math.round(num(angle) / 90) * 90) % 360 + 360) % 360;
-    if (a === 90) return { axis: 'beta', invert: false };
-    if (a === 180) return { axis: 'gamma', invert: true };
-    if (a === 270) return { axis: 'beta', invert: true };
-    return { axis: 'gamma', invert: false };
-  }
 
   /* السرعة: 80 كم/س في الأول، وتزيد مع المسافة لحد 200 */
   var START_KMH = 70, TOP_KMH = 200, RAMP_M = 1.2;
@@ -229,7 +203,7 @@
 
   root.iaMotoCore = {
     START_KMH: START_KMH, TOP_KMH: TOP_KMH,
-    clamp: clamp, tiltToSteer: tiltToSteer, axisFor: axisFor, strikeHitsSide: strikeHitsSide,
+    clamp: clamp, strikeHitsSide: strikeHitsSide,
     speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
