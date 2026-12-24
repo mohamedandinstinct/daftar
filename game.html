@@ -74,7 +74,8 @@
     box-shadow:0 8px 22px rgba(0,0,0,.22);
     touch-action:none; cursor:pointer;
   }
-  #game{display:block; width:100%; height:100%}
+  #gl{position:absolute; left:0; top:0; width:100%; height:100%; display:block; pointer-events:none; z-index:0}
+  #game{display:block; width:100%; height:100%; position:relative; z-index:1; background:transparent}
 
   /* أزرار التحكم جوه الشاشة: بتشتغل من غير أي إذن، ومساحتها أكبر من 44 */
   /* الأسهم: عايزين ‹ على الشمال و› على اليمين مهما كان اتجاه الصفحة */
@@ -228,6 +229,7 @@
 </div>
 
 <div id="stage">
+  <canvas id="gl"></canvas>
   <canvas id="game"></canvas>
 
   <button class="mini pause-btn" id="btnPause" type="button">Pause</button>
@@ -268,6 +270,7 @@
 <script src="sound.js"></script>
 <script src="net.js"></script>
 <script src="motocore.js"></script>
+<script src="rr_gl.js"></script>
 <script src="game.js"></script>
 <script src="refresh.js"></script>
 <script src="app.js"></script>

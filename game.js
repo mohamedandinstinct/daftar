@@ -54,6 +54,8 @@
   }
 
   var canvas = document.getElementById('game');
+  var glCanvas = document.getElementById('gl');
+  var glReady = false, glT0 = 0;
   var stage = document.getElementById('stage');
   var ctx = canvas.getContext('2d');
   var scoreEl = document.getElementById('score');
@@ -165,6 +167,15 @@
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (window.RRGL) {
+      if (!RRGL.active) {
+        RRGL.init(glCanvas, { curveAt: C.curveAt, hillAt: C.hillAt, CAM_BACK: CAM_BACK,
+                              CURVE_K: CURVE_K, ROAD_HALF: ROAD_HALF }, W, H, dpr);
+        glT0 = (window.performance && performance.now) ? performance.now() : Date.now();
+      } else {
+        RRGL.resize(W, H, dpr);
+      }
+    }
     cx = W / 2;
     horizon = Math.round(H * 0.36);
     focal = Math.round(H * 0.55);
@@ -1044,8 +1055,29 @@
     ctx.restore();
   }
 
+  function glReadyNow() {
+    if (!window.RRGL || !RRGL.active) return false;
+    if (glReady) return true;
+    var st = RRGL.stats ? RRGL.stats() : null;
+    var loaded = st && st.assets ? (st.assets.loaded || 0) : 0;
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (loaded >= 40) { glReady = true; return true; }
+    if (glT0 && (now - glT0) > 1000) { glReady = true; return true; }
+    return false;
+  }
+
   function draw(dt) {
     buildRoad();
+    var glOn = glReadyNow();
+    if (glOn) {
+      ctx.clearRect(0, 0, W, H);
+      RRGL.frame({
+        dist: distance, playerX: playerX, speed: speedKmh, objects: objects,
+        state: state, lean: lean, punchT: punchT, kickT: kickT,
+        fogNear: 90, fogFar: 330
+      });
+      drawParts();
+    } else {
     ctx.save();
     if (shake > 0) {
       var m = shake * 14;
@@ -1056,9 +1088,10 @@
     if (state !== 'over') drawPlayer();
     drawParts();
     ctx.restore();
+    }
 
     drawSpeedLines();
-    if (vignette) { ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H); }
+    if (vignette && !glOn) { ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H); }
 
     if (state === 'playing' && C.offRoad(playerX)) {
       ctx.fillStyle = 'rgba(150,120,70,.10)';
