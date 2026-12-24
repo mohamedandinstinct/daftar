@@ -116,7 +116,7 @@
   var state = 'ready';          // ready | countdown | playing | crash | finish | over | paused
   var distance = 0, speedKmh = 0, targetKmh = C.START_KMH;
   var playerX = 0.45, steer = 0, touchSteer = 0;
-  var hearts = 3, knockouts = 0, score = 0, best = 0;
+  var hearts = 3, health = 3, knockouts = 0, score = 0, best = 0;
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
@@ -989,13 +989,33 @@
     paintHud();
   }
 
+  /* CONTACT DAMAGE, PROPORTIONAL TO SEVERITY. Retail is not a flat heart per touch:
+     BIKEDAMAGE.C:442 is nDamage = (abs(impulse0) + abs(impulse1) + abs(impulse2)) >> 10,
+     so a glancing clip costs almost nothing and a square high-speed hit costs a lot.
+     Our equivalent of the impulse is the closing speed times how square the contact is:
+       - closing speed in m/s, |player - car|
+       - overlap = how far inside the box laterally, 1 when dead centre, 0 at the edge
+     A square hit at 80 km/h closing costs about one heart; a graze costs a few per cent.
+     The three hearts are unchanged on screen; each is now a third of a health bar. */
+  function contactDamage(o) {
+    if (!o) return 1;
+    var d = C.dimsOf(o.ctype || 'sedan'), b = C.DIMS.bike;
+    var halfW = (d.w + b.w) / 2;
+    var dxm = Math.abs(o.x - playerX) * 4.6;
+    var overlap = C.clamp((halfW - dxm) / halfW, 0, 1);
+    var dv = Math.abs(speedKmh - (o.kmh || 0)) / 3.6;
+    return C.clamp(dv * overlap / 22, 0.02, 1.2);
+  }
+
   function crash(obj) {
     if (state !== 'playing') return;
     brakeOn = false; gasOn = false;
     if (scrape) { scrape.stop(); scrape = null; }
     state = 'crash';
     crashT = CRASH_T;
-    hearts = Math.max(0, hearts - 1);
+    var _dmg = contactDamage(obj);
+    health = Math.max(0, health - _dmg);
+    hearts = Math.max(0, Math.ceil(health - 1e-6));
     /* Road Rash: الكاميرا ما بتقفش. البايك بيتزحلق والدنيا لسه ماشية */
     crashSpeed = speedKmh;
     crashSpin = (obj && obj.x < playerX) ? 1 : -1;
@@ -1248,7 +1268,7 @@
     targetKmh = C.START_KMH;
     playerX = 0.45; steer = 0; touchSteer = 0;
     if (scrape) { scrape.stop(); scrape = null; }
-    hearts = 3; knockouts = 0; score = 0;
+    hearts = 3; health = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     buildField();
     placeTrend = ''; placeMark = placeOf(); placeMarkT = 0; finalPlace = 0;
@@ -1508,7 +1528,7 @@
           'rgba(170,150,120,.55)', 2 + Math.random() * 3, 260);
       }
       if (crashT <= 0) {
-        if (hearts <= 0) { gameOver(); return; }
+        if (health <= 0) { gameOver(); return; }
         state = 'playing';
         speedKmh = Math.max(38, crashSpeed * 0.55);
         crashSpeed = 0; crashRot = 0; crashX = 0;
@@ -1740,12 +1760,16 @@
     stickRelease: function () { stickRelease(); },
     steer: function (v) { touchSteer = C.clamp(Number(v) || 0, -1, 1); },
     crash: crash,
+    dmgOf: function (o) { return contactDamage(o); },
+    health: function () { return health; },
     /* خطّاف اختبار: بيحط عربية/خصم على مسافة وحارة محددة */
-    place: function (kind, dz, x) {
+    place: function (kind, dz, x, ctype2, kmh2) {
       objects.push({
         kind: kind === 'rival' ? 'rival' : 'car',
-        z: distance + (Number(dz) || 10), x: Number(x) || 0,
-        kmh: kind === 'rival' ? Math.max(40, speedKmh - 12) : 40,
+        ctype: (typeof ctype2 === 'string' ? ctype2 : 'sedan'),
+        z: distance + (dz === undefined || dz === null || dz === '' ? 10 : Number(dz)), x: (x === undefined || x === null || x === '' ? 0 : Number(x)),
+        kmh: kind === 'rival' ? Math.max(40, speedKmh - 12) : (kmh2 === undefined ? 40 : Number(kmh2)),
+        cruise: (kmh2 === undefined ? 40 : Number(kmh2)),
         color: kind === 'rival' ? '#8a3a2e' : CAR_COLORS[0],
         helmet: '#e2be60', state: 'ride', seed: 1, hitT: 0, hitDir: 1
       });
