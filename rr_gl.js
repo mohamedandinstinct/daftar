@@ -1077,19 +1077,28 @@ function renderFrame() {
     return {
       cel(tex, nodeIdx, lat, widthM, heightM, opts) {
         opts = opts || {};
-        const n = nodes[Math.min(Math.round(nodeIdx), nodes.length - 1)];
+        /* THE SPRITE GOES WHERE THE THING IS. The road nodes are laid out from the
+           CAMERA (node i sits at view z -i*segLen, and the bike is CAM_BACK in front of
+           the lens at view z -CAM_BACK), but this used to be called with the object's
+           distance from the BIKE and then drawn at the node's z - two different origins
+           2.6 m apart, rounded to the nearest 6.5 m segment. So a car level with the
+           player landed on the camera plane and was never drawn, and every sprite sat
+           2.6 m too far away. opts.dz is the object's true distance from the bike. */
+        const dzTrue = (opts.dz === undefined) ? -nodes[Math.min(Math.round(nodeIdx), nodes.length - 1)].z : opts.dz;
+        const ni = Math.max(0, Math.min(nodes.length - 1, Math.round((dzTrue + BRIDGE.CAM_BACK) / CFG.segLen)));
+        const n = nodes[ni];
         if (!n) return;
         /* MINIMUM APPARENT SIZE. At 480 wide a real car is 4 px at 60 m and 8 px at 29 m,
            which at 180 km/h is 0.57 s of warning - you cannot avoid what you cannot see.
            Sprite-era games drew distant objects oversized for exactly this reason; this is
            the same trick, capped so nothing looks wrong up close. */
-        const dz = Math.max(1, -n.z);
+        const dz = Math.max(1, dzTrue);
         /* capped at 2.6 m: a car can be drawn a little wider than life so it reads sooner,
            but never wider than a lane, which is what an uncapped clamp did - at 200 m it
            drew a car wider than the road itself. */
         const minW = Math.min(dz * 0.045, 2.6), minH = Math.min(dz * 0.035, 2.0);
         const wM = Math.max(widthM, minW), hM = Math.max(heightM, minH);
-        const x = n.x + lat, y = n.y + (opts.yOff || 0), z = n.z, w = wM, h = hM;
+        const x = n.x + lat, y = n.y + (opts.yOff || 0), z = -(dzTrue + BRIDGE.CAM_BACK), w = wM, h = hM;
         get(tex, { alphaTest: opts.alphaTest === undefined ? 0.4 : opts.alphaTest }).quad(
           [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z],
           [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]], [1, 1, 1]);
@@ -1360,9 +1369,16 @@ function renderFrame() {
      o.x is lateral in road halves, o.z is world distance. */
   const R = RIDERS.length ? RIDERS : RIDERS_FALLBACK;
   const REACH = CFG.nodes * CFG.segLen - 8;
+  /* nearest depth a sprite is drawn at, measured from the bike. The lens is CAM_BACK
+     behind the bike and nothing closer than 2 m to the lens projects sanely, so the
+     drawable floor is -(CAM_BACK - 2). */
+  const NEAR_DZ = (function () {
+    const v = new URLSearchParams(location.search).get('near');
+    return v === null ? -(BRIDGE.CAM_BACK - 2.0) : Number(v);
+  })();
   (FR.objects || []).forEach((o) => {
     const dz = o.z - FR.dist;
-    if (!(dz > 2.5 && dz < REACH)) return;
+    if (!(dz > NEAR_DZ && dz < REACH)) return;
     const idx = dz / CFG.segLen;
     const lat = o.x * BRIDGE.ROAD_HALF;
     if (o.kind === 'car') {
@@ -1377,7 +1393,7 @@ function renderFrame() {
       const cdims = (window.iaMotoCore && window.iaMotoCore.dimsOf)
         ? window.iaMotoCore.dimsOf(o.ctype || 'sedan') : null;
       const cw = (cdims && (cdims.art || cdims.w)) || 1.92;
-      cel(tex, idx, lat, cw, 1.45);
+      cel(tex, idx, lat, cw, 1.45, { dz: dz });
       blob(idx, lat, Math.max(2.4, cw + 0.5), 3.6);
     } else {
       const li = Math.max(0, Math.min(4, 2 + Math.round(Math.max(-0.6, Math.min(0.6, o.lean || 0)) * 2.5)));
@@ -1387,7 +1403,7 @@ function renderFrame() {
       const rp = rkmh < 18 ? 'wheelie' : (rkmh > 95 ? 'tuck' : 'neutral');
       const set = RIVAL_SETS.length ? RIVAL_SETS[k % RIVAL_SETS.length] : null;
       const rcel = set ? (set[rp] || set.neutral) : R[k];
-      if (rcel) cel(rcel.tex, idx, lat, 1.45, 2.30);
+      if (rcel) cel(rcel.tex, idx, lat, 1.45, 2.30, { dz: dz });
       blob(idx, lat, 1.5, 2.5);
     }
   });
