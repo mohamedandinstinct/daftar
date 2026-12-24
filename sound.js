@@ -161,13 +161,85 @@
   function set(v){
     on = !!v;
     try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch(e){}
-    if (!on) { pending = null; }
+    if (!on) { pending = null; stopLoops(); }
     return on;
   }
   function toggle(){ return set(!on); }
 
+  /* ---------- صوت مستمر: احتكاك البايك في الحاجز ----------
+     نويز مفلتر في لوب نص ثانية، بيتولّد في المتصفح زي النغمات. مفيش ملفات صوت.
+     البلاي باك ريت بيغيّر حِدّة الصوت مع السرعة، ومستوى الصوت بيتحرّك لوحده. */
+  var LOOP_SEC = 0.6;
+  var loopUrls = {}, active = {};
+
+  function noiseLoop(){
+    var n = Math.floor(LOOP_SEC * RATE);
+    var buf = new Float32Array(n);
+    var seed = 1234567, lp = 0;
+    for (var i = 0; i < n; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      var white = (seed / 0x3fffffff) - 1;
+      lp += (white - lp) * 0.16;                       // ميفلتر: خشن مش صفير
+      buf[i] = lp;
+    }
+    var fade = Math.floor(0.02 * RATE);                // طرفين هادين = مفيش كليك في اللوب
+    for (var j = 0; j < fade; j++) {
+      var k = j / fade;
+      buf[j] *= k;
+      buf[n - 1 - j] *= k;
+    }
+    var peak = 0;
+    for (var q = 0; q < n; q++) if (Math.abs(buf[q]) > peak) peak = Math.abs(buf[q]);
+    if (peak > 0) for (var z = 0; z < n; z++) buf[z] = buf[z] / peak * 0.8;
+    return buf;
+  }
+
+  function loopUrl(name){
+    if (loopUrls[name]) return loopUrls[name];
+    try { loopUrls[name] = URL.createObjectURL(wav(noiseLoop())); } catch(e){ loopUrls[name] = ''; }
+    return loopUrls[name];
+  }
+
+  function handle(name, a){
+    return {
+      set: function(vol, rate){
+        try {
+          a.volume = Math.max(0, Math.min(1, vol));
+          if (rate) a.playbackRate = Math.max(0.5, Math.min(2, rate));
+        } catch(e){}
+      },
+      stop: function(){
+        try { a.pause(); a.currentTime = 0; } catch(e){}
+        if (active[name] === a) delete active[name];
+      }
+    };
+  }
+
+  function loop(name){
+    name = name || 'scrape';
+    if (!on) return null;
+    if (isIOS() && !unlocked) return null;
+    var a = active[name];
+    if (a && !a.paused) return handle(name, a);
+    var src = loopUrl(name);
+    if (!src) return null;
+    try {
+      a = new Audio(src);
+      a.loop = true; a.preload = 'auto'; a.volume = 0;
+      active[name] = a;
+      var p = a.play();
+      if (p && p.catch) p.catch(function(){});
+      return handle(name, a);
+    } catch(e) { return null; }
+  }
+
+  function stopLoops(){
+    for (var k in active) { try { active[k].pause(); active[k].currentTime = 0; } catch(e){} }
+    active = {};
+  }
+
   root.iaSound = {
-    play: play, toggle: toggle, set: set, isOn: isOn,
+    play: play, loop: loop, stopLoops: stopLoops, toggle: toggle, set: set, isOn: isOn,
     unlock: unlock, arrive: arrive, page: pageName,
     sounds: Object.keys(SPECS)
   };

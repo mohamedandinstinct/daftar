@@ -105,6 +105,7 @@
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
+  var scrape = null;             // صوت الاحتكاك بالحاجز (لوب بيتولّد في المتصفح)
   var LIFT = 90;    // الراكب بيقف 90px فوق قاع الكانفس عشان الدايرتين يبقى لهم مساحة
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
   var gasOn = false, brakeOn = false;     // للتوافق: أي بنزين/فرامل أصلًا
@@ -771,6 +772,13 @@
     wallCd = Math.max(0, wallCd - dt);
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
+    /* الحاجز: احتكاك مستمر بيعلّى ويحدّ مع السرعة، وبيقطع أول ما تبعد عن الحيطة */
+    if (Math.abs(playerX) >= MAX_X - 0.004 && speedKmh > 6 && state === 'playing') {
+      var sk = C.clamp(speedKmh / C.TOP_KMH, 0, 1);
+      if (!scrape && window.iaSound && window.iaSound.loop) scrape = window.iaSound.loop('scrape');
+      if (scrape) scrape.set(0.10 + 0.42 * sk, 0.75 + 0.75 * sk);
+    } else if (scrape) { scrape.stop(); scrape = null; }
+
     grade = C.gradeAt(distance);
     /* speed comes from throttle and drag now, not from distance covered */
     var gas = gasAmt > 0 ? gasAmt : (gasOn ? 1 : 0);
@@ -862,6 +870,7 @@
   function crash(obj) {
     if (state !== 'playing') return;
     brakeOn = false; gasOn = false;
+    if (scrape) { scrape.stop(); scrape = null; }
     state = 'crash';
     crashT = CRASH_T;
     hearts = Math.max(0, hearts - 1);
@@ -1016,6 +1025,7 @@
     speedKmh = C.START_KMH * 0.55;
     targetKmh = C.START_KMH;
     playerX = 0.45; steer = 0; touchSteer = 0;
+    if (scrape) { scrape.stop(); scrape = null; }
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     nextSpawnAt = 26;
