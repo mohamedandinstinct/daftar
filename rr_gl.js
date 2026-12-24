@@ -780,7 +780,6 @@ const ART_MANIFESTS = [
   { dir: 'art/palm_v9/',   file: 'manifest_palm_v9.json' },
   { dir: 'art/tree_v9/',   file: 'manifest_tree_v9.json' },
   { dir: 'art/rock_v4/',   file: 'manifest_rock_v4.json' },
-  { dir: 'art/rock_v16/',  file: 'manifest_rock_v16.json' },
   { dir: 'art/seawall3/',  file: 'manifest_seawall_v3.json' },
   { dir: 'art/props_v9/',  file: 'manifest_props_v9.json' },
 ];
