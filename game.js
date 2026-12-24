@@ -732,7 +732,9 @@
       objects.push({
         kind: 'car', z: distance + 125 + Math.random() * 60,
         x: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.62),
-        kmh: (ctype === 'truck' ? 46 : 55) + Math.random() * 30,
+        /* traffic runs closer to the player's speed than a real highway would: at 46-85
+           the closing speed is 100-140 km/h and a car is on you in well under a second */
+        kmh: (ctype === 'truck' ? 92 : 104) + Math.random() * 26,
         color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
         ctype: ctype, roll: (Math.random() - 0.5) * 0.02, state: 'ride'
       });
@@ -1121,7 +1123,10 @@
         id: i, name: FIELD_NAMES[i % FIELD_NAMES.length],
         /* pace brackets: over 6 km the field spreads out, so the leaders are genuinely
            quicker rather than only starting further up the road */
-        pace: 104 + (i % 7) * 6 + Math.random() * 8,
+        /* THE FIELD MUST BRACKET THE PLAYER. The bike cruises 143-177 km/h, so a field at
+           104-140 is traffic you drive through, not riders you race. Two or three are
+           quicker than you, most are in your band, a few are slower. */
+        pace: 132 + (i % 7) * 9 + Math.random() * 6,
         dist: 10 + i * 5 + Math.random() * 6,
         lane: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.62),
         color: FIELD_COLORS[i % FIELD_COLORS.length],

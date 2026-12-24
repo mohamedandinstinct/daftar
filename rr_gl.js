@@ -1079,7 +1079,17 @@ function renderFrame() {
         opts = opts || {};
         const n = nodes[Math.min(Math.round(nodeIdx), nodes.length - 1)];
         if (!n) return;
-        const x = n.x + lat, y = n.y + (opts.yOff || 0), z = n.z, w = widthM, h = heightM;
+        /* MINIMUM APPARENT SIZE. At 480 wide a real car is 4 px at 60 m and 8 px at 29 m,
+           which at 180 km/h is 0.57 s of warning - you cannot avoid what you cannot see.
+           Sprite-era games drew distant objects oversized for exactly this reason; this is
+           the same trick, capped so nothing looks wrong up close. */
+        const dz = Math.max(1, -n.z);
+        /* capped at 2.6 m: a car can be drawn a little wider than life so it reads sooner,
+           but never wider than a lane, which is what an uncapped clamp did - at 200 m it
+           drew a car wider than the road itself. */
+        const minW = Math.min(dz * 0.045, 2.6), minH = Math.min(dz * 0.035, 2.0);
+        const wM = Math.max(widthM, minW), hM = Math.max(heightM, minH);
+        const x = n.x + lat, y = n.y + (opts.yOff || 0), z = n.z, w = wM, h = hM;
         get(tex, { alphaTest: opts.alphaTest === undefined ? 0.4 : opts.alphaTest }).quad(
           [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z],
           [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]], [1, 1, 1]);
