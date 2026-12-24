@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v108';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v109';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
@@ -262,10 +262,9 @@
     refresh();
   }
 
-  /* ---------- السحب لتحت = فحص التحديث بس ----------
-     الإشعارات بقت بسحب من اليمين للشمال (gestures.js)، فالشد لتحت رجع لحاجة واحدة. */
-  var OPEN_THRESH = 56;        // أقل شد يتحسب «سحب» (للمسك نص ثانية)
-  var REFRESH_THRESH = 90;     // مسافة الفحص
+  /* ---------- السحب لتحت: لوحة الإشعارات، ولو طوّلت أو فضلت ماسك → فحص التحديث ---------- */
+  var OPEN_THRESH = 56;        // مسافة فتح لوحة الإشعارات
+  var REFRESH_THRESH = 150;    // مسافة الفحص — أكبر بكتير عشان الإيماءتين مايتلخبطوش
   var HOLD_MS = 500;           // أو تفضل ماسك نص ثانية بعد أول مسافة
   var startY = null, dy = 0, pulling = false, holdTimer = null, wantRefresh = false;
 
@@ -300,7 +299,7 @@
   function pullOffset(){ return Math.min(dy * 0.5, 56); }
   function paintPull(hot){
     var off = pullOffset();
-    paint(hot ? 'Release to check for updates' : 'Pull down to check for updates',
+    paint(hot ? 'Release to check for updates' : 'Release to open notifications',
       Math.min(0, off - 40), Math.min(1, off / 26));
   }
   // تفضل ماسك بعد أول مسافة = نية فحص، مش نية فتح
@@ -312,6 +311,11 @@
       wantRefresh = true;
       paintPull(true);
     }, HOLD_MS);
+  }
+  function openPanelFromPull(){
+    var fn = window.iaShell && window.iaShell.openPanel;
+    if (typeof fn === 'function') { fn(); return true; }
+    return false;
   }
 
   document.addEventListener('touchstart', function(e){
@@ -345,10 +349,11 @@
   document.addEventListener('touchend', function(){
     if (startY === null) return;
     clearHold();
-    var d = dy, hot = wantRefresh || d >= REFRESH_THRESH;
+    var d = dy, hot = wantRefresh || d >= REFRESH_THRESH, open = !hot && d >= OPEN_THRESH;
     startY = null; pulling = false; dy = 0; wantRefresh = false;
     if (hot) { armPullWatchdog(); pullRefresh(); return; }
     resetPull();
+    if (open) openPanelFromPull();
   }, { passive: true });
 
   document.addEventListener('touchcancel', function(){

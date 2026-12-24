@@ -106,11 +106,11 @@
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
   var gasOn = false, brakeOn = false;     // للتوافق: أي بنزين/فرامل أصلًا
   var gasAmt = 0, brakeAmt = 0;           // 0..1 تناظري من الجويستيك
-  var punchCdL = 0, punchCdR = 0, punchDir = 1;
+  var punchDir = 1;
   /* إحساس Road Rash: زخم جانبي بدل ما البايك يتنقل فجأة، وترنّح بعد الخبطة */
   var pushVel = 0, wobble = 0, staggerT = 0, bumpCd = 0;
   var crashSpeed = 0, crashRot = 0, crashSpin = 0, crashX = 0, bonus = 0;
-  var kickCdL = 0, kickCdR = 0, kickT = 0, kicks = 0;
+  var kickCd = 0, kickT = 0, kicks = 0;
   /* scoreOf بتحسب 150 لكل خصم، والرفسة بـ100: كل رفسة بتنقص 50 */
   function recalcScore() { score = C.scoreOf(distance, knockouts) - 50 * kicks + bonus; }
   var popups = [];
@@ -665,13 +665,14 @@
       hudCache.hearts = hearts;
     }
   }
-  function setPunch(v) { setPunchSides(v, v); }
-  function setPunchSides(l, r) {
-    var key = (l ? 'L' : '') + (r ? 'R' : '');
+  function setPunch(v) { setStrikeReady(v, v); }
+  /* النصين بيلمعوا لما يبقى فيه خصم في مدى الضربة بتاعتهم */
+  function setStrikeReady(p, k) {
+    var key = (p ? 'P' : '') + (k ? 'K' : '');
     if (hudCache.punch === key) return;
     hudCache.punch = key;
-    if (!punchBtn) return;
-    punchBtn.classList.toggle('ready', !!(l || r));
+    if (punchBtn) punchBtn.classList.toggle('ready', !!p);
+    if (kickBtn) kickBtn.classList.toggle('ready', !!k);
   }
 
   /* ---------- اللعب ---------- */
@@ -707,11 +708,8 @@
   function update(dt) {
     t += dt;
     punchCd = Math.max(0, punchCd - dt);
-    punchCdL = Math.max(0, punchCdL - dt);
-    kickCdL = Math.max(0, kickCdL - dt);
-    kickCdR = Math.max(0, kickCdR - dt);
+    kickCd = Math.max(0, kickCd - dt);
     kickT = Math.max(0, kickT - dt);
-    punchCdR = Math.max(0, punchCdR - dt);
     punchT = Math.max(0, punchT - dt);
     wheel += (speedKmh / 3.6) / 0.33 * dt;
 
@@ -765,7 +763,7 @@
       nextSpawnAt = distance + C.spawnGapM(speedKmh, diff, Math.random());
     }
 
-    var reachL = false, reachR = false;
+    var reachP = false, reachK = false;
     for (var i = objects.length - 1; i >= 0; i--) {
       var o = objects[i];
       if (o.state === 'ko') {
@@ -801,8 +799,11 @@
           if (C.bikeContact(playerX, o.x, dz)) { if (bumpCd <= 0) bumpRival(o, dz); }
         } else if (C.hits(playerX, o.x, dz, o.ctype || 'sedan')) { crash(o); return; }
       }
+      if (o.kind === 'rival') {
+        if (C.inPunchReach(playerX, o.x, dz)) reachP = true;
+        if (C.inKickReach(playerX, o.x, dz)) reachK = true;
+      }
       if (o.kind === 'rival' && C.inPunchReach(playerX, o.x, dz)) {
-        if (C.sideOf(playerX, o.x) < 0) reachL = true; else reachR = true;
         /* الخصم بيردّ: زقّة جانبية + ترنّح + فقد سرعة */
         o.atkCd = (o.atkCd == null ? 1.5 : o.atkCd) - dt;
         if (o.atkCd <= 0 && graceT <= 0) {
@@ -824,7 +825,7 @@
         }
       }
     }
-    setPunchSides(reachL, reachR);
+    setStrikeReady(reachP, reachK);
     paintHud();
   }
 
@@ -870,7 +871,7 @@
     if (window.iaRec) window.iaRec.event('state', {name: 'game-crash', data: {hearts: hearts, speed: Math.round(speedKmh)}});
   }
 
-  function punch(side) { strike('punch', side === undefined ? 0 : side); }
+  function punch() { strike('punch'); }
 
   /* بايك على بايك: الاتنين بيتزقوا بعيد عن بعض، ومحدش بيوقع */
   function bumpRival(o, dz) {
@@ -899,42 +900,26 @@
   }
 
   /* kind: 'punch' (150 نقطة، مدى أطول) أو 'kick' (100 نقطة، مدى أقصر)
-     side: -1 شمال، 1 يمين، 0 = أقرب خصم في أي ناحية */
-  function strike(kind, side) {
+     الناحية مش بتتختار: الخصم اللي في المدى هو اللي بيحددها، يمين يبقى يمين وشمال يبقى شمال.
+     مفيش خصم في المدى = مفيش ضربة خالص: لا حركة ولا كولداون ولا صوت. */
+  function strike(kind) {
     if (state !== 'playing') return;
     var isKick = kind === 'kick';
-    var sd = side === -1 ? -1 : (side === 1 ? 1 : 0);
-    var cdL = isKick ? kickCdL : punchCdL, cdR = isKick ? kickCdR : punchCdR;
-    if (sd === -1 && cdL > 0) return;
-    if (sd === 1 && cdR > 0) return;
-    if (sd === 0 && punchCd > 0) return;
-    if (sd === -1) { if (isKick) kickCdL = 0.45; else punchCdL = 0.45; }
-    else if (sd === 1) { if (isKick) kickCdR = 0.45; else punchCdR = 0.45; }
-    else punchCd = 0.45;
-    punchT = isKick ? 0.26 : 0.3;
-    kickT = isKick ? 0.26 : 0;
+    if (isKick ? kickCd > 0 : punchCd > 0) return;
     var pick = null, pickDz = 1e9;
     for (var i = 0; i < objects.length; i++) {
       var o = objects[i];
       if (o.kind !== 'rival' || o.state !== 'ride') continue;
       var dz = o.z - distance;
       if (!(isKick ? C.inKickReach(playerX, o.x, dz) : C.inPunchReach(playerX, o.x, dz))) continue;
-      if (!C.strikeHitsSide(playerX, o.x, sd)) continue;   // الناحية الغلط = ضربة فاضية
       if (Math.abs(dz) < pickDz) { pickDz = Math.abs(dz); pick = o; }
     }
-    if (sd === 0 && pick) sd = C.sideOf(playerX, pick.x) || 1;
-    if (sd === 0) {
-      var near = null, nd = 1e9;
-      for (var j = 0; j < objects.length; j++) {
-        var q2 = objects[j];
-        if (q2.kind !== 'rival' || q2.state !== 'ride') continue;
-        var d2 = Math.abs(q2.z - distance);
-        if (d2 < 16 && d2 < nd) { nd = d2; near = q2; }
-      }
-      if (near) sd = C.sideOf(playerX, near.x) || punchDir || 1;
-    }
-    punchDir = sd || punchDir || 1;
     if (!pick) return;
+    var sd = C.sideOf(playerX, pick.x) || punchDir || 1;
+    if (isKick) kickCd = 0.45; else punchCd = 0.45;
+    punchT = isKick ? 0 : 0.3;
+    kickT = isKick ? 0.26 : 0;
+    punchDir = sd;
     var rel = Math.max(0, speedKmh - pick.kmh);
     /* ضربة قوية والسرعة عالية = الخصم بيطير من على البايك */
     var off = (rel > 14 || Math.random() < 0.35);
@@ -1330,32 +1315,28 @@
     stickEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
 
-  /* ---------- يمين الشاشة: لكمة كبيرة (تضغط وتفضل تضرب) + رفسة ---------- */
-  var punchHoldT = 0;
-  function punchPress(e) {
+  /* ---------- يمين الشاشة: نص علوي لكمة ونص سفلي رفسة، والضغط المطوّل بيكرر ---------- */
+  var holdT = 0, holdKind = '';
+  function holdStart(kind, e) {
     if (e) e.preventDefault();
-    strike('punch', 0);          // الناحية بتتحدد لوحدها: ناحية أقرب خصم
-    clearInterval(punchHoldT);
-    punchHoldT = setInterval(function () {
-      if (state !== 'playing') { clearInterval(punchHoldT); return; }
-      strike('punch', 0);
+    strike(kind);                 // الناحية من الخصم نفسه
+    clearInterval(holdT);
+    holdKind = kind;
+    holdT = setInterval(function () {
+      if (state !== 'playing') { clearInterval(holdT); holdT = 0; return; }
+      strike(holdKind);
     }, 130);
   }
-  function punchRelease() { clearInterval(punchHoldT); punchHoldT = 0; }
-  if (punchBtn) {
-    punchBtn.addEventListener('pointerdown', punchPress);
+  function holdStop() { clearInterval(holdT); holdT = 0; }
+  [[punchBtn, 'punch'], [kickBtn, 'kick']].forEach(function (pair) {
+    var btn = pair[0], kind = pair[1];
+    if (!btn) return;
+    btn.addEventListener('pointerdown', function (e) { holdStart(kind, e); });
     ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
-      punchBtn.addEventListener(ev, punchRelease);
+      btn.addEventListener(ev, holdStop);
     });
-    punchBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  }
-  if (kickBtn) {
-    kickBtn.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      strike('kick', 0);
-    });
-    kickBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  }
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
 
   ovBtn.addEventListener('click', function () {
     if (ovBtn.dataset.act === 'resume') resume(); else { tryLandscape(); startRun(); }
@@ -1382,7 +1363,7 @@
     var still = Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - tap.t < 500;
     tap = null;
     if (!still || state !== 'playing') return;
-    punch(e.clientX < W / 2 ? -1 : 1);
+    punch();
   });
   stage.addEventListener('pointercancel', function () { tap = null; });
 
@@ -1418,8 +1399,9 @@
   /* ---------- خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة) ---------- */
   window.iaMoto = {
     start: startRun, pause: pause, resume: resume,
-    punch: function (side) { punch(side === undefined ? 0 : side); },
-    strike: function (kind, side) { strike(kind || 'punch', side === undefined ? 0 : side); },
+    punch: function () { punch(); },
+    strike: function (kind) { strike(kind || 'punch'); },
+    kick: function () { strike('kick'); },
     gas: function (v) { gasAmt = C.clamp(Number(v) || 0, 0, 1); gasOn = gasAmt > 0; },
     brake: function (v) { brakeAmt = C.clamp(Number(v) || 0, 0, 1); brakeOn = brakeAmt > 0; },
     stick: function (dx, dy) { stickMove({ clientX: stickEl.getBoundingClientRect().left + stickEl.getBoundingClientRect().width / 2 + (Number(dx) || 0), clientY: stickEl.getBoundingClientRect().top + stickEl.getBoundingClientRect().height / 2 + (Number(dy) || 0) }); },
