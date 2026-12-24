@@ -67,10 +67,10 @@ test('shell: الدرج مش مستثنى من الإيماءة (عشان الي
   assert.match(shell, /iaGestures/);
 });
 
-test('shell: لوحة الاختيارات فيها الميزات وNotifications', () => {
+test('shell: لوحة الاختيارات فيها الميزات و«Notifications & tools»', () => {
   const shell = read('shell.js');
   assert.match(shell, /id = 'iaSheet'/);
-  for (const name of ['Notes', 'Road Beast', 'Crypto', 'السجل', 'Home', 'Notifications']) {
+  for (const name of ['Notes', 'Road Beast', 'Crypto', 'السجل', 'Home', 'Notifications & tools']) {
     assert.match(shell, new RegExp(name), 'لوحة الاختيارات ناقصة: ' + name);
   }
   assert.match(shell, /notes\.html/);
