@@ -1372,8 +1372,11 @@ function renderFrame() {
          so 41 cm of a truck was never on screen and a player who steered by the
          picture was hit by paint he could not see. Take the width from the same
          dims the hitbox uses, so the two cannot drift apart again. */
-      const cw = (window.iaMotoCore && window.iaMotoCore.dimsOf)
-        ? window.iaMotoCore.dimsOf(o.ctype || 'sedan').w : 1.92;
+      /* the ART width. Retail's box is narrower than its cars (a 1.18 m box against up
+         to 2.70 m of truck), so the drawn width comes from `art`, never from the box. */
+      const cdims = (window.iaMotoCore && window.iaMotoCore.dimsOf)
+        ? window.iaMotoCore.dimsOf(o.ctype || 'sedan') : null;
+      const cw = (cdims && (cdims.art || cdims.w)) || 1.92;
       cel(tex, idx, lat, cw, 1.45);
       blob(idx, lat, Math.max(2.4, cw + 0.5), 3.6);
     } else {

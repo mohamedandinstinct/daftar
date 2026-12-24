@@ -171,20 +171,29 @@
   /* ---------- مقاسات وتصادم على الرسمة (v61) ----------
      الأبعاد بالمتر، ونفس الأرقام اللي الرسمة بتستخدمها. */
   var ROAD_HALF_M = 4.6;
+  /* COLLISION BOX vs ART. Retail uses ONE box for every car - TRAFFIC.C:302-337,
+     0x4000, 64, 0x2300, 192 - and nothing adjusts nHalfWidth after spawn, so the
+     original has no per-type collision widths at all. In retail units the road is
+     1000 wide and the car box 128 (0.128 of the road); the bike is 60 (BIKEMOVE.C:893).
+     On our 9.2 m road that is a 1.18 m car box and a 0.55 m bike box, so lateral
+     contact needs |dx| < 0.59 + 0.275 = 0.865 m - the same share of the road as the
+     original. The box is deliberately NARROWER than the art, equally for every type:
+     forgiving rather than surprising. `art` is the drawn width and nothing else. */
   var DIMS = {
-    sedan: { w: 1.92, l: 4.4 },
-    van:   { w: 2.15, l: 5.2 },
-    truck: { w: 2.70, l: 7.2 },
-    rival: { w: 0.95, l: 1.9 },
-    bike:  { w: 0.55, l: 1.9 }
+    sedan: { w: 1.18, l: 4.4, art: 1.92 },
+    van:   { w: 1.18, l: 5.2, art: 2.15 },
+    truck: { w: 1.18, l: 7.2, art: 2.70 },
+    rival: { w: 0.95, l: 1.9, art: 1.45 },
+    bike:  { w: 0.55, l: 1.9, art: 0.55 }
   };
   function dimsOf(kind) { return DIMS[kind] || DIMS.sedan; }
   /* التصادم على مقاس الرسمة: لمست الجسم = وقعت، عديت بجنبها = عديت */
   function hits(playerX, objX, dz, kind, slackM) {
     var d = dimsOf(kind);
     var b = DIMS.bike;
-    /* مسامحة 5 سم على كل محور (مش 10): لمست = وقعت، 6 سم بعيد = عديت */
-    var slack = slackM === undefined ? 0.05 : num(slackM);
+    /* no slack: retail's 94 units IS the sum of the two half-widths (64 + 30), so the
+       box edge is the contact point. Touched = fell. */
+    var slack = slackM === undefined ? 0 : num(slackM);
     var halfW = (d.w + b.w) / 2 + slack;
     var halfL = (d.l + b.l) / 2 + slack;
     var dx = Math.abs(num(objX) - num(playerX)) * ROAD_HALF_M;
