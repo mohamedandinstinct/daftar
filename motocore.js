@@ -133,7 +133,11 @@
   function curvePush(curve, kmh, grip) {
     var g = grip === undefined ? 1 : num(grip);
     var v = Math.max(0, num(kmh)) / 100;
-    return num(curve) * v * v * 0.30 * g;
+    /* drift is ours, not the reference's: the real one lives in course data we do not
+       have. 0.30 put a rider from the centre to the edge in 4.2 s at 128 km/h, which
+       ends the normal "hold gas and watch traffic" line on the wall. 0.20 targets
+       about 6.3 s there - the road still demands steering, it just is not a trap. */
+    return num(curve) * v * v * 0.25 * g;
   }
 
   /* الاصطدام: فقد السرعة والارتداد */

@@ -28,7 +28,7 @@ function initGL(canvas, bridge) {
 /* كل المشهد بيترسم في بافر ثابت بعرض الأرت الأصلي، وبعدين بيتكبّر مرة واحدة
    بـNEAREST على الكانفس. كده كل سطح في الفريم ليه نفس حجم البكسل، قريب أو بعيد. */
 let FBO = null, NW = 480, NH = 260;
-const NATIVE_W = 480;
+const NATIVE_W = +(new URLSearchParams(location.search).get('nw') || 480);
 function buildFBO() {
   if (!gl) return;
   if (FBO) { gl.deleteFramebuffer(FBO.fb); gl.deleteTexture(FBO.tex); }
@@ -880,7 +880,9 @@ function buildRoad(dist, playerX) {
   const m = new Mesh();
   const N = CFG.nodes, L = CFG.segLen, half = CFG.roadW / 2;
   let X = 0, hd = 0, prevD = 0;
-  const pX = playerX * BRIDGE.ROAD_HALF;
+  /* the camera lags the rider's lane by a quarter, capped: that trailing camera is
+     what makes the bike read as moving, not a bob on the sprite (retail camera) */
+  const pX = Math.max(-1.15, Math.min(1.15, playerX * BRIDGE.ROAD_HALF * 0.25));
   const camH = BRIDGE.hillAt(dist - BRIDGE.CAM_BACK);
   const nodes = [];
   for (let i = 0; i < N; i++) {
@@ -1453,12 +1455,25 @@ function drawPlayerSprite() {
   const w = h * 0.78;
   const cxPx = W / 2;
   const yBot = H - 8;
+  /* lean is a rotation, not a different drawing: +/-32 degrees, halved under 40 km/h
+     and +12.5% above 80 (retail lean = atan2(steer/74), clamped by the steering limit) */
+  let deg = (FR.lean || 0) * 32;
+  const spd = FR.speed || 0;
+  if (spd < 40) deg *= 0.5;
+  else if (spd > 80) deg *= 1.125;
+  const a = deg * Math.PI / 180;
+  const ca = Math.cos(a), sa = Math.sin(a);
+  const rot = (px, py) => {
+    const dx = px - cxPx, dy = py - yBot;
+    return [cxPx + dx * ca - dy * sa, yBot + dx * sa + dy * ca];
+  };
+  const p1 = rot(cxPx - w / 2, yBot), p2 = rot(cxPx + w / 2, yBot);
+  const p3 = rot(cxPx + w / 2, yBot - h), p4 = rot(cxPx - w / 2, yBot - h);
   const clipX = (px) => (px / W) * 2 - 1;
   const clipY = (py) => 1 - (py / H) * 2;
-  const x0 = clipX(cxPx - w / 2), x1 = clipX(cxPx + w / 2);
-  const y0 = clipY(yBot), y1 = clipY(yBot - h);
   const m = new Mesh();
-  m.quad([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0], [0, 0, 1],
+  m.quad([clipX(p1[0]), clipY(p1[1]), 0], [clipX(p2[0]), clipY(p2[1]), 0],
+         [clipX(p3[0]), clipY(p3[1]), 0], [clipX(p4[0]), clipY(p4[1]), 0], [0, 0, 1],
     [[0, 1], [1, 1], [1, 0], [0, 0]], [1, 1, 1]);
   const mesh = m.upload();
   const I2 = mat4();
