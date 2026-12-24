@@ -83,7 +83,11 @@
   var AIR_K = 0.00075;     // quadratic air drag
   var ROLL_K = 0.02;       // linear rolling/surface drag
   var COAST = 14;          // engine braking when the throttle is off
-  var STEER_K = 1 / 16;    // steering damping
+  var STEER_K = 1 / 16;    // steering damping, retail ratio: damping = |steerForce| / 16
+  /* retail speed is stored x100 (the floor with throttle is 100, i.e. 1 km/h) and full lock is
+     the 11776 nLeanLimit, so full-lock damping is 11776 / 16 / 100 = 7.36 km/h per second.
+     It is a deceleration, so it applies per unit time, not per frame and not times speed. */
+  var STEER_DAMP_KMH_S = 11776 / 16 / 100;
   function stepDrive(kmh, dt, o) {
     var i = o || {};
     var d = Math.max(0, Math.min(0.05, num(dt)));
@@ -95,7 +99,9 @@
     var grade = clamp(num(i.grade), -1, 1);
     var drive = th > 0 ? DRIVE_A * th * (1 - 0.30 * grade) : 0;
     var drag = AIR_K * v * v + ROLL_K * v * (off ? 3.2 : 1) + (th > 0 ? 0 : COAST);
-    var steerLoss = Math.abs(st) * STEER_K * v * 0.05;
+    /* was |st| * (1/16) * v * 0.05 - a twentieth of the reference term, and scaled by speed
+       so it cost nothing at the speeds where steering actually bites */
+    var steerLoss = Math.abs(st) * STEER_DAMP_KMH_S;
     var accel = drive - drag - steerLoss;
     if (brk > 0) accel -= 42 * brk;
     v += accel * d;
@@ -240,7 +246,7 @@
   }
 
   root.iaMotoCore = {
-    START_KMH: START_KMH, TOP_KMH: TOP_KMH,
+    START_KMH: START_KMH, TOP_KMH: TOP_KMH, STEER_DAMP_KMH_S: STEER_DAMP_KMH_S,
     clamp: clamp, strikeHitsSide: strikeHitsSide,
     speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,

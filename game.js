@@ -87,6 +87,7 @@
   var BIKE_M = 1.8;          // طول الدراجة والراكب بالمتر
   var CURVE_K = 0.0072;       // قوة انحناء الطريق
   var WALL_X = 1.0, wallCd = 0;           // bank edge: contact starts here
+  var wallArmed = true;                   // true once the bike is clear of the wall again
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
   var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
@@ -753,9 +754,14 @@
       var side = playerX < 0 ? -1 : 1;
       var overshoot = Math.abs(playerX) - WALL_X;
       playerX = side * (WALL_X - 0.03);
-      lean *= 0.25; leanVel = 0;
+      /* the wall takes the steering away from you: lean and steer-lean zeroed on contact
+         (nLean = 0, nHeading = 0 in the reference), so the wall straightens you out */
+      lean = 0; leanVel = 0;
       pushVel = -side * (1.15 + Math.min(1.6, overshoot * 10));
-      if (wallCd <= 0) {
+      /* the speed cost lands once per contact, not every time you are pressed against it:
+         holding full lock used to multiply speed by 0.72 every 0.3 s and grind you to 38 */
+      if (wallCd <= 0 && wallArmed) {
+        wallArmed = false;
         var hard = overshoot > 0.08 && speedKmh >= 25;
         wallCd = hard ? 0.75 : 0.3;
         if (hard) { speedKmh = 0; flash = Math.max(flash, 0.4); }
@@ -769,6 +775,7 @@
         }
       }
     }
+    if (Math.abs(playerX) < WALL_X - 0.45) wallArmed = true;
     wallCd = Math.max(0, wallCd - dt);
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
