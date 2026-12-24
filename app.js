@@ -3,7 +3,7 @@
    السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
    زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
-  var BUILD = 'daftar-v106';          // لازم يطابق CACHE في sw.js و version.json
+  var BUILD = 'daftar-v107';          // لازم يطابق CACHE في sw.js و version.json
   var VERSION_URL = 'version.json';
   var CHECK_MS = 6000;               // مهلة فحص النسخة
   var PULL_MS = 8000;                // سقف «بحدّث…» — بعده فشل
@@ -387,6 +387,22 @@
       if (navigator.setAppBadge) { var p = navigator.setAppBadge(n); if (p && p.catch) p.catch(function(){}); }
     } catch(e){}
   }
+  /* شارة الأيقونة معناها «فيه إشعارات لسه ما اتقريتش» — مش عدّاد عمره ما بيصفّر.
+     التطبيق لما يبان على الشاشة (فتح أو رجوع من الخلفية) أو الدرج يتفتح،
+     بيقول للـservice worker إن مفيش غير مقروء: بيصفّر العدّاد والشارة مع بعض. */
+  var STATE_CACHE = 'ia-badge-state';
+  var UNREAD_URL = '/ia-badge-unread';
+  function clearBadge(){
+    setBadge(0);
+    try {
+      if (window.caches && caches.open) {
+        caches.open(STATE_CACHE).then(function(c){
+          return c.put(UNREAD_URL, new Response('0', { headers: { 'Content-Type': 'text/plain' } }));
+        }).catch(function(){});
+      }
+    } catch(e){}
+  }
+  window.iaBadgeClear = clearBadge;
   function banner(text, withButton){
     var el = document.getElementById('iaBanner');
     if (!el) {
@@ -438,13 +454,21 @@
   }
   var pendingUpdates = readCount();
   if (pendingUpdates > 0 && !justRefreshed) {
-    setBadge(pendingUpdates);
     banner('App updated' + (pendingUpdates > 1 ? ' — ' + pendingUpdates + ' updates' : '') + '.', false);
-    setTimeout(function(){ setBadge(0); writeCount(0); }, 4000);
-  } else {
-    setBadge(0);
-    writeCount(0);
   }
+  writeCount(0);            // عدّاد التحديثات بيتقري مرة واحدة وبس — مالوش علاقة بشارة الإشعارات
+  clearBadge();             // الشارة بتتصفّر أول ما التطبيق يبان
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible') clearBadge();
+  });
+  window.addEventListener('pageshow', clearBadge);
+  window.addEventListener('focus', clearBadge);
+  // فتح درج الإشعارات = قرأها (shell.js بيبعت ia:panel وهو بيفتح)
+  document.addEventListener('ia:panel', function(){
+    setTimeout(function(){
+      try { if (window.iaShell && window.iaShell.panelOpen && window.iaShell.panelOpen()) clearBadge(); } catch(e){}
+    }, 0);
+  });
 
     /* ---------- المسافة تحت المحتوى = ارتفاع الشريط السفلي + 16 ----------
      الشريط بيطول مع الـsafe area (الآيفون) وبالقايمة اللي بتطول،
@@ -481,7 +505,6 @@
       if (!hadController) return;
       var n = readCount() + 1;
       writeCount(n);
-      setBadge(n);
       notifyUpdate(n);
       reloadFresh();
     });

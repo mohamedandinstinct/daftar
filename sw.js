@@ -13,17 +13,51 @@ self.addEventListener('push', function(e){
     self.registration.showNotification(title, full).catch(function(){
       return self.registration.showNotification(title, minimal);
     }).then(function(){
-      // شارة على أيقونة التطبيق بعدد الإشعارات اللي في التلاتة
-      try {
-        if (self.navigator && self.navigator.setAppBadge) {
-          return self.registration.getNotifications().then(function(list){
-            return self.navigator.setAppBadge(list.length);
-          }).catch(function(){});
-        }
-      } catch (err) {}
+      // شارة الأيقونة = عدد الإشعارات اللي لسه ما اتقريتش، مش طول قائمة الإشعارات
+      return bumpBadge();
     })
   );
 });
+
+
+/* ---------- شارة الأيقونة: عدد الإشعارات اللي لسه ما اتقريتش ----------
+   قبل كده كانت بتتحسب من getNotifications().length، وده طول قائمة الإشعارات
+   اللي في مركز الإشعارات (كل اللي جات من الأول)، مش غير المقروء.
+   فكان الرقم بيكبر مع كل إشعار ومش بيتصفّر لما يتقرا.
+   دلوقتي: عدّاد «غير مقروء» في الكاش، بيزيد واحد مع كل push،
+   وapp.js بيصفّره أول ما التطبيق يبان على الشاشة أو الدرج يتفتح. */
+var STATE_CACHE = 'ia-badge-state';
+var UNREAD_URL = '/ia-badge-unread';
+function readUnread(){
+  return caches.open(STATE_CACHE).then(function(c){
+    return c.match(UNREAD_URL);
+  }).then(function(r){
+    return r ? r.text() : '0';
+  }).then(function(t){
+    return Math.max(0, parseInt(t, 10) || 0);
+  }).catch(function(){ return 0; });
+}
+function writeUnread(n){
+  return caches.open(STATE_CACHE).then(function(c){
+    return c.put(UNREAD_URL, new Response(String(n), { headers: { 'Content-Type': 'text/plain' } }));
+  }).catch(function(){});
+}
+function setBadge(n){
+  try {
+    if (self.navigator && self.navigator.setAppBadge) {
+      var p = self.navigator.setAppBadge(n);
+      if (p && p.catch) p.catch(function(){});
+      return p;
+    }
+  } catch (err) {}
+  return Promise.resolve();
+}
+function bumpBadge(){
+  return readUnread().then(function(n){
+    var next = n + 1;
+    return writeUnread(next).then(function(){ return setBadge(next); });
+  });
+}
 
 self.addEventListener('notificationclick', function(e){
   e.notification.close();
@@ -41,6 +75,8 @@ self.addEventListener('notificationclick', function(e){
 
 self.addEventListener('message', function(e){
  if (e.data && e.data.type === 'SKIP_WAITING') { self.skipWaiting(); }
+ // خطّاف للاختبار على الموقع الحقيقي: نفس مسار الـpush بالظبط من غير إشعار حقيقي
+ if (e.data && e.data.type === 'IA_TEST_PUSH') { e.waitUntil(bumpBadge()); }
 });
 
 /* الاشتراك بيتجدد لوحده (مثلاً بعد ما المتصفح يغيّر الـendpoint):
@@ -90,7 +126,7 @@ var OFFLINE_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset
  + '<p>This page is not stored on your phone.<br>Check your connection and try again.</p>'
  + '<a href="./">Open the app</a></div></body></html>';
 
-var CACHE = 'daftar-v106';
+var CACHE = 'daftar-v107';
 var ASSETS = [
   './',
   'index.html',
@@ -139,7 +175,7 @@ self.addEventListener('install', function(e){
 });
 self.addEventListener('activate', function(e){
   e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){ return k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+    return Promise.all(keys.filter(function(k){ return k !== CACHE && k !== STATE_CACHE; }).map(function(k){ return caches.delete(k); }));
   }).then(function(){ return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function(e){
