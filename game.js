@@ -88,6 +88,10 @@
   var CURVE_K = 0.0072;       // قوة انحناء الطريق
   var WALL_X = 1.0, wallCd = 0;           // bank edge: contact starts here
   var wallArmed = true;                   // true once the bike is clear of the wall again
+  /* THE RUN. Track length is our number - no source gives it (the retail value lives in
+     course data we do not hold). 6 km at 120-180 km/h is a race, not a lap. */
+  var TRACK_M = 6000;
+  var raceT = 0, countdownT = 0;
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
   var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
@@ -99,7 +103,7 @@
   /* ---------- حالة ---------- */
   var W = 0, H = 0, dpr = 1, cx = 0, horizon = 0, focal = 900;
   var skyGrad = null, groundGrad = null, vignette = null;
-  var state = 'ready';          // ready | playing | crash | over | paused
+  var state = 'ready';          // ready | countdown | playing | crash | finish | over | paused
   var distance = 0, speedKmh = 0, targetKmh = C.START_KMH;
   var playerX = 0.45, steer = 0, touchSteer = 0;
   var hearts = 3, knockouts = 0, score = 0, best = 0;
@@ -720,6 +724,7 @@
   }
 
   function update(dt) {
+    raceT += dt;
     t += dt;
     punchCd = Math.max(0, punchCd - dt);
     kickCd = Math.max(0, kickCd - dt);
@@ -797,6 +802,7 @@
 
     distance += (speedKmh / 3.6) * dt;
     recalcScore();
+    if (distance >= TRACK_M) { finishRun(); return; }
 
     if (off && Math.random() < 0.55) {
       spawnPart(cx + playerX * W * 0.10, H - 34, (Math.random() - 0.5) * 70, -70 - Math.random() * 90, 0.55, 'rgba(150,120,70,.7)', 2 + Math.random() * 3, 240);
@@ -1027,9 +1033,31 @@
     draw(0);
   }
 
+  function finishRun() {
+    state = 'finish';
+    if (window.iaRec) window.iaRec.event('state', {name: 'race-finish', data: {seconds: Math.round(raceT * 10) / 10, meters: Math.round(distance)}});
+    stopLoop();
+    window.iaGameNoGestures = false;
+    setPunch(false);
+    paintHud(true);
+    var mm = Math.floor(raceT / 60), ss = raceT - mm * 60;
+    var tstr = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(1);
+    showOverlay({
+      title: 'Finish',
+      text: 'You finished the ' + (TRACK_M / 1000) + ' km course.',
+      score: tstr,
+      sub: 'Race time  |  ' + Math.round(distance) + ' m  |  ' + koText(knockouts),
+      btn: 'Race again',
+      act: 'start'
+    });
+    draw(0);
+  }
+
   function startRun() {
     distance = 0;
-    speedKmh = C.START_KMH * 0.55;
+    speedKmh = 0;                 // standing start: the countdown ends, then you launch
+    raceT = 0;
+    countdownT = 3;
     targetKmh = C.START_KMH;
     playerX = 0.45; steer = 0; touchSteer = 0;
     if (scrape) { scrape.stop(); scrape = null; }
@@ -1037,8 +1065,9 @@
     objects = []; popups = [];
     nextSpawnAt = 26;
     punchT = 0; punchCd = 0; shake = 0; flash = 0;
-    state = 'playing';
+    state = 'countdown';
     hideOverlay();
+    toast('3', 900);
     paintHud(true);
     setPunch(false);
     window.iaGameNoGestures = true;
@@ -1124,6 +1153,7 @@
       RRGL.frame({
         dist: distance, playerX: playerX, speed: speedKmh, objects: objects,
         state: state, lean: lean, punchT: punchT, kickT: kickT,
+        finishZ: TRACK_M,
         fogNear: 90, fogFar: 330
       });
       drawParts();
@@ -1236,6 +1266,14 @@
   }
   var STEP = 1 / 60, acc = 0;
   function tick(dt) {
+    if (state === 'countdown') {
+      var was = Math.ceil(countdownT);
+      countdownT -= dt;
+      var now = Math.ceil(countdownT);
+      if (now !== was && now > 0) toast(String(now), 700);
+      if (countdownT <= 0) { state = 'playing'; toast('GO', 600); }
+      return;
+    }
     if (graceT > 0) graceT = Math.max(0, graceT - dt);
     if (state === 'playing') update(dt);
     else if (state === 'crash') {
@@ -1272,7 +1310,7 @@
     flash = Math.max(0, flash - dt * 2.4);
     shake = Math.max(0, shake - dt * 2.4);
 
-    if (state === 'playing' || state === 'crash') {
+    if (state === 'playing' || state === 'crash' || state === 'countdown') {
       acc += dt;
       var steps = 0;
       while (acc >= STEP && steps < 4) { tick(STEP); acc -= STEP; steps++; }
