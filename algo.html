@@ -158,7 +158,7 @@
   <a class="back" href="./"><i>›</i> IA</a>
   <div class="pt">
     <h1>Algorithm</h1>
-    <p>The rules, the ladder and the steps · updated 23/12/2026</p>
+    <p>The rules, the ladder and the steps · updated 24/12/2026</p>
   </div>
 </header>
 
@@ -192,21 +192,19 @@
   </section>
 
   <section class="card wide" aria-labelledby="sH">
-    <div class="c-head"><b id="sH">The steps</b><span>One pass a day · stops run all day</span></div>
+    <div class="c-head"><b id="sH">The steps</b><span>Ranked once a week · no stops</span></div>
     <ol class="steps">
-      <li><span class="sb"><b>Start of day.</b> Mark the account at the day's opening price, not yesterday's close.</span></li>
-      <li><span class="sb"><b>Ladder.</b> If the account has reached twice the base, the base becomes 1.5× the base and the floor becomes 80% of the new base.</span></li>
-      <li><span class="sb"><b>Indicators.</b> For each of the six coins (BNB, BTC, ETH, LINK, SOL, XRP) with at least 30 days of history, from yesterday's close: EMA(10), EMA(20), EMA(30), the 20-day return, and the 20-day volatility (the spread of the last 20 daily returns).</span></li>
-      <li><span class="sb"><b>Who drops out.</b> A held coin is dropped if the close is below <code>0.98 × EMA(20)</code>, or EMA(10) is below EMA(30), or the 20-day return is below <code>−2%</code>.</span></li>
-      <li><span class="sb"><b>Who comes in.</b> A new coin is added if the close is above EMA(20) and EMA(10) is above EMA(30) and the 20-day return is above 0.</span></li>
-      <li><span class="sb"><b>Rank.</b> Score is the 20-day return divided by the 20-day volatility, plus <code>0.25</code> for a coin already held. Keep the top 4 by score and sell everything else.</span></li>
-      <li><span class="sb"><b>Risk budget.</b> <code>3 × (account − 81% of base) ÷ account</code>, and a cap of <code>4.5% ÷ basket volatility</code>. The budget is the smaller of the two.</span></li>
-      <li><span class="sb"><b>Weights.</b> Inverse volatility across the coins held, each coin capped at 50% of the account. The rest stays in cash.</span></li>
-      <li><span class="sb"><b>Trade.</b> Only when a target differs from the current position by more than 5% of the account. Sells go first, then buys.</span></li>
-      <li><span class="sb"><b>Stop, running all day.</b> Every position has a stop at 20% below the day's open, or closer when the account is near the floor. If the day's low touches it, the whole position is sold at once.</span></li>
-      <li><span class="sb"><b>End of day.</b> Record the account value and go back to step 1 tomorrow.</span></li>
+      <li><span class="sb"><b>What it trades.</b> Three assets: BTC, ETH and SOL. Spot long only, no leverage, and never more than the whole account invested.</span></li>
+      <li><span class="sb"><b>Four trend signals</b>, each scored from 0 to 1 on daily closes. <b>b1 momentum:</b> the share of positive 30, 90 and 365-day returns. <b>z1 breakout:</b> nine Donchian windows (5, 10, 20, 30, 60, 90, 150, 250, 360 days); each one enters when the close breaks the previous window's high, trails the midpoint of the current window's high and low, and exits when the close falls below that trail; z1 is the share of windows that are in. <b>b2 weekly momentum:</b> the share of positive 7, 14, 21 and 28-day returns. <b>c1 trend:</b> 1 while the close is above the 200-day average.</span></li>
+      <li><span class="sb"><b>e3.</b> The average of the four signals. Nothing is held unless e3 is above 0.</span></li>
+      <li><span class="sb"><b>Ranking, once a week.</b> Every Monday, at the 00:00 UTC close, the three are ranked by ROC(28), the 28-day return, and the top two are kept. A coin also needs ROC(28) above 0 to be held.</span></li>
+      <li><span class="sb"><b>Volume profile.</b> 90 days of closed hourly candles, 50 bins and a 70% value area, needing at least 1,620 hourly bars: <code>×1.00</code> above the value area, <code>×0.50</code> inside it, <code>×0.25</code> below it, and <code>×1.00</code> while it is still warming up.</span></li>
+      <li><span class="sb"><b>Size.</b> Yang-Zhang volatility over 90 daily bars, floored at 10%. The raw weight is the signal <code>× (40% ÷ volatility) ÷ √2</code>, which treats it as two effective positions (nEff = 2). If the weights add up to more than 1.00, every one of them is scaled down in proportion.</span></li>
+      <li><span class="sb"><b>Rebalance.</b> Only when a weight has drifted more than 20% from its target.</span></li>
+      <li><span class="sb"><b>Fills and cost.</b> Decisions are taken on the daily close and filled at the next day's open. <code>0.15%</code> fee per side.</span></li>
+      <li><span class="sb"><b>No stop.</b> This engine has no stop at all, so the 20% loss rule above is a rule he applies, not something the engine enforces.</span></li>
     </ol>
-    <div class="note">The stop runs through the day; the ranking does not. <b>Ranking more often than daily was tested and did worse</b>, so the ranking stays once a day.</div>
+    <div class="note">Ranking more often than daily was tested and did worse. R7 ranks once a week, on Monday.</div>
   </section>
 
   <section class="card wide" aria-labelledby="tH">
@@ -215,7 +213,7 @@
       <span>Run these rules on real history<small>Pick a start date, a duration and a start cash</small></span>
       <span class="arw" aria-hidden="true">›</span>
     </a>
-    <p class="tline">Daily Binance bars, 0.15% cost per side. Every number there comes from running this same rule set.</p>
+    <p class="tline">Daily bars for prices, hourly bars for the volume profile, 0.15% cost per side. Every number there comes from running this same rule set.</p>
   </section>
 </main>
 
