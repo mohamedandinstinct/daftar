@@ -263,12 +263,9 @@
       if (lvl === 2 && ready) { out.throttle = 1; out.nitro = 1; out.lvUp = 2; }
       else { out.lvUp = 1; if (k > split) out.throttle = 1; }
     } else if (y > 0 && ay >= ax) {
-      /* المستوى التاني تحت مقفول فوق عتبة النزول: اللاعب يفرمل لغاية ما يقرب من الوقوف */
-      var canStep = i.dismountReady === undefined ? true : !!i.dismountReady;
+      /* سحب لتحت = فرامل وبس، في أي سرعة. إيماءة النزول القديمة اتشالت (طلب محمد) */
       out.brake = Math.min(1, ay * cBrake);
-      out.downDeep = lvl === 2 ? 1 : 0;
-      if (lvl === 2 && canStep) { out.brake = 1; out.dismount = 1; out.lvDown = 2; }
-      else out.lvDown = 1;
+      out.lvDown = lvl === 2 ? 2 : 1;
     } else {
       var sgn = x >= 0 ? 1 : -1;
       /* المستوى الأول = توجيه، والمستوى التاني = توجيه + ميل */

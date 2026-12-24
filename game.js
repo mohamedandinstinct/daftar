@@ -837,7 +837,7 @@
     var gas = gasAmt > 0 ? gasAmt : (gasOn ? 1 : 0);
     var brk = brakeAmt > 0 ? brakeAmt : (brakeOn ? 1 : 0);
     /* نيترو: بينزّل وهو شغال، وبيتشحن وهو واقف، ومحتاج بنزين مفتوح */
-    if (stickDownDeep && speedKmh < DISMOUNT_KMH) { dismount(); return; }
+    /* pull-down is brake and only brake: the old dismount gesture is gone (طلب محمد) */
     if (nitroActive) {
       nitroCharge = Math.max(0, nitroCharge - 60 * dt);
       if (nitroCharge <= 0) nitroActive = 0;
@@ -1637,13 +1637,13 @@
     var ky = m > cap ? dy / m * cap : dy;
     if (knobEl) knobEl.style.transform = 'translate(' + kx.toFixed(1) + 'px,' + ky.toFixed(1) + 'px)';
     var nitroReady = !nitroActive && nitroCharge >= NITRO_MIN && nitroCount > 0;
-    var d = C.stickToLevels(dx, dy, { max: cap, dead: 8, split: 0.5, nitroReady: nitroReady, dismountReady: speedKmh < DISMOUNT_KMH });
+    var d = C.stickToLevels(dx, dy, { max: cap, dead: 8, split: 0.5, nitroReady: nitroReady });
     gasAmt = d.throttle;
     brakeAmt = d.brake;
     gasOn = d.throttle > 0.02;
     brakeOn = d.brake > 0.02;
     touchSteer = d.axis;                 /* نفس إحساس التوجيه الحالي */
-    stickLean = d.lean; stickNitro = d.nitro; stickDismount = d.dismount; stickDownDeep = d.downDeep || 0;
+    stickLean = d.lean; stickNitro = d.nitro;
     stickLv = { up: d.lvUp, down: d.lvDown, left: d.lvLeft, right: d.lvRight };
   }
   function stickRelease() {
@@ -1877,7 +1877,7 @@
     start: startRun, pause: pause, resume: resume,
     punch: function () { punch(); },
     strike: function (kind) { strike(kind || 'punch'); },
-    stickState: function () { return { lean: Number(stickLean.toFixed(2)), nitro: stickNitro, dismount: stickDismount, lv: stickLv }; },
+    stickState: function () { return { lean: Number(stickLean.toFixed(2)), nitro: stickNitro, lv: stickLv }; },
     nitro: function () { return { charge: Math.round(nitroCharge * 10) / 10, active: nitroActive, count: nitroCount }; },
     apad: function () { return { sector: apadSector, live: !!(apadEl && apadEl.classList.contains('live')) }; },
     kick: function () { strike('kick'); },
