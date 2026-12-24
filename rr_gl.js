@@ -1367,8 +1367,15 @@ function renderFrame() {
     const lat = o.x * BRIDGE.ROAD_HALF;
     if (o.kind === 'car') {
       const tex = CARS.length ? CARS[Math.abs((o.color || '').length) % CARS.length] : carA;
-      cel(tex, idx, lat, 1.88, 1.45);
-      blob(idx, lat, 2.4, 3.6);
+      /* DRAWN AT THE SIZE IT HITS AT. The collision box is motocore DIMS
+         (sedan 1.92, van 2.15, truck 2.70) but every kind used to be drawn 1.88 wide,
+         so 41 cm of a truck was never on screen and a player who steered by the
+         picture was hit by paint he could not see. Take the width from the same
+         dims the hitbox uses, so the two cannot drift apart again. */
+      const cw = (window.iaMotoCore && window.iaMotoCore.dimsOf)
+        ? window.iaMotoCore.dimsOf(o.ctype || 'sedan').w : 1.92;
+      cel(tex, idx, lat, cw, 1.45);
+      blob(idx, lat, Math.max(2.4, cw + 0.5), 3.6);
     } else {
       const li = Math.max(0, Math.min(4, 2 + Math.round(Math.max(-0.6, Math.min(0.6, o.lean || 0)) * 2.5)));
       const k = (Math.abs((o.color || 'x').length) * 5 + li) % R.length;
