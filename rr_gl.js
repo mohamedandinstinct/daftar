@@ -1161,7 +1161,8 @@ function renderFrame() {
   /* ONE tint to put the shoulder at 78.7 so the wall-to-shoulder step is retail's 3.3.
      The whole terrain then sits a uniform ~3.6 under retail, which is one exposure decision
      rather than two surfaces pulling apart (طلب محمد) */
-  const VERGE_TINT = [1.026, 1.026, 1.026];
+  const VERGE_TINT = [1.0756, 1.0756, 1.0756];
+  const CLIFF_TINT = [1.1241, 1.1241, 1.1241];
   /* shoulder tracks its texture the way the terrain does: unlit path, one gentle
      directional term, no ambient floor, no contrast stretch, no floor clamp. A 81.4
      texture lands near 81.4 instead of being graded up to 86 (طلب محمد) */
@@ -1288,7 +1289,7 @@ function renderFrame() {
     gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
     cliffMeshes.forEach((m, k) => {
       if (!m.v.length) return;
-      draw(m.upload(), ROCK_FACES[k] ? ROCK_FACES[k].art.tex : rockTex, I, { raw: 1 });
+      draw(m.upload(), ROCK_FACES[k] ? ROCK_FACES[k].art.tex : rockTex, I, { raw: 1, tint: CLIFF_TINT });
     });
     // scrub along the crest so the skyline is broken, not a straight edge
     for (let i = 3; i < nodes.length - 2; i += 5) {
