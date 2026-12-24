@@ -189,6 +189,7 @@
       </tbody>
     </table>
     <p class="ladder-note">Each step is 1.5× the base, and 80% of the new base becomes the floor. The ladder only moves up, never down.</p>
+    <p class="ladder-note">The engine has no ladder and no stop built in, so this table is a rule he applies, not something the engine enforces.</p>
   </section>
 
   <section class="card wide" aria-labelledby="sH">
@@ -204,7 +205,7 @@
       <li><span class="sb"><b>Fills and cost.</b> Decisions are taken on the daily close and filled at the next day's open. <code>0.15%</code> fee per side.</span></li>
       <li><span class="sb"><b>No stop.</b> This engine has no stop at all, so the 20% loss rule above is a rule he applies, not something the engine enforces.</span></li>
     </ol>
-    <div class="note">Ranking more often than daily was tested and did worse. R7 ranks once a week, on Monday.</div>
+    <div class="note">Ranking on hourly candles was tested and did worse. R7 ranks once a week, on Monday.</div>
   </section>
 
   <section class="card wide" aria-labelledby="tH">
