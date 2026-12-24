@@ -1244,6 +1244,9 @@ function renderFrame() {
     const crest = new Mesh();
     const ch = (i) => 15.0 + 4.2 * Math.sin(i * 0.33) + 3.0 * Math.sin(i * 0.11) + 2.2 * Math.sin(i * 0.047 + 1.3);
     const wob = (i) => -1.1 * Math.sin(i * 0.31) - 0.9 * Math.sin(i * 0.13) - 0.5 * Math.sin(i * 0.041 + 2.0);
+    /* crest ridge: applied ONLY to the top band's upper edge and to the lip that sits on it,
+       so the lower 80% of the wall is untouched and the surface really does not move (طلب محمد) */
+    const ridge = (i) => 4.6 * Math.sin(i * 0.83 + 0.4) + 2.7 * Math.sin(i * 0.37 + 2.2);
     const bands = [[0.0, 0.52, 0.0, 0.0], [0.52, 0.80, 0.0, 2.4], [0.80, 1.0, 2.4, 5.4]];
     for (let i = 0; i < nodes.length - 1; i++) {
       const a = nodes[i], b = nodes[i + 1];
@@ -1260,13 +1263,14 @@ function renderFrame() {
       bands.forEach((bd, bi) => {
         const t0 = bd[0], t1 = bd[1], o0 = bd[2], o1 = bd[3];
         const jit = bi * 0.55 * Math.sin(i * 0.9 + bi);   // each band breaks its own way
-        const v0 = ha * t0 / 14.8, v1 = ha * t1 / 14.8;
+        const rgA = bi === 2 ? ridge(i) : 0, rgB = bi === 2 ? ridge(i + 1) : 0;
+        const v0 = ha * t0 / 14.8, v1 = (ha * t1 + rgA) / 14.8, v1b = (hb * t1 + rgB) / 14.8;
         const mrr = i % 2 === 1;                      // mirror alternate segments
         const uL = mrr ? vb : va, uR = mrr ? va : vb;
         cliffMeshes[fi].quad(
-          [xa - o0 + jit, a.y - 0.4 + ha * t0, a.z], [xa - o1 + jit, a.y - 0.4 + ha * t1, a.z],
-          [xb - o1 + jit, b.y - 0.4 + hb * t1, b.z], [xb - o0 + jit, b.y - 0.4 + hb * t0, b.z], [1, 0.1, 0],
-          [[uL, v0], [uL, v1], [uR, v1], [uR, v0]],
+          [xa - o0 + jit, a.y - 0.4 + ha * t0, a.z], [xa - o1 + jit, a.y - 0.4 + ha * t1 + rgA, a.z],
+          [xb - o1 + jit, b.y - 0.4 + hb * t1 + rgB, b.z], [xb - o0 + jit, b.y - 0.4 + hb * t0, b.z], [1, 0.1, 0],
+          [[uL, v0], [uL, v1], [uR, v1b], [uR, v0]],
           bi === 0 ? [1.0, 1.0, 1.0] : bi === 1 ? [1.0, 1.0, 1.0] : [1.0, 1.0, 1.0]);
       });
       cliffMeshes[fi].quad(
@@ -1276,13 +1280,14 @@ function renderFrame() {
       // broken rock lip along the top edge so the skyline is not a clean ramp
       const ex1 = 1.4 + 2.6 * Math.abs(Math.sin(i * 0.7)) + 1.1 * Math.abs(Math.sin(i * 2.3));
       const ex2 = 1.4 + 2.6 * Math.abs(Math.sin((i + 1) * 0.7)) + 1.1 * Math.abs(Math.sin((i + 1) * 2.3));
+      const rg1 = ridge(i), rg2 = ridge(i + 1);
       crest.quad(
-        [xa - 5.4, a.y - 0.4 + ha, a.z], [xa - 5.9, a.y - 0.4 + ha + ex1, a.z],
-        [xb - 5.9, b.y - 0.4 + hb + ex2, b.z], [xb - 5.4, b.y - 0.4 + hb, b.z], [1, 0.2, 0],
+        [xa - 5.4, a.y - 0.4 + ha + rg1, a.z], [xa - 5.9, a.y - 0.4 + ha + rg1 + ex1, a.z],
+        [xb - 5.9, b.y - 0.4 + hb + rg2 + ex2, b.z], [xb - 5.4, b.y - 0.4 + hb + rg2, b.z], [1, 0.2, 0],
         [[va, 0], [va, ex1 / 12], [vb, ex2 / 12], [vb, 0]], [1.0, 1.0, 1.0]);
       crest.quad(
-        [xa - 5.4, a.y - 0.4 + ha, a.z], [xa - 8.0, a.y - 0.1 + ha + 0.9, a.z],
-        [xb - 8.0, b.y - 0.1 + hb + 0.9, b.z], [xb - 5.4, b.y - 0.4 + hb, b.z], [0, 1, 0.4],
+        [xa - 5.4, a.y - 0.4 + ha + rg1, a.z], [xa - 8.0, a.y - 0.1 + ha + rg1 + 0.9, a.z],
+        [xb - 8.0, b.y - 0.1 + hb + rg2 + 0.9, b.z], [xb - 5.4, b.y - 0.4 + hb + rg2, b.z], [0, 1, 0.4],
         [[va, 0], [va, 0.6], [vb, 0.6], [vb, 0]], [1.0, 1.0, 1.0]);
     }
     gl.uniformMatrix4fv(U.uModel, false, I);
