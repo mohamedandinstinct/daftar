@@ -729,12 +729,15 @@
     } else {
       var r2 = Math.random();
       var ctype = r2 < 0.20 ? 'truck' : (r2 < 0.45 ? 'van' : 'sedan');
+      var cruiseKmh = (ctype === 'truck' ? 92 : 104) + Math.random() * 26;
       objects.push({
         kind: 'car', z: distance + 125 + Math.random() * 60,
         x: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.62),
         /* traffic runs closer to the player's speed than a real highway would: at 46-85
            the closing speed is 100-140 km/h and a car is on you in well under a second */
-        kmh: (ctype === 'truck' ? 92 : 104) + Math.random() * 26,
+        /* cruise is the speed it settles back to when the road ahead is clear; the
+           follow logic below can brake it below this and it climbs back gradually */
+        kmh: cruiseKmh, cruise: cruiseKmh,
         color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
         ctype: ctype, roll: (Math.random() - 0.5) * 0.02, state: 'ride'
       });
@@ -879,6 +882,53 @@
         o.kmh = Math.max(0, o.kmh - 55 * dt);
         if (o.hitT > 1.35) objects.splice(i, 1);
         continue;
+      }
+      /* TRAFFIC FOLLOW AND OVERTAKE, as the 1996 original does it
+         (UpdateTrafficVehicle, TRAFFIC.C:554-598):
+         - find a leader ahead in MY lane, riders and the player included, within the
+           follow distance (4 s of this car's own travel);
+         - if it is close (3/4 of that) and the leader is NOT a vehicle and I am quicker,
+           pull out one lane - tested BEFORE the speed match, and it suppresses it;
+         - otherwise match: target = leader speed + (gap - standoff), standoff 2 s of my
+           own travel, with a closing correction divided by 8;
+         - brake instantly, accelerate gradually.
+         No destination-lane gap check: retail lets a car pull into an occupied lane and
+         settle it by collision, and that is what we do too. */
+      if (o.kind === 'car') {
+        var myKmh = Math.max(8, o.kmh);
+        var standoff = myKmh * (2 / 3.6);
+        var followD = myKmh * (4 / 3.6);
+        var myLane = laneOf(o.x);
+        var leadKmh = 0, gap = 1e9, leadIsVehicle = false, hasLead = false;
+        if (distance > o.z && laneOf(playerX) === myLane) {
+          gap = distance - o.z; leadKmh = speedKmh; leadIsVehicle = false; hasLead = true;
+        }
+        for (var j2 = 0; j2 < objects.length; j2++) {
+          var q = objects[j2];
+          if (q === o || q.z <= o.z) continue;
+          var g2 = q.z - o.z;
+          if (g2 >= gap) continue;
+          if (laneOf(q.x) !== myLane) continue;
+          gap = g2; leadKmh = q.kmh || 0; leadIsVehicle = q.kind === 'car'; hasLead = true;
+        }
+        if (hasLead && gap < followD) {
+          if (gap < followD * 0.75 && !leadIsVehicle && myKmh > leadKmh + 2) {
+            var wantLane = myLane - 1 >= 0 ? myLane - 1 : (myLane + 1 <= 3 ? myLane + 1 : myLane);
+            if (wantLane !== myLane) {
+              var lx = laneCentre(wantLane);
+              o.x += C.clamp(lx - o.x, -1.2 * dt, 1.2 * dt);
+              o.lane = wantLane;
+            }
+          } else {
+            var corr = gap - standoff;
+            if (myKmh > leadKmh) corr = corr / 8;
+            var want = leadKmh + corr;
+            if (want < o.kmh) o.kmh = Math.max(0, want);        // instant down
+            else o.kmh = Math.min(want, o.kmh + 4 * dt);        // gradual up
+          }
+        } else if (o.cruise && o.kmh < o.cruise) {
+          o.kmh = Math.min(o.cruise, o.kmh + 4 * dt);
+        }
       }
       o.z += (o.kmh / 3.6) * dt;
       var dz = o.z - distance;
@@ -1115,6 +1165,12 @@
     });
     draw(0);
   }
+
+  /* LANES. Retail's road is 1000 units with four 250-unit lanes and its leader search
+     requires the leader in the same lane byte. Our road is 9.2 m, so four bands of
+     2.3 m = 0.5 road-halves. laneOf turns any x into 0..3. */
+  function laneOf(x) { return Math.max(0, Math.min(3, Math.floor((x + 1) / 0.5))); }
+  function laneCentre(l) { return -1 + (l + 0.5) * 0.5; }
 
   function buildField() {
     FIELD = [];
