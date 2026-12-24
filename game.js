@@ -56,10 +56,13 @@
   var canvas = document.getElementById('game');
   var glCanvas = document.getElementById('gl');
   var glReady = false, glLocked = false, glT0 = 0, glPlayT0 = 0;
+  var pendingStart = false;
   var stage = document.getElementById('stage');
   var ctx = canvas.getContext('2d');
   var scoreEl = document.getElementById('score');
   var speedEl = document.getElementById('speed');
+  var placeEl = document.getElementById('place');
+  var placeArrowEl = document.getElementById('placeArrow');
   var heartsEl = document.getElementById('hearts');
   var overlay = document.getElementById('overlay');
   var ovTitle = document.getElementById('ovTitle');
@@ -92,6 +95,7 @@
      course data we do not hold). 6 km at 120-180 km/h is a race, not a lap. */
   var TRACK_M = 6000;
   var raceT = 0, countdownT = 0;
+  var placeTrend = '', placeMark = 0, placeMarkT = 0;   // live place readout: trend since last mark
   /* THE FIELD. Fourteen riders with their own pace and their own progress, so place means
      something. Each one is a real distance on the course, not a decoration near the camera. */
   var FIELD_N = 14, FIELD = [];
@@ -682,6 +686,12 @@
     if (force || hudCache.score !== score) { scoreEl.textContent = score; hudCache.score = score; }
     var sp = Math.round(speedKmh);
     if (force || hudCache.speed !== sp) { speedEl.textContent = sp; hudCache.speed = sp; }
+    var pl = FIELD.length ? placeOf() + '/' + (FIELD.length + 1) : '-';
+    if (force || hudCache.place !== pl) { if (placeEl) placeEl.textContent = pl; hudCache.place = pl; }
+    if (force || hudCache.trend !== placeTrend) {
+      if (placeArrowEl) placeArrowEl.textContent = placeTrend;
+      hudCache.trend = placeTrend;
+    }
     if (force || hudCache.hearts !== hearts) {
       paintHearts();
       heartsEl.classList.toggle('low', hearts <= 1);
@@ -827,6 +837,12 @@
         if (oi >= 0) objects.splice(oi, 1);
         fr.obj = null;
       }
+    }
+    placeMarkT += dt;
+    if (placeMarkT >= 1.5) {
+      var pl2 = placeOf();
+      placeTrend = pl2 < placeMark ? '▲' : (pl2 > placeMark ? '▼' : '');
+      placeMark = pl2; placeMarkT = 0;
     }
     if (distance >= TRACK_M) { finishRun(); return; }
 
@@ -1105,7 +1121,32 @@
     if (n % 10 === 3) return n + 'rd'; return n + 'th';
   }
 
+  /* Case B: the art is not ready yet. Block on a loading state instead of starting the race
+     into the other renderer - a slow phone must never be locked out of the coast track. */
   function startRun() {
+    if (!glReadyNow()) {
+      if (glLocked || !window.RRGL || !RRGL.active) { showUnavailable(); return; }
+      pendingStart = true;
+      showOverlay({ title: 'Loading', text: 'Getting the track ready.', btn: '', act: '' });
+      return;
+    }
+    beginRun();
+  }
+
+  /* Case A: this device genuinely cannot run the GL path. Do not show the other world. */
+  function showUnavailable() {
+    pendingStart = false;
+    stopLoop();
+    window.iaGameNoGestures = false;
+    showOverlay({
+      title: 'This device cannot run the track',
+      text: 'The coast track needs WebGL. Try another browser, or turn off any data saver that blocks it.',
+      btn: 'Try again',
+      act: 'start'
+    });
+  }
+
+  function beginRun() {
     distance = 0;
     speedKmh = 0;                 // standing start: the countdown ends, then you launch
     raceT = 0;
@@ -1116,6 +1157,7 @@
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     buildField();
+    placeTrend = ''; placeMark = placeOf(); placeMarkT = 0;
     nextSpawnAt = 26;
     punchT = 0; punchCd = 0; shake = 0; flash = 0;
     state = 'countdown';
@@ -1182,7 +1224,7 @@
     if (glLocked) return false;
     if (a && a.manifest && (a.loaded || 0) >= 40) { glReady = true; return true; }
     if (a && a.failed && a.failed.length >= 6) { glLocked = true; return false; }
-    if (state === 'playing' || state === 'crash') { glLocked = true; return false; }
+    /* was: starting a race before the art landed locked the session to the canvas world */
     return false;
   }
 
@@ -1195,6 +1237,7 @@
     if (a && a.manifest && (a.loaded || 0) >= 40) {
       glReady = true; clearInterval(glPoll);
       if (state !== 'playing' && state !== 'crash') draw();
+      if (pendingStart) { pendingStart = false; beginRun(); }
     }
   }, 250);
 
@@ -1619,6 +1662,13 @@
       var h = C.clamp(H * 0.21, 78, 168), w = h * 0.60;
       return { left: Math.round(p.x - w * 0.62), right: Math.round(p.x + w * 0.62),
                top: Math.round(H - 8 - LIFT - h), bottom: Math.round(H - 8 - LIFT), w: Math.round(w), h: Math.round(h) };
+    },
+    path: function () {
+      var st = (window.RRGL && RRGL.stats) ? RRGL.stats() : null;
+      return { renderer: glReadyNow() ? 'gl' : (glLocked ? 'unavailable' : 'waiting'),
+               glActive: !!(window.RRGL && RRGL.active), webgl2: st ? !!st.gl2 : false,
+               assets: st && st.assets ? (st.assets.loaded || 0) : 0,
+               failed: st && st.assets ? (st.assets.failed || []).length : 0 };
     },
     stats: function () {
       return {
