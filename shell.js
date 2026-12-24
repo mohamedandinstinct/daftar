@@ -69,6 +69,7 @@
     + '#iaPanel .ia-refresh:active{background:rgba(212,175,55,.22)}'
     + '#iaPanel .ia-refresh[disabled]{opacity:.55}'
     + '#iaPanel .ia-rec{padding:12px 16px 6px;margin-top:4px;border-top:1px solid rgba(212,175,55,.16)}'
+    + '#iaPanel .ia-sec{display:block;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#8d8271;margin:0 0 6px}'
     + '#iaPanel .ia-rec-t{display:block;font-size:13.5px;font-weight:800;color:#e8dcc0}'
     + '#iaPanel .ia-rec-p{display:block;font-size:11.5px;color:#a89c86;line-height:1.6;margin:4px 0 9px}'
     + '#iaPanel .ia-rec-row{display:flex;gap:8px}'
@@ -111,7 +112,7 @@
   var bell = document.createElement('button');
   bell.id = 'iaBell';
   bell.type = 'button';
-  bell.setAttribute('aria-label', 'Notifications');
+  bell.setAttribute('aria-label', 'Notifications & tools');
   bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M12 3.2a5.2 5.2 0 0 0-5.2 5.2c0 3.4-1.3 4.6-2 5.4h14.4c-.7-.8-2-2-2-5.4A5.2 5.2 0 0 0 12 3.2z"/>'
     + '<path d="M10.1 17.3a2 2 0 0 0 3.8 0"/></svg><span class="ia-dot" aria-hidden="true"></span>';
@@ -135,10 +136,10 @@
   panel.id = 'iaPanel';
   panel.setAttribute('aria-hidden', 'true');
   panel.innerHTML = '<div class="ia-bd" data-close="1"></div>'
-    + '<div class="ia-card" role="dialog" aria-label="Notifications">'
-    + '<div class="ia-head"><b>Notifications</b><button class="ia-x" type="button" data-close="1">Close</button></div>'
+    + '<div class="ia-card" role="dialog" aria-label="Notifications &amp; tools">'
+    + '<div class="ia-head"><b>Notifications &amp; tools</b><button class="ia-x" type="button" data-close="1">Close</button></div>'
     + '<ul></ul>'
-    + '<div class="ia-rec"><b class="ia-rec-t">Record session</b>'
+    + '<div class="ia-rec"><b class="ia-sec">Tools</b><b class="ia-rec-t">Record session</b>'
     + '<p class="ia-rec-p">Records what you do in the app on this phone only. Nothing is sent anywhere. If something goes wrong, stop recording, export the file and send it.</p>'
     + '<div class="ia-rec-row">'
     + '<button class="ia-rec-b" type="button" data-rec="toggle">Record session</button>'
@@ -233,8 +234,8 @@
     var bellBtn = document.createElement('button');
     bellBtn.type = 'button';
     bellBtn.className = 'ia-sbtn';
-    var bl = document.createElement('span'); bl.textContent = 'Notifications';
-    var bh = document.createElement('small'); bh.textContent = 'Open the drawer';
+    var bl = document.createElement('span'); bl.textContent = 'Notifications & tools';
+    var bh = document.createElement('small'); bh.textContent = 'Your notifications and the app controls';
     bellBtn.appendChild(bl); bellBtn.appendChild(bh);
     bellBtn.addEventListener('click', function(){ closeSheet(); openPanel(); });
     wrap.insertBefore(bellBtn, wrap.firstChild);

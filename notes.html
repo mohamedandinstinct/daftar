@@ -196,6 +196,7 @@
   .vbar{display:flex; align-items:center; justify-content:center; gap:12px; margin-top:14px}
   .vbtn{background:rgba(212,175,55,.14); color:#f0dfae; border:1px solid rgba(212,175,55,.42); border-radius:12px; padding:11px 20px; min-height:44px; font-size:14px; font-weight:800}
   .vbtn.danger{background:rgba(224,120,106,.14); color:#ffb3b3; border-color:rgba(224,120,106,.42)}
+  .vbtn.armed{background:rgba(224,120,106,.3); border-color:rgba(224,120,106,.72); color:#fff}
   .vbtn:active{transform:scale(.96)}
   .toast{position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 84px); transform:translate(-50%,14px); z-index:300; max-width:88%; display:flex; align-items:center; gap:10px; text-align:start; background:rgba(20,18,16,.98); color:#f4e6c3; border:1px solid rgba(212,175,55,.4); border-radius:14px; padding:9px 14px; font-size:13px; font-weight:600; line-height:1.5; box-shadow:0 14px 34px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .18s ease, transform .18s ease}
   .toast.show{opacity:1; transform:translate(-50%,0)}
@@ -236,6 +237,8 @@
   }
   .menu button:active{background:rgba(212,175,55,.12)}
   .menu button.danger{color:var(--danger)}
+  /* الحالة المسلّحة: الزرار نفسه بقى بيسأل «تأكد» — واضح إنه اتغير */
+  .menu button.armed{background:rgba(224,120,106,.22); color:#ffd0cb}
   .editing-bar{
     display:none; align-items:center; gap:10px; margin-top:10px; padding:9px 12px;
     background:rgba(212,175,55,.1); border:1px solid rgba(212,175,55,.3); border-radius:12px;
@@ -368,7 +371,9 @@
     }
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, action ? 6000 : 3400);
+    // زرار «رجّع» بيفضل على الشاشة قد نافذة التراجع نفسها، مش 6 ثواني وبس
+    var actMs = (window.iaUndo && window.iaUndo.UNDO_MS) || 30000;
+    toastTimer = setTimeout(hideToast, action ? actMs : 3400);
   }
   function hideToast(){
     toastEl.classList.remove('show');
@@ -665,10 +670,46 @@
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); }
   });
 
-  /* ---------- التراجع بعد المسح (6 ثواني) ---------- */
-  var undo = iaUndo.createUndo({ ms: 6000 });
+  /* ---------- التراجع بعد المسح (30 ثانية — الرقم من undo.js) ---------- */
+  var undo = iaUndo.createUndo({ ms: iaUndo.UNDO_MS });
 
+  /* ---------- تأكيد المسح: دوسة تانية على نفس الزرار ----------
+     مفيش مودال: الزرار نفسه بيتغيّر لسؤال، وبيرجع لحاله بعد 4 ثواني
+     أو أول ما القايمة/العارض يتقفل. الدوسة التانية هي التأكيد. */
+  var CONFIRM_MS = 4000;
+  var disarmers = [];
+  function disarmAll(){
+    var pending = disarmers.slice();
+    disarmers.length = 0;
+    pending.forEach(function(fn){ try { fn(); } catch(e){} });
+  }
+  function confirmTap(btn, idle, ask, onYes){
+    var armed = false, timer = null;
+    function disarm(){
+      if (!armed) return;
+      armed = false;
+      clearTimeout(timer);
+      btn.textContent = idle;
+      btn.classList.remove('armed');
+    }
+    btn.textContent = idle;
+    btn.addEventListener('click', function(e){
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (!armed) {
+        armed = true;
+        btn.textContent = ask;
+        btn.classList.add('armed');
+        disarmers.push(disarm);
+        timer = setTimeout(disarm, CONFIRM_MS);
+        return;
+      }
+      disarm();
+      onYes();
+    });
+    return disarm;
+  }
   function closeMenus(){
+    disarmAll();
     [].forEach.call(list.querySelectorAll('.menu.on'), function(m){ m.classList.remove('on'); });
     [].forEach.call(list.querySelectorAll('.more[aria-expanded="true"]'), function(b){ b.setAttribute('aria-expanded', 'false'); });
   }
@@ -806,8 +847,8 @@
       var del = document.createElement('button');
       del.type = 'button'; del.className = 'danger';
       del.setAttribute('role', 'menuitem');
-      del.textContent = 'Delete note';
-      del.addEventListener('click', function(){ closeMenus(); deleteNote(n.id); });
+      // دوسة أولى بتحوّل الزرار لسؤال، والتانية هي المسح
+      confirmTap(del, 'Delete note', 'Tap again to delete', function(){ closeMenus(); deleteNote(n.id); });
 
       menu.appendChild(edit); menu.appendChild(del);
       more.addEventListener('click', function(e){
@@ -860,12 +901,13 @@
     document.body.style.overflow = 'hidden';
   }
   function closeViewer(){
+    disarmAll();
     viewer.classList.remove('open');
     document.body.style.overflow = '';
     viewing = null;
   }
   vclose.addEventListener('click', closeViewer);
-  vdel.addEventListener('click', function(){
+  confirmTap(vdel, 'Delete photo', 'Tap again to delete', function(){
     if (!viewing) return;
     var pid = viewing.pid, noteId = viewing.noteId;
     var all = load();
@@ -1095,8 +1137,9 @@
     } catch(e){}
   }
 
-  // لو الصفحة اتقفلت والتراجع لسه مفتوح: المسح بيتثبّت (وصور الملاحظة بتتشال)
-  window.addEventListener('pagehide', function(){ undo.commitNow(); });
+  // نافذة التراجع مبتتقفلش لما الصفحة تروح في الخلفية. قبل كده كان pagehide بيثبّت
+  // المسح على طول، فأي تبديل تطبيق على التليفون كان بيلغي التراجع قبل ما المستخدم يرجع.
+  // لو الصفحة اتقفلت فعلًا، الصور اليتيمة بتتنضف لوحدها في cleanup() بعد كده.
 
   // أي دوسة برّه القايمة بتقفلها، وEscape كمان
   document.addEventListener('click', function(e){
