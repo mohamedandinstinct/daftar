@@ -86,6 +86,7 @@
   var CAM_BACK = 2.6;         // الكاميرا ورا الدراجة بكام متر
   var BIKE_M = 1.8;          // طول الدراجة والراكب بالمتر
   var CURVE_K = 0.0072;       // قوة انحناء الطريق
+  var WALL_X = 1.0;           // bank edge: contact starts here
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
   var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
@@ -743,25 +744,35 @@
     pushVel -= pushVel * 3.6 * dt;
     if (Math.abs(pushVel) < 0.02) pushVel = 0;
     playerX -= C.curvePush(C.curveAt(distance), speedKmh, off ? 0.4 : 1) * dt * 0.9 * (brakeOn ? 0.4 : 1);
+    /* the wall does not just push you back: it straightens you, costs speed,
+       and a head-on hit stops you dead. (retail ClampRacerToTrackBounds) */
+    var wallHit = 0;
+    if (playerX < -WALL_X || playerX > WALL_X) {
+      var side = playerX < 0 ? -1 : 1;
+      var overshoot = Math.abs(playerX) - WALL_X;
+      playerX = side * WALL_X;
+      lean = 0; leanVel = 0; steer = 0;
+      pushVel *= -0.39;
+      wallHit = overshoot > 0.05 ? 2 : 1;
+    }
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
     grade = C.gradeAt(distance);
-    targetKmh = C.speedAt(distance);
-    /* سايب البنزين = سرعته بتنزل لوحدها لحد ~62% من سقف الطريق،
-       وضاغط = يطلع للسقف. الفرامل فوق الكل. */
-    /* تناظري: قوة البنزين والفرامل بتيجي من إزاحة الجويستيك 0..1 */
+    /* speed comes from throttle and drag now, not from distance covered */
     var gas = gasAmt > 0 ? gasAmt : (gasOn ? 1 : 0);
     var brk = brakeAmt > 0 ? brakeAmt : (brakeOn ? 1 : 0);
-    speedKmh = C.stepSpeed(speedKmh, dt, {
-      target: targetKmh * (0.62 + 0.38 * gas),
-      accel: 0.55 + 0.45 * gas,
-      brake: brk,
-      off: off,
-      grade: grade
+    speedKmh = C.stepDrive(speedKmh, dt, {
+      throttle: gas, brake: brk, steer: steer, off: off, grade: grade
     });
     susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
-    distance += (speedKmh / 3.6) * dt;
+    if (wallHit === 2 && speedKmh >= 25) {
+      speedKmh = 0;
+      flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.25);
+    } else {
+      if (wallHit) speedKmh *= wallHit === 2 ? 0.45 : 0.82;
+      distance += (speedKmh / 3.6) * dt;
+    }
     recalcScore();
 
     if (off && Math.random() < 0.55) {

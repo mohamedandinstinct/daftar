@@ -74,6 +74,37 @@
   }
 
   /* السرعة: سحب هواء + فرملة + طلعة/نزلة + رمل */
+  /* ---------- speed is integrated, not looked up (retail CalculateRacerSpeed) ----------
+     Speed comes from throttle minus drag, not from distance covered. gearAccel and the
+     drag constants live in Data/BikeSpec on the CD and are not ours to read, so they are
+     calibrated here to the feel we shipped: 0-200 km/h in ~9 s, coast 200->0 in ~14 s,
+     top speed 200 on the road. */
+  var DRIVE_A = 34;        // km/h per second at full throttle from rest
+  var AIR_K = 0.00075;     // quadratic air drag
+  var ROLL_K = 0.02;       // linear rolling/surface drag
+  var COAST = 14;          // engine braking when the throttle is off
+  var STEER_K = 1 / 16;    // steering damping
+  function stepDrive(kmh, dt, o) {
+    var i = o || {};
+    var d = Math.max(0, Math.min(0.05, num(dt)));
+    var v = Math.max(0, num(kmh));
+    var th = clamp(num(i.throttle), 0, 1);
+    var st = clamp(num(i.steer), -1, 1);
+    var off = i.off ? 1 : 0;
+    var brk = clamp(num(i.brake), 0, 1);
+    var grade = clamp(num(i.grade), -1, 1);
+    var drive = th > 0 ? DRIVE_A * th * (1 - 0.30 * grade) : 0;
+    var drag = AIR_K * v * v + ROLL_K * v * (off ? 3.2 : 1) + (th > 0 ? 0 : COAST);
+    var steerLoss = Math.abs(st) * STEER_K * v * 0.05;
+    var accel = drive - drag - steerLoss;
+    if (brk > 0) accel -= 42 * brk;
+    v += accel * d;
+    if (v < 0) v = 0;
+    if (v <= 0 && th > 0) v = 0.4;
+    if (v > TOP_KMH) v = TOP_KMH;
+    return v;
+  }
+
   function stepSpeed(kmh, dt, o) {
     var i = o || {};
     var d = Math.max(0, Math.min(0.05, num(dt)));
@@ -207,7 +238,7 @@
     speedAt: speedAt, difficultyAt: difficultyAt, curveAt: curveAt,
     spawnGapM: spawnGapM, nextKind: nextKind, scoreOf: scoreOf,
     inPunchReach: inPunchReach, collides: collides, offRoad: offRoad,
-    leanStep: leanStep, stepSpeed: stepSpeed, curvePush: curvePush, impact: impact,
+    leanStep: leanStep, stepSpeed: stepSpeed, stepDrive: stepDrive, curvePush: curvePush, impact: impact,
     hillAt: hillAt, gradeAt: gradeAt,
     ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf, bikeContact: bikeContact,
     stickToDrive: stickToDrive, padZone: padZone, inKickReach: inKickReach
