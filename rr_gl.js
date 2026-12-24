@@ -785,6 +785,7 @@ const ART_MANIFESTS = [
   { dir: 'art/palm_v9/',   file: 'manifest_palm_v9.json' },
   { dir: 'art/tree_v9/',   file: 'manifest_tree_v9.json' },
   { dir: 'art/rock_v4/',   file: 'manifest_rock_v4.json' },
+  { dir: 'art/roadside_v2/', file: 'manifest_roadside_v2.json' },
   { dir: 'art/seawall3/',  file: 'manifest_seawall_v3.json' },
   { dir: 'art/props_v9/',  file: 'manifest_props_v9.json' },
 ];
@@ -945,7 +946,7 @@ function buildRoad(dist, playerX) {
   roadMeshDyn.tris = m.v.length / 33;
   // paint as real road-space quads: no texture magnification, no stair-stepping
   const pm = new Mesh();
-  const bands = [[0, 0.16, [0.92, 0.78, 0.20]], [-half + 0.30, 0.13, [0.90, 0.90, 0.86]], [half - 0.30, 0.13, [0.90, 0.90, 0.86]]];
+  const bands = [[0, 0.16, [0.92, 0.78, 0.20]], [-half + 0.55, 0.13, [0.90, 0.90, 0.86]], [half - 0.55, 0.13, [0.90, 0.90, 0.86]]];
   for (let i = 0; i < N - 1; i++) {
     const a = nodes[i], b = nodes[i + 1];
     bands.forEach((bd) => {
@@ -1115,7 +1116,7 @@ function renderFrame() {
   gl.uniformMatrix4fv(U.uModel, false, I);
   gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
   draw(leftVergeMeshDyn, S.coast ? (embankTex || groundTex) : concreteTex, I, { spec: 0.0 });
-  draw(vergeMeshDyn, S.coast ? concreteTex : concreteTex, I, { spec: 0.0 });
+  draw(vergeMeshDyn, S.coast ? (embankTex || concreteTex) : concreteTex, I, { spec: 0.0 });
   draw(roadMeshDyn, roadTex, I, { spec: 0.30 });
   draw(paintMeshDyn, whiteTex, I, { spec: 0.0 });
 
@@ -1257,19 +1258,18 @@ function renderFrame() {
         [[0, va], [2.4, va], [2.4, vb], [0, vb]], [1, 1, 1]);
     }
     draw(shelfM.upload(), shadowRockTex || rockTex, I, { unlit: 1, spec: 0.0 });
-    /* concrete plinth along the cliff foot, the pale band the reference shows */
-    const plinthM = new Mesh();
+    /* contact shadow where the tan meets the rock: the retail frame has 2-3 px of it at
+       drawn scale and it is the cue that makes the strip read as ground, not as beach.
+       Value only - no new structure, no new colour. */
+    const csM = new Mesh();
     for (let i = 0; i < nodes.length - 1; i++) {
       const a = nodes[i], b = nodes[i + 1];
-      const ua = -(i * CFG.segLen) / 2.0, ub = -((i + 1) * CFG.segLen) / 2.0;
-      plinthM.quad([a.x - half - 2.52, a.y - 0.10, a.z], [a.x - half - 2.52, a.y + 0.34, a.z],
-                   [b.x - half - 2.52, b.y + 0.34, b.z], [b.x - half - 2.52, b.y - 0.10, b.z], [1, 0.1, 0],
-        [[ua, 0], [ua, 1], [ub, 1], [ub, 0]], [1, 1, 1]);
-      plinthM.quad([a.x - half - 2.52, a.y + 0.34, a.z], [a.x - half - 2.86, a.y + 0.34, a.z],
-                   [b.x - half - 2.86, b.y + 0.34, b.z], [b.x - half - 2.52, b.y + 0.34, b.z], [0, 1, 0],
-        [[ua, 0], [ua, 0.2], [ub, 0.2], [ub, 0]], [1, 1, 1]);
+      const va = -(i * CFG.segLen) / 2.4, vb = -((i + 1) * CFG.segLen) / 2.4;
+      csM.quad([a.x - half - 2.52, a.y + 0.012, a.z], [a.x - half - 2.70, a.y + 0.012, a.z],
+               [b.x - half - 2.70, b.y + 0.012, b.z], [b.x - half - 2.52, b.y + 0.012, b.z], [0, 1, 0],
+        [[0, va], [1, va], [1, vb], [0, vb]], [1, 1, 1]);
     }
-    draw(plinthM.upload(), concreteTex, I, {});
+    draw(csM.upload(), whiteTex, I, { unlit: 1, tint: [0.30, 0.27, 0.24] });
     /* guardrail on the sea wall: beam plus a post every four segments */
     if (railTex) {
       const railM = new Mesh();
