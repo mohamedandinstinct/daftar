@@ -55,7 +55,7 @@
 
   var canvas = document.getElementById('game');
   var glCanvas = document.getElementById('gl');
-  var glReady = false, glLocked = false, glT0 = 0;
+  var glReady = false, glLocked = false, glT0 = 0, glPlayT0 = 0;
   var stage = document.getElementById('stage');
   var ctx = canvas.getContext('2d');
   var scoreEl = document.getElementById('score');
@@ -1064,7 +1064,10 @@
     if (glLocked) return false;
     if (a && a.manifest && (a.loaded || 0) >= 40) { glReady = true; return true; }
     if (a && a.failed && a.failed.length >= 6) { glLocked = true; return false; }
-    if (glT0 && (now - glT0) > 2500) { glLocked = true; return false; }
+    if (state === 'playing' || state === 'crash') {
+      if (!glPlayT0) glPlayT0 = now;
+      if ((now - glPlayT0) > 6000) { glLocked = true; return false; }
+    }
     return false;
   }
 
