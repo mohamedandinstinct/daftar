@@ -947,7 +947,12 @@
         if (o.wob) { o.wob = Math.max(0, o.wob - dt * 1.5); }
         o.lean = (o.x - playerX) * -0.8 + Math.sin(t * 2 + o.seed) * 0.2;
       }
-      if (dz < -18) { objects.splice(i, 1); continue; }
+      /* THE ROAD BEHIND YOU IS PART OF THE ROAD. We used to delete anything 18 m back,
+         which at 150 km/h is four tenths of a second: a car the player had just passed
+         vanished before it could follow or pull out again, so retail's follow-and-
+         overtake had nothing behind the player to act on. Retail keeps traffic behind
+         the player; the short cull was our optimisation, not the original's design. */
+      if (dz < -120) { objects.splice(i, 1); continue; }
       if (graceT <= 0) {
         if (o.kind === 'rival') {
           /* بايك على بايك = زقّة، مش وقعة. ده اللي Road Rash بيعمله */
