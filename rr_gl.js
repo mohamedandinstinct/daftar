@@ -25,12 +25,44 @@ function initGL(canvas, bridge) {
   return true;
 }
 
+/* كل المشهد بيترسم في بافر ثابت بعرض الأرت الأصلي، وبعدين بيتكبّر مرة واحدة
+   بـNEAREST على الكانفس. كده كل سطح في الفريم ليه نفس حجم البكسل، قريب أو بعيد. */
+let FBO = null, NW = 480, NH = 260;
+const NATIVE_W = 480;
+function buildFBO() {
+  if (!gl) return;
+  if (FBO) { gl.deleteFramebuffer(FBO.fb); gl.deleteTexture(FBO.tex); }
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, NW, NH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, NW, NH);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  FBO = { fb: fb, tex: tex, depth: depth };
+}
+
 function resizeGL(w, h, dpr) {
   if (!cv) return;
-  dpr = dpr || 1;
-  W = Math.max(240, Math.round(w * dpr)); H = Math.max(200, Math.round(h * dpr));
+  /* the scene is drawn at the art's native width and the canvas is upscaled by CSS
+     with NEAREST, so every surface has one pixel size instead of each texture
+     magnifying by its own factor. */
+  const cssW = Math.max(240, Math.round(w));
+  const cssH = Math.max(200, Math.round(h));
+  W = Math.min(NATIVE_W, Math.round(cssW * Math.min(dpr || 1, 2)));
+  H = Math.max(64, Math.round(W * (cssH / cssW)));
   cv.width = W; cv.height = H;
-  cv.style.width = Math.round(w) + 'px'; cv.style.height = Math.round(h) + 'px';
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.style.imageRendering = 'pixelated';
+  FBO = null;
 }
 
 const CFG = {
@@ -202,10 +234,47 @@ void main() {
   // grade the whole frame, unlit sky included: the reference black point and contrast
   // have to hold in the final output, not only on lit surfaces
   col = clamp((col - 0.5) * 1.20 + 0.5, 0.0, 1.0);
+  // nothing in our art is darker than the palette floor; the shader was generating
+  // pure black and turning the cliff into a smear against a lit cap
+  col = max(col, vec3(0.0706, 0.0627, 0.0667));
   float f = clamp((vDist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   float a = mix(1.0, t.a, step(0.5, uUnlit));
   outCol = vec4(mix(col, uFogCol, f), a);
 }`;
+/* upscale pass: one textured quad, NEAREST, no filtering, no fog, no lighting */
+const BLIT_VS = `#version 300 es
+in vec2 aP; out vec2 vT;
+void main() { vT = vec2(aP.x * 0.5 + 0.5, 0.5 - aP.y * 0.5); gl_Position = vec4(aP, 0.0, 1.0); }`;
+const BLIT_FS = `#version 300 es
+precision highp float;
+in vec2 vT; uniform sampler2D uTex; out vec4 o;
+void main() { o = texture(uTex, vT); }`;
+let BLIT = null;
+function buildBlit() {
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, IS_GL2 ? BLIT_VS : toGLSL1(BLIT_VS, true)); gl.compileShader(vs);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, IS_GL2 ? BLIT_FS : toGLSL1(BLIT_FS, false)); gl.compileShader(fs);
+  const pr = gl.createProgram();
+  gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  BLIT = { prog: pr, buf: buf, aP: gl.getAttribLocation(pr, 'aP'), uTex: gl.getUniformLocation(pr, 'uTex') };
+}
+function blitFrame() {
+  if (!BLIT) buildBlit();
+  if (!BLIT || !FBO) return;
+  gl.useProgram(BLIT.prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, BLIT.buf);
+  gl.enableVertexAttribArray(BLIT.aP);
+  gl.vertexAttribPointer(BLIT.aP, 2, gl.FLOAT, false, 0, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, FBO.tex);
+  gl.uniform1i(BLIT.uTex, 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
 function compile(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src); gl.compileShader(s);
@@ -911,6 +980,8 @@ function focalFor(aspect) {
 
 function renderFrame() {
   stat.calls = 0; stat.tris = 0;
+  const CW = W, CH = H;
+  if (FBO) { gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.fb); W = NW; H = NH; }
   gl.viewport(0, 0, W, H);
   gl.enable(gl.DEPTH_TEST);
   if (SKY && SKY.bottom) gl.clearColor(SKY.bottom[0], SKY.bottom[1], SKY.bottom[2], 1);
@@ -1350,6 +1421,18 @@ function renderFrame() {
   }
 
   SB.flush();
+  if (FBO) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    W = CW; H = CH;
+    gl.viewport(0, 0, W, H);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    blitFrame();
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+  }
 }
 
 /* ------------------------------------------------------------ your rider */
@@ -1409,7 +1492,7 @@ __api = {
     renderFrame();
     drawPlayerSprite();
   },
-  stats: function () { return { calls: stat.calls, tris: stat.tris, gl2: IS_GL2, err: ERR, assets: ASSET_STATE }; },
+  stats: function () { return { calls: stat.calls, tris: stat.tris, gl2: IS_GL2, err: ERR, assets: ASSET_STATE, nw: NW, nh: NH, fbo: !!FBO, fbs: (function(){ if(!FBO) return -1; gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.fb); var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return st; })() }; },
 };
 }
 
