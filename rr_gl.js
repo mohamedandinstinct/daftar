@@ -10,7 +10,7 @@ window.__rrErr = ERR;
 
 let cv = null, W = 1, H = 1, gl = null, IS_GL2 = false;
 const GLOPTS = { antialias: false, alpha: true, premultipliedAlpha: false };
-let FR = { dist: 0, playerX: 0, speed: 0, objects: [], state: 'playing', lean: 0, punchT: 0, kickT: 0, fogNear: 90, fogFar: 330 };
+let FR = { dist: 0, playerX: 0, speed: 0, objects: [], state: 'playing', lean: 0, punchT: 0, kickT: 0, gas: 0, fogNear: 90, fogFar: 330 };
 const BRIDGE = { curveAt: function () { return 0; }, hillAt: function () { return 0; }, CAM_BACK: 2.6, CURVE_K: 0.0072, ROAD_HALF: 4.6 };
 
 function initGL(canvas, bridge) {
@@ -602,6 +602,8 @@ let riderC = riderSprite('#d8d8dc', '#9a2018', '#202024', -0.07);
 // art collections: filled from the Designer's manifests when they load,
 // otherwise these procedural versions stay in use.
 let RIDERS = [];                       // rider cels {tex, canvas}
+const RIVAL_POSES = {};                // r1..r7 -> {neutral, wheelie, tuck} cels
+let RIVAL_SETS = [];                   // the same, in rider order
 let POSES = { neutral: riderA, lean_left: riderB, lean_right: riderC, punch: riderB, kick: riderC, crash: riderA };
 let PEDS = [];                         // pedestrian cels (textures)
 let CARS = [];                         // traffic cels (textures)
@@ -770,6 +772,7 @@ loadSky();
 const ART_MANIFESTS = [
   { dir: 'art/riders_v4/', file: 'manifest_riders_v4.json' },
   { dir: 'art/poses2/',    file: 'manifest_poses2.json' },
+  { dir: 'art/poses_v5/',  file: 'manifest_poses_v5.json' },
   { dir: 'art/surfaces/',  file: 'manifest_surfaces_v4.json' },
   { dir: 'art/b4/',        file: 'manifest_b4.json' },
   { dir: 'art/surf14/',    file: 'manifest_surfaces_v14.json' },
@@ -807,7 +810,16 @@ function applyEntry(entry, base, img) {
   if (kind === 'prop') { PROPS[entry.name] = art; ASSET_STATE.names.push('prop_' + entry.name); return; }
   const slot = slotFor(entry);
   if (slot && ASSET_SLOTS[slot]) { ASSET_SLOTS[slot].set(art); ASSET_STATE.names.push(slot); return; }
-  if (kind === 'rider_own') { RIDERS.push(art); ASSET_STATE.names.push('rider_' + RIDERS.length); return; }
+  if (kind === 'rider_own') {
+    if (entry.rider) {
+      const set = RIVAL_POSES[entry.rider] || (RIVAL_POSES[entry.rider] = {});
+      set[entry.pose || 'neutral'] = art;
+      RIVAL_SETS = Object.keys(RIVAL_POSES).sort().map((k) => RIVAL_POSES[k]);
+      ASSET_STATE.names.push('rider_' + entry.rider + '_' + (entry.pose || 'neutral'));
+      return;
+    }
+    RIDERS.push(art); ASSET_STATE.names.push('rider_' + RIDERS.length); return;
+  }
   if (kind === 'rider_pose') { POSES[entry.pose] = art; ASSET_STATE.names.push('pose_' + entry.pose); return; }
   if (kind === 'building') { BLDS.push(art.tex); ASSET_STATE.names.push('bld_' + (entry.name || BLDS.length)); return; }
   if (kind === 'traffic') { CARS.push(art.tex); ASSET_STATE.names.push('car_' + (entry.name || CARS.length)); return; }
@@ -1273,7 +1285,12 @@ function renderFrame() {
     } else {
       const li = Math.max(0, Math.min(4, 2 + Math.round(Math.max(-0.6, Math.min(0.6, o.lean || 0)) * 2.5)));
       const k = (Math.abs((o.color || 'x').length) * 5 + li) % R.length;
-      cel(R[k].tex, idx, lat, 1.45, 2.30);
+      /* rivals get the same three cels, picked by their own speed, hard cut */
+      const rkmh = (o.kmh === undefined ? (FR.speed || 0) : o.kmh);
+      const rp = rkmh < 18 ? 'wheelie' : (rkmh > 95 ? 'tuck' : 'neutral');
+      const set = RIVAL_SETS.length ? RIVAL_SETS[k % RIVAL_SETS.length] : null;
+      const rcel = set ? (set[rp] || set.neutral) : R[k];
+      if (rcel) cel(rcel.tex, idx, lat, 1.45, 2.30);
       blob(idx, lat, 1.5, 2.5);
     }
   });
@@ -1450,6 +1467,10 @@ function drawPlayerSprite() {
   else if (FR.kickT > 0) pose = POSES.kick;
   else if (lean < -0.22) pose = POSES.lean_left;
   else if (lean > 0.22) pose = POSES.lean_right;
+  /* the original swaps cels, it does not cross-fade: wheelie under 18 km/h on the
+     throttle, tuck above 95, neutral in between (retail thresholds from the spec) */
+  else if ((FR.speed || 0) < 18 && FR.gas > 0) pose = POSES.wheelie || pose;
+  else if ((FR.speed || 0) > 95) pose = POSES.tuck || pose;
   if (!pose) return;
   const h = Math.min(Math.max(H * 0.21, 78), 168) * 1.08;
   const w = h * 0.78;
@@ -1501,6 +1522,7 @@ __api = {
       FR.dist = st.dist; FR.playerX = st.playerX; FR.speed = st.speed;
       FR.objects = st.objects || FR.objects; FR.state = st.state || FR.state;
       FR.lean = st.lean || 0; FR.punchT = st.punchT || 0; FR.kickT = st.kickT || 0;
+      FR.gas = st.gas || 0;
       if (st.fogNear) S.fogNear = st.fogNear;
       if (st.fogFar) S.fogFar = st.fogFar;
     }
