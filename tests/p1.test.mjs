@@ -35,8 +35,8 @@ function fakeClock() {
 
 /* ---------------- التراجع بعد المسح ---------------- */
 
-test('undo: نافذة التراجع 6 ثواني', () => {
-  assert.equal(UNDO_MS, 6000);
+test('undo: نافذة التراجع 30 ثانية', () => {
+  assert.equal(UNDO_MS, 30000);
 });
 
 test('undo: العملية بتتثبت لوحدها بعد ما النافذة تقفل', () => {
@@ -130,7 +130,7 @@ test('net: رسالة التأخير مش بتقول إن النت واقع', ()
 
 test('P1-1: مسح الملاحظة بيرجع بتراجع، والصور بتتشال بعد النافذة', () => {
   const notes = read('notes.html');
-  assert.match(notes, /iaUndo\.createUndo\(\{ ms: 6000 \}\)/);
+  assert.match(notes, /iaUndo\.createUndo\(\{ ms: iaUndo\.UNDO_MS \}\)/);
   assert.match(notes, /function deleteNote\(/);
   assert.match(notes, /function undoLast\(/);
   // الصور بتتشال جوه commit، مش قبل ما نافذة التراجع تقفل
@@ -142,15 +142,25 @@ test('P1-1: مسح الملاحظة بيرجع بتراجع، والصور بت�
 
 test('P1-1: مسح الصورة من العارض كمان ليه تراجع', () => {
   const notes = read('notes.html');
-  const vdel = notes.slice(notes.indexOf("vdel.addEventListener('click'"));
+  const vdel = notes.slice(notes.indexOf('confirmTap(vdel, '));
   const body = vdel.slice(0, vdel.indexOf('toast('));
   assert.match(body, /undo\.schedule\(/);
   assert.match(body, /revert: function\(\)/);
   assert.match(vdel, /Photo deleted/);
 });
 
-test('P1-1: قفل الصفحة بيثبّت المسح المستني', () => {
-  assert.match(read('notes.html'), /pagehide[^\n]*undo\.commitNow\(\)/);
+test('P1-1: قفل الصفحة مبيقصرش نافذة التراجع', () => {
+  // pagehide كان بيثبّت المسح على طول، فأي تبديل تطبيق كان بيلغي التراجع
+  assert.doesNotMatch(read('notes.html'), /pagehide[^\n]*undo\.commitNow\(\)/);
+});
+
+test('P1-1: المسح محتاج تأكيد بدوسة تانية، والتراجع 30 ثانية', () => {
+  const notes = read('notes.html');
+  assert.match(notes, /function confirmTap\(/);
+  assert.match(notes, /confirmTap\(del, 'Delete note', 'Tap again to delete'/);
+  assert.match(notes, /confirmTap\(vdel, 'Delete photo', 'Tap again to delete'/);
+  assert.match(notes, /disarmAll\(\)/);
+  assert.match(notes, /toastTimer = setTimeout\(hideToast, action \? actMs : 3400\)/);
 });
 
 /* ---------------- مقاسات اللمس 44x44 ---------------- */
