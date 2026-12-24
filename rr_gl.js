@@ -631,6 +631,7 @@ let palmTex = palmSprite();
 let foliageTex = null;
 let treeTex = null;
 let wallTex = null;
+let railTex = null, kerbTex = null, embankTex = null, shadowRockTex = null;   // roadside final
 const ROCK_FACES = [];
 const PROPS = {};
 
@@ -685,6 +686,10 @@ const ASSET_SLOTS = {
   foliage:   { kind: 'cel', set: (a) => { foliageTex = a.tex; } },
   tree:      { kind: 'cel', set: (a) => { treeTex = a.tex; } },
   wall:      { kind: 'surface', set: (a) => { wallTex = a.tex; } },
+  guardrail: { kind: 'surface', set: (a) => { railTex = a.tex; } },
+  kerbtex:   { kind: 'surface', set: (a) => { kerbTex = a.tex; } },
+  embankment:{ kind: 'surface', set: (a) => { embankTex = a.tex; } },
+  shadowrock:{ kind: 'surface', set: (a) => { shadowRockTex = a.tex; } },
   rider_a:   { kind: 'cel', set: (a) => { riderA = a; } },
   rider_b:   { kind: 'cel', set: (a) => { riderB = a; } },
   rider_c:   { kind: 'cel', set: (a) => { riderC = a; } },
@@ -783,7 +788,8 @@ const ART_MANIFESTS = [
   { dir: 'art/seawall3/',  file: 'manifest_seawall_v3.json' },
   { dir: 'art/props_v9/',  file: 'manifest_props_v9.json' },
 ];
-const SURFACE_SLOT = { asphalt: 'road', rock: 'rock', brick: 'brick', sidewalk: 'ground', seawall: 'wall', grass: 'grass' };
+const SURFACE_SLOT = { asphalt: 'road', rock: 'rock', brick: 'brick', sidewalk: 'ground', seawall: 'wall',
+  sea_wall: 'wall', guardrail: 'guardrail', kerb: 'kerbtex', embankment: 'embankment', shadow_rock: 'shadowrock', grass: 'grass' };
 
 function slotFor(entry) {
   const kind = entry.kind || '';
@@ -923,9 +929,9 @@ function buildRoad(dist, playerX) {
   for (let i = 0; i < N - 1; i++) {
     const a = nodes[i], b = nodes[i + 1];
     const va = -(i * L) / 8, vb = -((i + 1) * L) / 8;
-    const lw = S.coast ? 1.4 : 5;                     // narrow rubble shoulder against the cliff
-    const lt = S.coast ? [0.66, 0.66, 0.67] : [1, 1, 1];
-    const lv = S.coast ? -(i * L) / 3.0 : va, lvb = S.coast ? -((i + 1) * L) / 3.0 : vb;
+    const lw = S.coast ? 2.5 : 5;                     // paved shoulder against the cliff (reference: ~2.5 m)
+    const lt = [1, 1, 1];
+    const lv = S.coast ? -(i * L) / 2.6 : va, lvb = S.coast ? -((i + 1) * L) / 2.6 : vb;
     vml.quad([a.x - half - lw, a.y - 0.06, a.z], [a.x - half, a.y - 0.06, a.z],
            [b.x - half, b.y - 0.06, b.z], [b.x - half - lw, b.y - 0.06, b.z], [0, 1, 0],
       [[0, lv], [1.6, lv], [1.6, lvb], [0, lvb]], lt);
@@ -1108,7 +1114,7 @@ function renderFrame() {
   const I = mat4();
   gl.uniformMatrix4fv(U.uModel, false, I);
   gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
-  draw(leftVergeMeshDyn, S.coast ? rockTex : concreteTex, I, { spec: 0.0 });
+  draw(leftVergeMeshDyn, S.coast ? (embankTex || groundTex) : concreteTex, I, { spec: 0.0 });
   draw(vergeMeshDyn, S.coast ? concreteTex : concreteTex, I, { spec: 0.0 });
   draw(roadMeshDyn, roadTex, I, { spec: 0.30 });
   draw(paintMeshDyn, whiteTex, I, { spec: 0.0 });
@@ -1175,7 +1181,7 @@ function renderFrame() {
       const va = -uAcc, vb = -(uAcc + uStep);
       uAcc += uStep;                                 // varying step: the 12 m period stops reading
       const ha = ch(i), hb = ch(i + 1);
-      const xa = a.x - half - 1.3 + wob(i), xb = b.x - half - 1.3 + wob(i + 1);
+      const xa = a.x - half - 2.7 + wob(i), xb = b.x - half - 2.7 + wob(i + 1);
       bands.forEach((bd, bi) => {
         const t0 = bd[0], t1 = bd[1], o0 = bd[2], o1 = bd[3];
         const jit = bi * 0.55 * Math.sin(i * 0.9 + bi);   // each band breaks its own way
@@ -1240,6 +1246,49 @@ function renderFrame() {
     draw(wallMesh, wallTex || concreteTex, I, { tint: [1.9, 1.9, 1.95] });
     const capMesh = capM.upload();
     draw(capMesh, concreteTex, I, {});
+    /* the strip between the shoulder and the cliff foot rendered nothing at all, which is
+       why it read as a black hole. Ground it with the shadow-rock tile. */
+    const shelfM = new Mesh();
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i], b = nodes[i + 1];
+      const va = -(i * CFG.segLen) / 2.4, vb = -((i + 1) * CFG.segLen) / 2.4;
+      shelfM.quad([a.x - half - 1.38, a.y - 0.07, a.z], [a.x - half - 7.2, a.y - 0.34, a.z],
+                  [b.x - half - 7.2, b.y - 0.34, b.z], [b.x - half - 1.38, b.y - 0.07, b.z], [0, 1, 0],
+        [[0, va], [2.4, va], [2.4, vb], [0, vb]], [1, 1, 1]);
+    }
+    draw(shelfM.upload(), shadowRockTex || rockTex, I, { unlit: 1, spec: 0.0 });
+    /* concrete plinth along the cliff foot, the pale band the reference shows */
+    const plinthM = new Mesh();
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i], b = nodes[i + 1];
+      const ua = -(i * CFG.segLen) / 2.0, ub = -((i + 1) * CFG.segLen) / 2.0;
+      plinthM.quad([a.x - half - 2.52, a.y - 0.10, a.z], [a.x - half - 2.52, a.y + 0.34, a.z],
+                   [b.x - half - 2.52, b.y + 0.34, b.z], [b.x - half - 2.52, b.y - 0.10, b.z], [1, 0.1, 0],
+        [[ua, 0], [ua, 1], [ub, 1], [ub, 0]], [1, 1, 1]);
+      plinthM.quad([a.x - half - 2.52, a.y + 0.34, a.z], [a.x - half - 2.86, a.y + 0.34, a.z],
+                   [b.x - half - 2.86, b.y + 0.34, b.z], [b.x - half - 2.52, b.y + 0.34, b.z], [0, 1, 0],
+        [[ua, 0], [ua, 0.2], [ub, 0.2], [ub, 0]], [1, 1, 1]);
+    }
+    draw(plinthM.upload(), concreteTex, I, {});
+    /* guardrail on the sea wall: beam plus a post every four segments */
+    if (railTex) {
+      const railM = new Mesh();
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const a = nodes[i], b = nodes[i + 1];
+        const ua = -(i * CFG.segLen) / 1.2, ub = -((i + 1) * CFG.segLen) / 1.2;
+        railM.quad([a.x + half + 2.30, 0.98, a.z], [a.x + half + 2.30, 1.38, a.z],
+                   [b.x + half + 2.30, 1.38, b.z], [b.x + half + 2.30, 0.98, b.z], [-1, 0.1, 0],
+          [[ua, 0], [ua, 1], [ub, 1], [ub, 0]], [1, 1, 1]);
+        if (i % 4 === 0) {
+          /* a post, not a wall: 0.3 m along the road, not the whole segment */
+          const pz = a.z, pz2 = a.z + 0.3;
+          railM.quad([a.x + half + 2.26, 0.10, pz], [a.x + half + 2.26, 0.98, pz],
+                     [a.x + half + 2.26, 0.98, pz2], [a.x + half + 2.26, 0.10, pz2], [-1, 0, 0],
+            [[ua, 0], [ua, 0.5], [ua + 0.09, 0.5], [ua + 0.09, 0]], [1, 1, 1]);
+        }
+      }
+      draw(railM.upload(), railTex, I, { unlit: 1 });
+    }
   }
 
   function celDirect(tex, nodeIdx, lat, widthM, heightM, opts) {
@@ -1347,7 +1396,7 @@ function renderFrame() {
     const kerbMesh = kerb.upload();
     gl.uniformMatrix4fv(U.uModel, false, I);
     gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
-    draw(kerbMesh, whiteTex, I, { spec: 0.0 });
+    draw(kerbMesh, kerbTex || whiteTex, I, { spec: 0.0 });
     const lampMesh = lamps.upload();
     gl.uniformMatrix4fv(U.uModel, false, I);
     gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
