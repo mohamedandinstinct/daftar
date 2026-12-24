@@ -1126,7 +1126,11 @@
         /* THE FIELD MUST BRACKET THE PLAYER. The bike cruises 143-177 km/h, so a field at
            104-140 is traffic you drive through, not riders you race. Two or three are
            quicker than you, most are in your band, a few are slower. */
-        pace: 132 + (i % 7) * 9 + Math.random() * 6,
+        /* WIDEN, DO NOT LOWER. 132-186 put the whole field above a 135 km/h player and he
+           never passed anyone; 104-140 put it all below him and he drove through it. This
+           is a spread: the tail slower than a first-time player, the middle in his band,
+           the leaders clearly quicker. Median lands near 140. */
+        pace: 112 + 66 * Math.pow(i / (FIELD_N - 1), 1.2) + (Math.random() - 0.5) * 6,
         dist: 10 + i * 5 + Math.random() * 6,
         lane: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.62),
         color: FIELD_COLORS[i % FIELD_COLORS.length],
