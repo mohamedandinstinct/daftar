@@ -1,6 +1,7 @@
 /* IA — قرار الإيماءة الأفقية (سحب يمين/شمال) كدالة صافية.
    shell.js بيستخدمها، والاختبارات بتجرّبها لوحدها من غير DOM.
-   السحب من الشمال لليمين = رجوع/اقفل (زي iOS)، ومن اليمين للشمال = فاضي (متساب عمدًا). */
+   السحب من الشمال لليمين = رجوع/اقفل (زي iOS).
+   السحب من اليمين للشمال = يفتح درج الإشعارات (بدل الشد لتحت — طلب محمد 24/12). */
 (function(){
   if (globalThis.iaGestures) return;
 
@@ -25,8 +26,9 @@
       if (i.isHome) return 'none';
       return 'back';
     }
-    // من اليمين للشمال: متساب فاضي دلوقتي — المستخدم قال نشوف هنعمله إيه بعدين
-    return 'none';
+    // من اليمين للشمال = درج الإشعارات، ولو فيه حاجة مفتوحة خلاص مفيش حاجة تتعمل
+    if (i.panelOpen || i.sheetOpen || i.viewerOpen) return 'none';
+    return 'open-panel';
   }
 
   globalThis.iaGestures = { decide: decide, MIN: MIN, SLOPE: SLOPE, MAX_MS: MAX_MS };

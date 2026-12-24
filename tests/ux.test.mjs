@@ -27,11 +27,12 @@ test('إيماءة: من الشمال لليمين بيقفل الدرج ولو�
   assert.equal(swipe({ dx: 120, sheetOpen: true, panelOpen: true }), 'close-sheet');
 });
 
-test('إيماءة: من اليمين للشمال فاضي دلوقتي (مش بياخد أي قرار)', () => {
-  assert.equal(swipe({ dx: -120 }), 'none');
-  assert.equal(swipe({ dx: -120, isHome: true }), 'none');
+test('إيماءة: من اليمين للشمال بيفتح درج الإشعارات، ومش بيعمل حاجة لو حاجة مفتوحة', () => {
+  assert.equal(swipe({ dx: -120 }), 'open-panel');
+  assert.equal(swipe({ dx: -120, isHome: true }), 'open-panel');
   assert.equal(swipe({ dx: -120, panelOpen: true }), 'none');
   assert.equal(swipe({ dx: -120, sheetOpen: true }), 'none');
+  assert.equal(swipe({ dx: -120, viewerOpen: true }), 'none');
 });
 
 test('إيماءة: مش إيماءة لو قصيرة أو رأسية أو بطيئة', () => {
@@ -230,18 +231,16 @@ test('الاستيراد بيرجّع الملاحظات بنفس ترتيبها
 
 /* ---------------- السحب لتحت: لوحة الإشعارات ولا فحص ---------------- */
 
-test('سحب لتحت: مسافة صغيرة تفتح الإشعارات، والأكبر أو المسك بيعمل فحص', () => {
+test('سحب لتحت: بيعمل فحص تحديث بس، ومش بيفتح الإشعارات', () => {
   const app = read('app.js');
-  const open = Number((app.match(/var OPEN_THRESH = (\d+)/) || [])[1]);
-  const ref = Number((app.match(/var REFRESH_THRESH = (\d+)/) || [])[1]);
-  assert.ok(open > 20, 'حد الفتح مش موجود');
-  assert.ok(ref >= open * 2, 'الفرق بين الفتح والفحص صغير فممكن يتلخبطوا');
+  assert.doesNotMatch(app, /openPanelFromPull/, 'السحب لتحت لسه بيفتح لوحة الإشعارات');
   assert.match(app, /var HOLD_MS = \d+/, 'مفيش تمييز بالمدة');
   assert.match(app, /function armHold\(/, 'المسك مش بيتحسب');
+  assert.match(app, /Pull down to check for updates/, 'نص المؤشر لسه بيقول إن الشد بيفتح الإشعارات');
   const end = app.slice(app.indexOf("addEventListener('touchend'"));
-  assert.match(end.slice(0, 600), /openPanelFromPull\(\)/, 'السحب لتحت مش بيفتح لوحة الإشعارات');
+  assert.match(end.slice(0, 600), /pullRefresh\(\)/, 'السحب لتحت مش بيعمل فحص');
   assert.match(end.slice(0, 600), /wantRefresh \|\| d >= REFRESH_THRESH/, 'الفحص مش متمايز');
-  assert.match(app, /function openPanelFromPull\(\)/, 'مفيش طريق للوحة من السحب');
+  assert.doesNotMatch(end.slice(0, 600), /openPanel/, 'touchend لسه بينده فتح الدرج');
 });
 
 /* ---------------- مكان الجرس ---------------- */
