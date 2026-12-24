@@ -1,4 +1,4 @@
-// فحوصات لعبة «Road Beast»: منطق الميل والسرعة والانحناء والمدى (دوال صافية)،
+// فحوصات لعبة «Road Beast»: منطق السرعة والانحناء والمدى (دوال صافية)،
 // + فحوصات ساكنة على الصفحة والملفات. التشغيل: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,40 +16,6 @@ const js = read('game.js');
 const sw = read('sw.js');
 const version = JSON.parse(read('version.json'));
 const app = read('app.js');
-
-/* ---------------- الميل ---------------- */
-
-test('ميل: المنطقة الميتة بتسيب التوجيه صفر', () => {
-  assert.equal(C.tiltToSteer({ tilt: 0, neutral: 0 }), 0);
-  assert.equal(C.tiltToSteer({ tilt: 2, neutral: 0 }), 0, 'جوه المنطقة الميتة');
-  assert.equal(C.tiltToSteer({ tilt: -2, neutral: 0 }), 0);
-});
-
-test('ميل: بعد المنطقة الميتة التوجيه بيكبر بالتدريج', () => {
-  const mid = C.tiltToSteer({ tilt: 10, neutral: 0 });
-  assert.ok(mid > 0.2 && mid < 1, 'نص الميل مش توجيه كامل: ' + mid);
-  assert.equal(C.tiltToSteer({ tilt: 18, neutral: 0 }), 1);
-  assert.equal(C.tiltToSteer({ tilt: 60, neutral: 0 }), 1, 'أقصى من 18 still 1');
-  assert.equal(C.tiltToSteer({ tilt: -18, neutral: 0 }), -1);
-});
-
-test('ميل: «اضبط» بيخلّي الميل الحالي هو المنتصف', () => {
-  assert.equal(C.tiltToSteer({ tilt: 12, neutral: 12 }), 0);
-  assert.ok(Math.abs(C.tiltToSteer({ tilt: 22, neutral: 12 }) - 0.484) < 0.01);
-  assert.ok(Math.abs(C.tiltToSteer({ tilt: 2, neutral: 12 }) + 0.484) < 0.01, 'الميل للتاني بيبقى العكس');
-});
-
-test('ميل: الشاشة المقلوبة بتعكس الاتجاه', () => {
-  assert.equal(C.tiltToSteer({ tilt: 10, neutral: 0, invert: true }), -C.tiltToSteer({ tilt: 10, neutral: 0 }));
-});
-
-test('ميل: محور الميل بيتغيّر مع اتجاه الشاشة', () => {
-  assert.deepEqual(C.axisFor(0), { axis: 'gamma', invert: false });
-  assert.deepEqual(C.axisFor(90), { axis: 'beta', invert: false });
-  assert.deepEqual(C.axisFor(180), { axis: 'gamma', invert: true });
-  assert.deepEqual(C.axisFor(-90), { axis: 'beta', invert: true });
-  assert.deepEqual(C.axisFor(360), { axis: 'gamma', invert: false });
-});
 
 /* ---------------- السرعة والصعوبة ---------------- */
 
@@ -122,16 +88,40 @@ test('صفحة اللعبة: motocore قبل game.js', () => {
   assert.ok(html.indexOf('motocore.js') < html.indexOf('game.js'));
 });
 
-test('صفحة اللعبة: الميل بيطلب إذن من زرار، والرفض ليه كلام', () => {
-  assert.match(js, /DeviceOrientationEvent\.requestPermission/);
-  assert.match(js, /requestPermission\(\)/);
-  assert.match(js, /granted/);
-  assert.match(js, /Tilt permission is off/);
-  assert.match(html, /id="permBtn"/);
+test('صفحة اللعبة: الميل اتشال خلاص — لا حساس ولا إذن ولا كالبريت', () => {
+  assert.ok(!/deviceorientation/i.test(js), 'لسه فيه listener للميل');
+  assert.ok(!/DeviceOrientationEvent/.test(js), 'لسه بيطلب إذن الميل');
+  assert.ok(!/tilt/i.test(js), 'لسه فيه كود ميل في game.js');
+  for (const id of ['permBtn', 'btnTiltToggle', 'btnCal', 'tiltBox', 'permNote']) {
+    assert.ok(html.indexOf('id="' + id + '"') < 0, 'لسه موجود: ' + id);
+  }
+  assert.ok(!/tilt/i.test(html), 'لسه فيه كلام عن الميل في الصفحة');
+});
+
+test('صفحة اللعبة: بتفتح بالعرض، ولو الجهاز رفض فيه رسالة واضحة', () => {
+  assert.match(js, /orientation\.lock\('landscape'\)/, 'مفيش قفل اتجاه');
+  assert.match(js, /requestFullscreen/, 'القفل محتاج fullscreen');
+  assert.match(html, /id="rotHint"/, 'مفيش رسالة «لف الموبايل»');
+  assert.match(html, /Turn your phone sideways/i, 'نص الرسالة مش واضح');
+  assert.match(html, /id="rotDismiss"/, 'مفيش طريقة تلعب من غير ما تلف');
+});
+
+test('يمين الشاشة: نص علوي لكمة ونص سفلي رفسة، بنفس الحجم', () => {
+  assert.match(html, /\.rpad-punch\{flex:1 1 50%/, 'اللكمة مش نص علوي');
+  assert.match(html, /\.rpad-kick\{flex:1 1 50%/, 'الرفسة مش نص سفلي بنفس الحجم');
+  const pad = html.slice(html.indexOf('id="rpad"'), html.indexOf('</div>', html.indexOf('id="rpad"')));
+  assert.ok(pad.indexOf('id="punchBtn"') < pad.indexOf('id="kickBtn"'), 'اللكمة لازم تبقى فوق الرفسة');
+});
+
+test('الضربة بتاخد ناحيتها من الخصم، ومفيش خصم = مفيش ضربة', () => {
+  assert.match(js, /function strike\(kind\)/, 'strike لسه بتاخد ناحية ثابتة');
+  assert.ok(!/strike\('punch', 0\)/.test(js), 'لسه فيه نداء بناحية ثابتة');
+  assert.match(js, /var sd = C\.sideOf\(playerX, pick\.x\)/, 'الناحية مش من الخصم');
+  assert.match(js, /if \(!pick\) return;/, 'الضربة الفاضية لسه بتتحرك');
 });
 
 test('صفحة اللعبة: الأسهم واللكمة و«اضبط» موجودين ومساحتهم 44', () => {
-  for (const id of ['stick', 'stickKnob', 'actionPad', 'btnCal']) {
+  for (const id of ['stick', 'stickKnob', 'actionPad']) {
     assert.match(html, new RegExp('id="' + id + '"'), 'ناقص: ' + id);
   }
   for (const act of ['punch-l', 'punch-r', 'kick-l', 'kick-r']) {
@@ -315,18 +305,3 @@ test('جهة اللكمة: شمال ويمين وفوقه بالظبط', () => {
   assert.equal(C.sideOf(0, 0.005), 0);
 });
 
-test('الميل شغال = الأسهم بتختفي، ومقفول = بتظهر، والخيار جوه الكالبريت', () => {
-  assert.match(html, /id="btnTiltToggle"/);
-  assert.match(html, /class="actionpad" id="actionPad"/);
-  assert.match(js, /var useTilt = tiltEnabled && tiltOn;/);
-  assert.match(js, /if \(!useTilt\) touchSteer = 0;/);
-  assert.match(js, /TILT_ON_KEY/);
-  assert.match(js, /if \(!tiltEnabled\) return;/, 'الميل المقفول لسه بيحرّك الدراجة');
-  assert.match(js, /if \(tiltEnabled && !tiltOn\) askTilt\(\);/, 'مفيش طريقة ترجّع الميل لو قفله');
-});
-
-test('ثلاث حالات للميل بلابل واضحة', () => {
-  assert.match(js, /!tiltEnabled \? 'Tilt: off'/, 'حالة الميل المقفول مش واضحة');
-  assert.match(js, /tiltOn \? 'Tilt: on' : 'Tilt: tap to allow'/, 'حالة «مفتوح بس الإذن ناقص» مش متسمّية');
-  assert.match(js, /btnCal\.hidden = false/, 'الكالبريت مش ظاهر لما الميل شغال');
-});
