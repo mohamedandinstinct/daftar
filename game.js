@@ -96,6 +96,7 @@
   var TRACK_M = 6000;
   var raceT = 0, countdownT = 0;
   var placeTrend = '', placeMark = 0, placeMarkT = 0;   // live place readout: trend since last mark
+  var finalPlace = 0;                                    // frozen at the moment you cross the line
   /* THE FIELD. Fourteen riders with their own pace and their own progress, so place means
      something. Each one is a real distance on the course, not a decoration near the camera. */
   var FIELD_N = 14, FIELD = [];
@@ -686,7 +687,7 @@
     if (force || hudCache.score !== score) { scoreEl.textContent = score; hudCache.score = score; }
     var sp = Math.round(speedKmh);
     if (force || hudCache.speed !== sp) { speedEl.textContent = sp; hudCache.speed = sp; }
-    var pl = FIELD.length ? placeOf() + '/' + (FIELD.length + 1) : '-';
+    var pl = FIELD.length ? ((finalPlace && (state === 'finish' || state === 'over')) ? finalPlace : placeOf()) + '/' + (FIELD.length + 1) : '-';
     if (force || hudCache.place !== pl) { if (placeEl) placeEl.textContent = pl; hudCache.place = pl; }
     if (force || hudCache.trend !== placeTrend) {
       if (placeArrowEl) placeArrowEl.textContent = placeTrend;
@@ -821,7 +822,16 @@
        objects, the rest are just a distance on the course */
     for (var fi = 0; fi < FIELD.length; fi++) {
       var fr = FIELD[fi];
+      if (fr.finishT !== null) {
+        if (fr.obj) { var fk = objects.indexOf(fr.obj); if (fk >= 0) objects.splice(fk, 1); fr.obj = null; }
+        continue;                                   // finished: off the road, not to be passed
+      }
       fr.dist += (fr.pace / 3.6) * dt;
+      if (fr.dist >= TRACK_M) {
+        fr.finishT = raceT - (fr.dist - TRACK_M) / (fr.pace / 3.6);
+        if (fr.obj) { var fk2 = objects.indexOf(fr.obj); if (fk2 >= 0) objects.splice(fk2, 1); fr.obj = null; }
+        continue;
+      }
       var fdz = fr.dist - distance;
       if (fdz > -30 && fdz < 200) {
         if (!fr.obj) {
@@ -1082,13 +1092,22 @@
     window.iaGameNoGestures = false;
     setPunch(false);
     paintHud(true);
+    /* the place you crossed on, frozen here: it must not keep moving after you stop */
+    finalPlace = placeOf();
     var mm = Math.floor(raceT / 60), ss = raceT - mm * 60;
     var tstr = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(1);
+    /* who beat you, and by how much: a field that finished behind you has to mean something */
+    var aheadT = null;
+    for (var ai = 0; ai < FIELD.length; ai++) {
+      var ar = FIELD[ai];
+      if (ar.finishT !== null && (aheadT === null || ar.finishT > aheadT)) aheadT = ar.finishT;
+    }
+    var gap = (aheadT !== null && finalPlace > 1) ? ((raceT - aheadT).toFixed(1) + ' s behind ' + ordinal(finalPlace - 1)) : 'clear of the field';
     showOverlay({
       title: 'Finish',
-      text: 'You finished ' + ordinal(placeOf()) + ' of ' + (FIELD.length + 1) + ' on the ' + (TRACK_M / 1000) + ' km course.',
+      text: 'You finished ' + ordinal(finalPlace) + ' of ' + (FIELD.length + 1) + ' on the ' + (TRACK_M / 1000) + ' km course.',
       score: tstr,
-      sub: 'Race time  |  ' + Math.round(distance) + ' m  |  ' + koText(knockouts),
+      sub: 'Race time  |  ' + gap + '  |  ' + koText(knockouts),
       btn: 'Race again',
       act: 'start'
     });
@@ -1106,13 +1125,18 @@
         dist: 10 + i * 5 + Math.random() * 6,
         lane: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.62),
         color: FIELD_COLORS[i % FIELD_COLORS.length],
-        obj: null
+        obj: null, finishT: null
       });
     }
   }
   function placeOf() {
     var p = 1;
-    for (var i = 0; i < FIELD.length; i++) if (FIELD[i].dist > distance) p++;
+    for (var i = 0; i < FIELD.length; i++) {
+      var f = FIELD[i];
+      /* ahead means: already finished before you, or still on the road in front of you */
+      if (f.finishT !== null) { if (f.finishT < raceT) p++; }
+      else if (f.dist > distance) p++;
+    }
     return p;
   }
   function ordinal(n) {
@@ -1157,7 +1181,7 @@
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     buildField();
-    placeTrend = ''; placeMark = placeOf(); placeMarkT = 0;
+    placeTrend = ''; placeMark = placeOf(); placeMarkT = 0; finalPlace = 0;
     nextSpawnAt = 26;
     punchT = 0; punchCd = 0; shake = 0; flash = 0;
     state = 'countdown';
@@ -1675,7 +1699,8 @@
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps, knockouts: knockouts,
         gas: Number(gasAmt.toFixed(2)), brake: Number(brakeAmt.toFixed(2)), lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
-        playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2)), place: placeOf(), field: FIELD.length,
+        playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2)), place: finalPlace || placeOf(), field: FIELD.length,
+      finished: FIELD.filter(function (f) { return f.finishT !== null; }).length,
         pushVel: Number(pushVel.toFixed(2)), wobble: Number(wobble.toFixed(2)), stagger: Number(staggerT.toFixed(2)),
         bonus: bonus, crashSpeed: Math.round(crashSpeed),
         objs: objects.map(function (o) { return { k: o.kind, dz: Math.round(o.z - distance), x: Number(o.x.toFixed(2)), st: o.state }; })
