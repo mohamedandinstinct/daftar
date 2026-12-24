@@ -25,11 +25,12 @@ function initGL(canvas, bridge) {
   return true;
 }
 
-function resizeGL(w, h) {
+function resizeGL(w, h, dpr) {
   if (!cv) return;
-  W = Math.max(240, Math.round(w)); H = Math.max(200, Math.round(h));
+  dpr = dpr || 1;
+  W = Math.max(240, Math.round(w * dpr)); H = Math.max(200, Math.round(h * dpr));
   cv.width = W; cv.height = H;
-  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.style.width = Math.round(w) + 'px'; cv.style.height = Math.round(h) + 'px';
 }
 
 const CFG = {
@@ -170,7 +171,10 @@ void main() {
   vec4 vp = uView * wp;
   float d = max(0.08, -vp.z);
   // false perspective: EA's non-linear 1/z. Distant things crawl, near things whip.
-  float w = d * pow(max(d, 0.001) / uWarpD, uWarpK);
+  // the warp compresses distance; applied below uWarpD it magnified everything near
+  // the camera, which is why a rival a few metres ahead drew larger than the player.
+  // It now only bends the frame beyond the warp distance, where the reference wants it.
+  float w = d * pow(max(d, uWarpD) / uWarpD, uWarpK);
   vec2 ndc = vec2(vp.x / uAspect, vp.y) * uFocal / w + vec2(0.0, uShiftY);
   float zndc = (uFar + uNear) / (uFar - uNear) - (2.0 * uFar * uNear) / ((uFar - uNear) * d);
   gl_Position = vec4(ndc * d, zndc * d, d);
@@ -1393,7 +1397,7 @@ function drawPlayerSprite() {
    that lives in boot() and runs on the first init. The public object below is stable
    from load: call init(canvas, bridge, w, h), then frame(state) once per frame. */
 __api = {
-  resize: function (w, h) { resizeGL(w, h); },
+  resize: function (w, h, dpr) { resizeGL(w, h, dpr); },
   frame: function (st) {
     if (st) {
       FR.dist = st.dist; FR.playerX = st.playerX; FR.speed = st.speed;
@@ -1412,14 +1416,14 @@ __api = {
 window.RRGL = {
   active: false,
   err: ERR,
-  init: function (canvas, bridge, w, h) {
+  init: function (canvas, bridge, w, h, dpr) {
     if (!initGL(canvas, bridge)) return false;
-    resizeGL(w, h);
+    resizeGL(w, h, dpr);
     if (!__api) boot();
     window.RRGL.active = true;
     return true;
   },
-  resize: function (w, h) { if (__api) __api.resize(w, h); },
+  resize: function (w, h, dpr) { if (__api) __api.resize(w, h, dpr); },
   frame: function (st) { if (window.RRGL.active && __api) __api.frame(st); },
   stats: function () { return __api ? __api.stats() : { err: ERR }; },
   isGL2: function () { return IS_GL2; },

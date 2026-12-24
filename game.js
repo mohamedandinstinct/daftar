@@ -1064,12 +1064,21 @@
     if (glLocked) return false;
     if (a && a.manifest && (a.loaded || 0) >= 40) { glReady = true; return true; }
     if (a && a.failed && a.failed.length >= 6) { glLocked = true; return false; }
-    if (state === 'playing' || state === 'crash') {
-      if (!glPlayT0) glPlayT0 = now;
-      if ((now - glPlayT0) > 6000) { glLocked = true; return false; }
-    }
+    if (state === 'playing' || state === 'crash') { glLocked = true; return false; }
     return false;
   }
+
+  /* قبل اللعب مافيش لوب بيرسم: بنعدّي مرة واحدة أول ما الأرت يخلص عشان
+     شاشة ما قبل البدء تبقى بالمرسام الجديد، والكارت فوقيها زي ما هو. */
+  var glPoll = setInterval(function () {
+    if (!window.RRGL || !RRGL.active) return;
+    if (glReady || glLocked) { clearInterval(glPoll); return; }
+    var a = RRGL.stats().assets;
+    if (a && a.manifest && (a.loaded || 0) >= 40) {
+      glReady = true; clearInterval(glPoll);
+      if (state !== 'playing' && state !== 'crash') draw();
+    }
+  }, 250);
 
   function draw(dt) {
     buildRoad();
