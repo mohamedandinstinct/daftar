@@ -217,7 +217,7 @@ precision highp float;
 in vec3 vNor; in vec2 vUV; in vec3 vCol; in vec3 vWorld; in float vDist;
 uniform sampler2D uTex; uniform vec3 uLight; uniform vec3 uEye;
 uniform vec3 uFogCol; uniform float uFogNear; uniform float uFogFar;
-uniform float uAlphaTest, uSpec, uUnlit; uniform vec3 uTint;
+uniform float uAlphaTest, uSpec, uUnlit; uniform float uRaw; uniform vec3 uTint;
 out vec4 outCol;
 void main() {
   vec4 t = texture(uTex, vUV);
@@ -239,6 +239,13 @@ void main() {
   col = max(col, vec3(0.0706, 0.0627, 0.0667));
   float f = clamp((vDist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
   float a = mix(1.0, t.a, step(0.5, uUnlit));
+  if (uRaw > 0.5) {
+    /* terrain: the render tracks the source. One gentle directional term for form,
+       no ambient floor, no contrast stretch, no floor clamp (طلب محمد) */
+    float dir = (dot(normalize(vNor), normalize(uLight)) - 0.5) * 0.06;
+    outCol = vec4(mix(clamp(base * (1.0 + dir), 0.0, 1.0), uFogCol, f), a);
+    return;
+  }
   outCol = vec4(mix(col, uFogCol, f), a);
 }`;
 /* upscale pass: one textured quad, NEAREST, no filtering, no fog, no lighting */
@@ -293,7 +300,7 @@ const A = {};
 ['aPos', 'aNor', 'aUV', 'aCol'].forEach((k) => (A[k] = gl.getAttribLocation(prog, k)));
 const U = {};
 ['uView', 'uModel', 'uNrm', 'uFocal', 'uWarpK', 'uWarpD', 'uNear', 'uFar', 'uAspect', 'uShiftY', 'uScreen', 'uTex',
- 'uLight', 'uEye', 'uFogCol', 'uFogNear', 'uFogFar', 'uAlphaTest', 'uSpec', 'uTint', 'uUnlit']
+ 'uLight', 'uEye', 'uFogCol', 'uFogNear', 'uFogFar', 'uAlphaTest', 'uSpec', 'uTint', 'uUnlit', 'uRaw']
   .forEach((k) => (U[k] = gl.getUniformLocation(prog, k)));
 
 /* ---------------------------------------------------------- mesh builder */
@@ -344,6 +351,7 @@ function draw(mesh, tex, model, opts) {
   gl.uniformMatrix4fv(U.uModel, false, model);
   gl.uniformMatrix3fv(U.uNrm, false, normalMat(model));
   gl.uniform1f(U.uAlphaTest, opts.alphaTest || 0);
+  gl.uniform1f(U.uRaw, opts.raw ? 1 : 0);
   gl.uniform1f(U.uSpec, opts.spec || 0);
   gl.uniform1f(U.uUnlit, opts.unlit || 0);
   gl.uniform3fv(U.uTint, opts.tint || [1, 1, 1]);
@@ -1150,8 +1158,15 @@ function renderFrame() {
      back on v138 when this file was rebuilt from a stale copy. Never bind these two
      separately again: change vergeTile and both sides move together. */
   const vergeTile = S.coast ? (embankTex || groundTex) : concreteTex;
-  draw(leftVergeMeshDyn, vergeTile, I, { spec: 0.0 });
-  draw(vergeMeshDyn, vergeTile, I, { spec: 0.0 });
+  /* ONE tint to put the shoulder at 78.7 so the wall-to-shoulder step is retail's 3.3.
+     The whole terrain then sits a uniform ~3.6 under retail, which is one exposure decision
+     rather than two surfaces pulling apart (طلب محمد) */
+  const VERGE_TINT = [1.026, 1.026, 1.026];
+  /* shoulder tracks its texture the way the terrain does: unlit path, one gentle
+     directional term, no ambient floor, no contrast stretch, no floor clamp. A 81.4
+     texture lands near 81.4 instead of being graded up to 86 (طلب محمد) */
+  draw(leftVergeMeshDyn, vergeTile, I, { spec: 0.0, raw: 1, tint: VERGE_TINT });
+  draw(vergeMeshDyn, vergeTile, I, { spec: 0.0, raw: 1, tint: VERGE_TINT });
   draw(roadMeshDyn, roadTex, I, { spec: 0.30 });
   /* the finish line: a checkered band across the road at the course end, drawn only when
      it is close enough to be seen. Value only - white and near-black, no new art. */
@@ -1209,10 +1224,10 @@ function renderFrame() {
         [[ua, 0], [ua, 1], [ub, 1], [ub, 0]], [0.55, 0.55, 0.60]);
       capM.quad([a.x + wx0 - 0.05, wyTop, a.z], [a.x + wx1 + 0.05, wyTop, a.z],
                 [b.x + wx1 + 0.05, wyTop, b.z], [b.x + wx0 - 0.05, wyTop, b.z], [0, 1, 0],
-        [[ua, 0.0], [ua, 0.09], [ub, 0.09], [ub, 0.0]], [0.80, 0.80, 0.82]);
+        [[ua, 0.0], [ua, 0.09], [ub, 0.09], [ub, 0.0]], [1.0, 1.0, 1.0]);
       capM.quad([a.x + wx0 - 0.42, 0.012, a.z], [a.x + wx0, 0.012, a.z],
                 [b.x + wx0, 0.012, b.z], [b.x + wx0 - 0.42, 0.012, b.z], [0, 1, 0],
-        [[0, 0], [1, 0], [1, 1], [0, 1]], [0.42, 0.42, 0.45]);
+        [[0, 0], [1, 0], [1, 1], [0, 1]], [1.0, 1.0, 1.0]);
     }
     // irregular cliff: three bands stepping back as they rise, uneven crest,
     // lit cap along the top edge so the skyline reads.
@@ -1233,7 +1248,10 @@ function renderFrame() {
       const a = nodes[i], b = nodes[i + 1];
       if (i === 0) uAcc = 0;
       const fi = faceOf(i);
-      const uStep = 0.27 * (0.86 + 0.28 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.53)));
+      /* one use across the whole wall, DERIVED not halved: the varying step sums to
+       0.86..1.14 x base per segment, so base = 1 / sum(0.86 + 0.28|sin cos|) over the
+       32 segments = 0.032129. At the old 0.135 the sum was 4.06, i.e. FOUR uses, not two. */
+      const uStep = 0.064258 * (0.86 + 0.28 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.53)));
       const va = -uAcc, vb = -(uAcc + uStep);
       uAcc += uStep;                                 // varying step: the 12 m period stops reading
       const ha = ch(i), hb = ch(i + 1);
@@ -1248,29 +1266,29 @@ function renderFrame() {
           [xa - o0 + jit, a.y - 0.4 + ha * t0, a.z], [xa - o1 + jit, a.y - 0.4 + ha * t1, a.z],
           [xb - o1 + jit, b.y - 0.4 + hb * t1, b.z], [xb - o0 + jit, b.y - 0.4 + hb * t0, b.z], [1, 0.1, 0],
           [[uL, v0], [uL, v1], [uR, v1], [uR, v0]],
-          bi === 0 ? [0.66, 0.66, 0.68] : bi === 1 ? [0.80, 0.80, 0.82] : [0.93, 0.93, 0.95]);
+          bi === 0 ? [1.0, 1.0, 1.0] : bi === 1 ? [1.0, 1.0, 1.0] : [1.0, 1.0, 1.0]);
       });
       cliffMeshes[fi].quad(
         [xa, a.y - 0.42, a.z], [xa, a.y - 0.42 + ha * 0.16, a.z],
         [xb, b.y - 0.42 + hb * 0.16, b.z], [xb, b.y - 0.42, b.z], [1, 0.1, 0],
-        [[va, 0], [va, 0.2], [vb, 0.2], [vb, 0]], [0.34, 0.34, 0.36]);
+        [[va, 0], [va, 0.2], [vb, 0.2], [vb, 0]], [1.0, 1.0, 1.0]);
       // broken rock lip along the top edge so the skyline is not a clean ramp
       const ex1 = 1.4 + 2.6 * Math.abs(Math.sin(i * 0.7)) + 1.1 * Math.abs(Math.sin(i * 2.3));
       const ex2 = 1.4 + 2.6 * Math.abs(Math.sin((i + 1) * 0.7)) + 1.1 * Math.abs(Math.sin((i + 1) * 2.3));
       crest.quad(
         [xa - 5.4, a.y - 0.4 + ha, a.z], [xa - 5.9, a.y - 0.4 + ha + ex1, a.z],
         [xb - 5.9, b.y - 0.4 + hb + ex2, b.z], [xb - 5.4, b.y - 0.4 + hb, b.z], [1, 0.2, 0],
-        [[va, 0], [va, ex1 / 12], [vb, ex2 / 12], [vb, 0]], [0.94, 0.94, 0.96]);
+        [[va, 0], [va, ex1 / 12], [vb, ex2 / 12], [vb, 0]], [1.0, 1.0, 1.0]);
       crest.quad(
         [xa - 5.4, a.y - 0.4 + ha, a.z], [xa - 8.0, a.y - 0.1 + ha + 0.9, a.z],
         [xb - 8.0, b.y - 0.1 + hb + 0.9, b.z], [xb - 5.4, b.y - 0.4 + hb, b.z], [0, 1, 0.4],
-        [[va, 0], [va, 0.6], [vb, 0.6], [vb, 0]], [0.52, 0.52, 0.54]);
+        [[va, 0], [va, 0.6], [vb, 0.6], [vb, 0]], [1.0, 1.0, 1.0]);
     }
     gl.uniformMatrix4fv(U.uModel, false, I);
     gl.uniformMatrix3fv(U.uNrm, false, normalMat(I));
     cliffMeshes.forEach((m, k) => {
       if (!m.v.length) return;
-      draw(m.upload(), ROCK_FACES[k] ? ROCK_FACES[k].art.tex : rockTex, I, {});
+      draw(m.upload(), ROCK_FACES[k] ? ROCK_FACES[k].art.tex : rockTex, I, { raw: 1 });
     });
     // scrub along the crest so the skyline is broken, not a straight edge
     for (let i = 3; i < nodes.length - 2; i += 5) {
