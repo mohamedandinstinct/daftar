@@ -296,9 +296,9 @@
     return sd === 0 || s === 0 || s === sd;
   }
 
-  /* الرفس: مدى أقصر من اللكمة */
+  /* الرفس: نفس مدى اللكمة بالظبط — الفرق الوحيد بينهم هو الزقة */
   function inKickReach(playerX, objX, dz) {
-    return Math.abs(num(objX) - num(playerX)) < 0.5 && num(dz) > -1.5 && num(dz) < 3.6;
+    return Math.abs(num(objX) - num(playerX)) < 0.55 && num(dz) > -2.5 && num(dz) < 7;
   }
 
   root.iaMotoCore = {
