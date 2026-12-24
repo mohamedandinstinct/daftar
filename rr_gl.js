@@ -946,7 +946,18 @@ function buildRoad(dist, playerX) {
   roadMeshDyn.tris = m.v.length / 33;
   // paint as real road-space quads: no texture magnification, no stair-stepping
   const pm = new Mesh();
-  const bands = [[0, 0.16, [0.92, 0.78, 0.20]], [-half + 0.55, 0.13, [0.90, 0.90, 0.86]], [half - 0.55, 0.13, [0.90, 0.90, 0.86]]];
+  /* paint colours are SOURCE values: the shader grades every lit surface on the way
+     out. Measured on this mesh, render = 1.583 x source - 52.8 (the road texture's
+     grade is steeper at 1.70 / -57.5 because it carries spec 0.30 and paint carries
+     none), so these are the retail targets 213,180,70 and 209,201,205 inverted back
+     through the paint's own grade, not the targets themselves. */
+  const GOLD = [168 / 255, 147 / 255, 78 / 255];      // renders 213,180,70
+  const EDGE = [165 / 255, 160 / 255, 163 / 255];     // renders 209,201,205
+  /* centre: two stripes, each 0.19 m (2.1% of the 9.2 m road), centres at +/-0.21 m
+     so the gap between them is 0.23 m (2.5%); pair footprint 0.61 m = 3.6x the old
+     single 0.16 m line. edges: 0.30 m (3.2%), outer edge kept on the road edge and the growth taken inward. */
+  const bands = [[-0.21, 0.19, GOLD], [0.21, 0.19, GOLD],
+    [-half + 0.635, 0.30, EDGE], [half - 0.635, 0.30, EDGE]];
   for (let i = 0; i < N - 1; i++) {
     const a = nodes[i], b = nodes[i + 1];
     bands.forEach((bd) => {
