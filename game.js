@@ -1112,15 +1112,7 @@
       } else lock();
     } catch (e) { lock(); }
   }
-  if (rotHint) {
-    var rotBtn = document.getElementById('rotDismiss');
-    if (rotBtn) rotBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      rotDismissed = true;
-      paintRotHint();
-      toast('Landscape fills the screen - turn the phone any time', 2200);
-    });
-  }
+  /* portrait is refused outright: there is no dismiss path any more */
   try {
     if (screen && screen.orientation && screen.orientation.lock) {
       var lp = screen.orientation.lock('landscape');
