@@ -125,7 +125,7 @@ var OFFLINE_HTML = ' '
  + ' This page is not stored on your phone. Check your connection and try again. '
  + ' Open the app ';
 
-var CACHE = 'daftar-v158';
+var CACHE = 'daftar-v159';
 var ASSETS = [
  './',
  'index.html',
@@ -220,4 +220,5 @@ self.addEventListener('fetch', function(e){
  })
  );
 });
+
 

@@ -1821,17 +1821,17 @@
   /* اللمس: ضغطة صغيرة = لكمة على ناحية الإيد، وسحب لتحت = وقفة فورية */
   var tap = null;
   stage.addEventListener('pointerdown', function (e) {
-    if (e.target && e.target.closest && e.target.closest('button')) return;
+    /* الضغط على العصاية أو الباد مش لكمة: أول ضغطة على العصاية كانت بترمي لكمة (طلب محمد) */
+    if (e.target && e.target.closest && e.target.closest('button, #stick, #apad, .stick')) return;
     if (state === 'ready' || state === 'over') { tryLandscape(); startRun(); return; }
     tap = { x: e.clientX, y: e.clientY, t: Date.now() };
   });
+  /* السحب لتحت مكانش بيوقف اللعب: الفرامل هي نفس الحركة على العصاية، فكان بيوقّفه
+     وهو بيفرمل. الوقفة بقت من زرار Pause بس (طلب محمد) */
   stage.addEventListener('pointermove', function (e) {
     if (!tap) return;
     var dy = e.clientY - tap.y, dx = e.clientX - tap.x;
-    if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.6 && Date.now() - tap.t < 800) {
-      tap = null;
-      if (state === 'playing' || state === 'crash') { pause(); toast('Paused - swipe right to leave', 1800); }
-    }
+    if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.6) tap = null;   // سحب لتحت = مش لكمة، ومش وقفة
   });
   stage.addEventListener('pointerup', function (e) {
     if (!tap) return;
@@ -1859,7 +1859,7 @@
   window.addEventListener('pageshow', function () { paintRotHint(); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) paintRotHint();
-    if (document.hidden && state === 'playing') pause();
+    if (document.hidden && state === 'playing') { pause(); toast('Paused - you left the game', 1800); }
   });
 
   /* إيماءات التطبيق (سحب Right/Left) بتقف وقت اللعب: الأسهم هي التحكم */
