@@ -137,7 +137,10 @@
        have. 0.30 put a rider from the centre to the edge in 4.2 s at 128 km/h, which
        ends the normal "hold gas and watch traffic" line on the wall. 0.20 targets
        about 6.3 s there - the road still demands steering, it just is not a trap. */
-    return num(curve) * v * v * 0.25 * g;
+    /* linear in speed, not squared: a curve pulls you off line in proportion to the
+       road you cover, and covering road is proportional to speed. Squared made one
+       constant unusable at both ends (4.2 s at 128, 1.4 s at 200). */
+    return num(curve) * v * 0.32 * g;
   }
 
   /* الاصطدام: فقد السرعة والارتداد */
