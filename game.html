@@ -113,11 +113,12 @@
     width:112px; height:112px; border-radius:50%; z-index:9; touch-action:none;
     border:2px solid rgba(226,190,96,.55);
     background:
-      /* تلات تلتات متساوية: لكمة 90-210، رفسة 210-330، باكهاند 330-90 */
-      conic-gradient(from 210deg,
-        rgba(226,190,96,.30) 0deg 117deg,
+      /* تلات تلتات متساوية على الحدود 0/120/240: باكهاند 0-120، رفسة 120-240، لكمة 240-360
+         والفتحة على كل حد بالظبط، والوتد اللي تحت كل لابل هو اللي بيضرب */
+      conic-gradient(from 0deg,
+        rgba(226,190,96,.10) 0deg 117deg,
         rgba(0,0,0,0) 117deg 123deg,
-        rgba(226,190,96,.10) 123deg 237deg,
+        rgba(226,190,96,.30) 123deg 237deg,
         rgba(0,0,0,0) 237deg 243deg,
         rgba(226,190,96,.30) 243deg 357deg,
         rgba(0,0,0,0) 357deg 360deg),
@@ -134,8 +135,8 @@
   }
   .apad .albl{
     position:absolute; transform:translate(-50%,-50%);
-    font:800 8.5px/1 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;
-    letter-spacing:.06em; color:#f6e8bd; opacity:.92; pointer-events:none;
+    font:800 11px/1 -apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro",Tahoma,Arial,sans-serif;
+    letter-spacing:.02em; color:#f6e8bd; opacity:.92; pointer-events:none;
   }
   .apad .ap-punch{left:24%; top:24%}
   .apad .ap-kick{left:50%; top:88%}

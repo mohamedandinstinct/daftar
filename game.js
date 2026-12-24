@@ -1736,11 +1736,13 @@
   function apadSectorOf(dx, dy) {
     var d = Math.sqrt(dx * dx + dy * dy);
     if (d < APAD_DEAD) return '';
-    var a = Math.atan2(dy, dx) * 180 / Math.PI;
+    /* screen dy is positive DOWNWARD, so the angle has to be taken with -dy or the
+       sectors land upside down: the label under KICK fired a punch (طلب محمد) */
+    var a = Math.atan2(-dy, dx) * 180 / Math.PI;
     if (a < 0) a += 360;
-    if (a >= 90 && a < 210) return 'punch';      /* فوق شمال */
-    if (a >= 210 && a < 330) return 'kick';      /* تحت */
-    return 'back';                               /* فوق يمين */
+    if (a >= 90 && a < 210) return 'punch';      /* فوق شمال - up through left */
+    if (a >= 210 && a < 330) return 'kick';      /* تحت - left through down */
+    return 'back';                               /* فوق يمين - up through right */
   }
   function apadStopRepeat() { if (apadHoldT) { clearInterval(apadHoldT); apadHoldT = 0; } }
   function apadFire(sec) {
