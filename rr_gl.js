@@ -780,6 +780,7 @@ const ART_MANIFESTS = [
   { dir: 'art/palm_v9/',   file: 'manifest_palm_v9.json' },
   { dir: 'art/tree_v9/',   file: 'manifest_tree_v9.json' },
   { dir: 'art/rock_v4/',   file: 'manifest_rock_v4.json' },
+  { dir: 'art/rock_v16/',  file: 'manifest_rock_v16.json' },
   { dir: 'art/seawall3/',  file: 'manifest_seawall_v3.json' },
   { dir: 'art/props_v9/',  file: 'manifest_props_v9.json' },
 ];
@@ -803,6 +804,9 @@ function applyEntry(entry, base, img) {
     art.tex = uploadCanvas(img, { mip: false });
   }
   if (kind === 'surface' && entry.name === 'cliff_face') {
+    /* a solo face replaces the set instead of joining it: v16 is one seamless tile and
+       the three tan faces it supersedes must not alternate with it */
+    if (entry.solo) ROCK_FACES.length = 0;
     ROCK_FACES.push({ file: entry.file, art });
     ASSET_STATE.names.push('cliff_' + ((entry.file.match(/_([abc])_/) || [0, '?'])[1]));
     return;
