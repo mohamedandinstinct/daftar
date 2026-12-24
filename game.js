@@ -86,7 +86,7 @@
   var CAM_BACK = 2.6;         // الكاميرا ورا الدراجة بكام متر
   var BIKE_M = 1.8;          // طول الدراجة والراكب بالمتر
   var CURVE_K = 0.0072;       // قوة انحناء الطريق
-  var WALL_X = 1.0;           // bank edge: contact starts here
+  var WALL_X = 1.0, wallCd = 0;           // bank edge: contact starts here
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
   var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
@@ -100,7 +100,7 @@
   var skyGrad = null, groundGrad = null, vignette = null;
   var state = 'ready';          // ready | playing | crash | over | paused
   var distance = 0, speedKmh = 0, targetKmh = C.START_KMH;
-  var playerX = 0, steer = 0, touchSteer = 0;
+  var playerX = 0.45, steer = 0, touchSteer = 0;
   var hearts = 3, knockouts = 0, score = 0, best = 0;
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
@@ -746,15 +746,29 @@
     playerX -= C.curvePush(C.curveAt(distance), speedKmh, off ? 0.4 : 1) * dt * 0.9 * (brakeOn ? 0.4 : 1);
     /* the wall does not just push you back: it straightens you, costs speed,
        and a head-on hit stops you dead. (retail ClampRacerToTrackBounds) */
-    var wallHit = 0;
+    /* the wall pushes you off, it does not hold you: back inside the edge with an
+       inward shove, and the speed cost lands once per contact rather than every tick */
     if (playerX < -WALL_X || playerX > WALL_X) {
       var side = playerX < 0 ? -1 : 1;
       var overshoot = Math.abs(playerX) - WALL_X;
-      playerX = side * WALL_X;
-      lean = 0; leanVel = 0; steer = 0;
-      pushVel *= -0.39;
-      wallHit = overshoot > 0.05 ? 2 : 1;
+      playerX = side * (WALL_X - 0.03);
+      lean *= 0.25; leanVel = 0;
+      pushVel = -side * (1.15 + Math.min(1.6, overshoot * 10));
+      if (wallCd <= 0) {
+        var hard = overshoot > 0.08 && speedKmh >= 25;
+        wallCd = hard ? 0.75 : 0.3;
+        if (hard) { speedKmh = 0; flash = Math.max(flash, 0.4); }
+        else { speedKmh *= 0.72; }
+        shake = Math.max(shake, hard ? 0.3 : 0.12);
+        for (var wq = 0; wq < 7; wq++) {
+          spawnPart(cx + playerX * W * 0.10, H - 44 - Math.random() * 34,
+            (Math.random() - 0.5) * 70, -40 - Math.random() * 70, 0.42,
+            Math.random() < 0.5 ? 'rgba(214,196,158,.85)' : 'rgba(255,222,130,.9)',
+            2 + Math.random() * 3, 130);
+        }
+      }
     }
+    wallCd = Math.max(0, wallCd - dt);
     playerX = C.clamp(playerX, -MAX_X, MAX_X);
 
     grade = C.gradeAt(distance);
@@ -766,13 +780,7 @@
     });
     susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
-    if (wallHit === 2 && speedKmh >= 25) {
-      speedKmh = 0;
-      flash = Math.max(flash, 0.35); shake = Math.max(shake, 0.25);
-    } else {
-      if (wallHit) speedKmh *= wallHit === 2 ? 0.45 : 0.82;
-      distance += (speedKmh / 3.6) * dt;
-    }
+    distance += (speedKmh / 3.6) * dt;
     recalcScore();
 
     if (off && Math.random() < 0.55) {
@@ -1007,7 +1015,7 @@
     distance = 0;
     speedKmh = C.START_KMH * 0.55;
     targetKmh = C.START_KMH;
-    playerX = 0; steer = 0; touchSteer = 0;
+    playerX = 0.45; steer = 0; touchSteer = 0;
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
     nextSpawnAt = 26;
