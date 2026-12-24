@@ -92,6 +92,11 @@
      course data we do not hold). 6 km at 120-180 km/h is a race, not a lap. */
   var TRACK_M = 6000;
   var raceT = 0, countdownT = 0;
+  /* THE FIELD. Fourteen riders with their own pace and their own progress, so place means
+     something. Each one is a real distance on the course, not a decoration near the camera. */
+  var FIELD_N = 14, FIELD = [];
+  var FIELD_COLORS = ['#a8503c', '#5a3a9a', '#c05a86', '#2f6f5a', '#8a6a2e', '#3d4f7a', '#7a3a3a'];
+  var FIELD_NAMES = ['Viper', 'Ash', 'Duke', 'Rook', 'Sly', 'Mako', 'Bex', 'Kane', 'Nyx', 'Otto', 'Rex', 'Tess', 'Wade', 'Zed'];
   var MAX_X = 1.35;           // أقصى مسافة عن نص الطريق (١ = حدود الطريق)
   var STEER_RATE = 1.05;      // وحدة/ثانية عند توجيه كامل (أثقل من الأول زي الريفرنس)
   var DRIFT = 0.18;           // الطريق بيزقّك لبره في اللفة
@@ -700,7 +705,7 @@
     return n;
   }
   function spawn(diff) {
-    if (rivalCount() < 3 && C.nextKind(diff, Math.random()) === 'rival') {
+    if (!FIELD.length && rivalCount() < 3 && C.nextKind(diff, Math.random()) === 'rival') {
       var side = Math.random() < 0.5 ? -1 : 1;
       var lane = C.clamp(playerX + side * (0.45 + Math.random() * 0.4), -0.9, 0.9);
       objects.push({
@@ -802,6 +807,27 @@
 
     distance += (speedKmh / 3.6) * dt;
     recalcScore();
+    /* the field advances on its own pace; only riders near the camera exist as render
+       objects, the rest are just a distance on the course */
+    for (var fi = 0; fi < FIELD.length; fi++) {
+      var fr = FIELD[fi];
+      fr.dist += (fr.pace / 3.6) * dt;
+      var fdz = fr.dist - distance;
+      if (fdz > -30 && fdz < 200) {
+        if (!fr.obj) {
+          fr.obj = { kind: 'rival', z: fr.dist, x: fr.lane, kmh: fr.pace,
+            side: fr.lane < 0 ? -1 : 1, color: fr.color, helmet: '#c9c2b2',
+            state: 'ride', seed: fi, hitT: 0, hitDir: fr.lane < 0 ? -1 : 1, atkCd: 2 + fi * 0.1 };
+          objects.push(fr.obj);
+        } else {
+          fr.obj.z = fr.dist; fr.obj.kmh = fr.pace;
+        }
+      } else if (fr.obj) {
+        var oi = objects.indexOf(fr.obj);
+        if (oi >= 0) objects.splice(oi, 1);
+        fr.obj = null;
+      }
+    }
     if (distance >= TRACK_M) { finishRun(); return; }
 
     if (off && Math.random() < 0.55) {
@@ -1044,13 +1070,39 @@
     var tstr = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(1);
     showOverlay({
       title: 'Finish',
-      text: 'You finished the ' + (TRACK_M / 1000) + ' km course.',
+      text: 'You finished ' + ordinal(placeOf()) + ' of ' + (FIELD.length + 1) + ' on the ' + (TRACK_M / 1000) + ' km course.',
       score: tstr,
       sub: 'Race time  |  ' + Math.round(distance) + ' m  |  ' + koText(knockouts),
       btn: 'Race again',
       act: 'start'
     });
     draw(0);
+  }
+
+  function buildField() {
+    FIELD = [];
+    for (var i = 0; i < FIELD_N; i++) {
+      FIELD.push({
+        id: i, name: FIELD_NAMES[i % FIELD_NAMES.length],
+        /* pace brackets: over 6 km the field spreads out, so the leaders are genuinely
+           quicker rather than only starting further up the road */
+        pace: 104 + (i % 7) * 6 + Math.random() * 8,
+        dist: 10 + i * 5 + Math.random() * 6,
+        lane: (i % 2 ? 1 : -1) * (0.12 + Math.random() * 0.62),
+        color: FIELD_COLORS[i % FIELD_COLORS.length],
+        obj: null
+      });
+    }
+  }
+  function placeOf() {
+    var p = 1;
+    for (var i = 0; i < FIELD.length; i++) if (FIELD[i].dist > distance) p++;
+    return p;
+  }
+  function ordinal(n) {
+    var r = n % 100; if (r >= 11 && r <= 13) return n + 'th';
+    if (n % 10 === 1) return n + 'st'; if (n % 10 === 2) return n + 'nd';
+    if (n % 10 === 3) return n + 'rd'; return n + 'th';
   }
 
   function startRun() {
@@ -1063,6 +1115,7 @@
     if (scrape) { scrape.stop(); scrape = null; }
     hearts = 3; knockouts = 0; score = 0;
     objects = []; popups = [];
+    buildField();
     nextSpawnAt = 26;
     punchT = 0; punchCd = 0; shake = 0; flash = 0;
     state = 'countdown';
@@ -1145,6 +1198,34 @@
     }
   }, 250);
 
+  /* the finish line on the 2D canvas path, so a player without WebGL2 gets the same cue
+     the GL path draws. Same look: alternating white and near-black across the road. */
+  function drawFinish2D() {
+    var fdz = TRACK_M - distance;
+    if (!(fdz > 2 && fdz < 220)) return;
+    var L = project(fdz, -1), R = project(fdz, 1);
+    var L2 = project(fdz + 3.0, -1), R2 = project(fdz + 3.0, 1);
+    if (!(R.x > L.x)) return;
+    /* a 3 m band is under a pixel tall in the distance: keep it at least 2 px so it reads
+       as a line rather than disappearing */
+    var minH = 2;
+    if (Math.abs(L2.y - L.y) < minH) {
+      var dir = (L2.y >= L.y) ? 1 : -1;
+      L2 = { y: L.y + dir * minH }; R2 = { y: R.y + dir * minH };
+    }
+    var cols = 12;
+    for (var c = 0; c < cols; c++) {
+      var t0 = c / cols, t1 = (c + 1) / cols;
+      var xa = L.x + (R.x - L.x) * t0, xb = L.x + (R.x - L.x) * t1;
+      var ya = L.y + (R.y - L.y) * t0, yb = L.y + (R.y - L.y) * t1;
+      var ya2 = L2.y + (R2.y - L2.y) * t0, yb2 = L2.y + (R2.y - L2.y) * t1;
+      ctx.fillStyle = (c % 2) ? '#1a1a1c' : '#f2f2f2';
+      ctx.beginPath();
+      ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.lineTo(xb, yb2); ctx.lineTo(xa, ya2);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
   function draw(dt) {
     buildRoad();
     var glOn = glReadyNow();
@@ -1164,6 +1245,7 @@
       ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
     }
     renderRoad();
+    drawFinish2D();
     renderObjects(dt || 0);
     if (state !== 'over') drawPlayer();
     drawParts();
@@ -1543,7 +1625,7 @@
         state: state, distance: Math.round(distance), speed: Math.round(speedKmh),
         hearts: hearts, score: score, objects: objects.length, fps: fps, knockouts: knockouts,
         gas: Number(gasAmt.toFixed(2)), brake: Number(brakeAmt.toFixed(2)), lean: lean, grade: grade, grace: graceT, dpr: dpr, w: W, h: H,
-        playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2)),
+        playerX: Number(playerX.toFixed(2)), steer: Number(steer.toFixed(2)), place: placeOf(), field: FIELD.length,
         pushVel: Number(pushVel.toFixed(2)), wobble: Number(wobble.toFixed(2)), stagger: Number(staggerT.toFixed(2)),
         bonus: bonus, crashSpeed: Math.round(crashSpeed),
         objs: objects.map(function (o) { return { k: o.kind, dz: Math.round(o.z - distance), x: Number(o.x.toFixed(2)), st: o.state }; })
