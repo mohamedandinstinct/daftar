@@ -81,19 +81,23 @@
   /* Virtual Joystick على الشمال، ولوحة اليمين كلها: لكمة كبيرة فوقها رفسة */
   .stick{
     position:absolute; width:112px; height:112px; border-radius:50%;
-    bottom:calc(20px + env(safe-area-inset-bottom));
+    bottom:calc(76px + env(safe-area-inset-bottom));
     border:2px solid rgba(226,190,96,.55); z-index:8; touch-action:none;
     background:radial-gradient(circle at 50% 45%, rgba(30,27,22,.55), rgba(10,10,11,.85));
     box-shadow:0 10px 26px rgba(0,0,0,.45);
   }
   .stick{left:8px; opacity:.62; transition:opacity .18s ease}
+  /* the shell's update toast runs the full width along the bottom: keep the
+     controls above it so a toast can never sit on the steering stick, and the
+     recorder pill has no place on the game screen */
+  #iaRecPill{display:none !important}
   .stick.live{opacity:1}
   /* يمين الشاشة: نص علوي لكمة ونص سفلي رفسة، الاتنين بنفس الحجم */
   /* corner pair, not a column over the lane: punch and kick sit in the
      bottom-right corner, clear of the road ahead */
   .rpad{
     position:absolute; right:8px;
-    bottom:calc(8px + env(safe-area-inset-bottom));
+    bottom:calc(66px + env(safe-area-inset-bottom));
     width:auto;
     display:flex; flex-direction:row; align-items:flex-end; gap:8px; z-index:9; touch-action:none;
   }
@@ -150,7 +154,9 @@
   }
   .overlay.hide{display:none}
   .overlay h2{margin:0; font-size:21px; font-weight:800}
-  .overlay p{margin:0; font-size:13.5px; color:#ded3bb; line-height:1.7; max-width:290px}
+  .overlay p{margin:0; font-size:13.5px; color:#ded3bb; line-height:1.7; max-width:290px;
+    direction:ltr; unicode-bidi:plaintext; text-align:center}
+  .overlay h2{direction:ltr; unicode-bidi:plaintext}
   .overlay .big{font-size:40px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; line-height:1.05}
   .overlay .sub{font-size:12px; color:var(--muted)}
   .ov-actions{display:flex; flex-direction:column; gap:8px; width:100%; max-width:260px; margin-top:6px}
