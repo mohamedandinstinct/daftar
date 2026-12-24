@@ -60,7 +60,7 @@
 
   /* ---------- فيزيق (v56) ---------- */
   /* ميل الدراجة: spring-damper ناحية التوجيه — الميل بيسبق ويرجع، مش بيقفز */
-  function leanStep(lean, vel, steer, dt, stiff, damp) {
+  function leanStep(lean, vel, steer, dt, stiff, damp, lim) {
     var k = stiff === undefined ? 170 : num(stiff);
     var c = damp === undefined ? 16 : num(damp);
     var target = clamp(num(steer), -1, 1);
@@ -68,8 +68,9 @@
     var a = (target - num(lean)) * k - num(vel) * c;
     var v = num(vel) + a * d;
     var l = num(lean) + v * d;
-    if (l > 1) { l = 1; v = Math.min(v, 0); }
-    if (l < -1) { l = -1; v = Math.max(v, 0); }
+    var mx = lim === undefined ? 1 : Math.max(0.2, num(lim));
+    if (l > mx) { l = mx; v = Math.min(v, 0); }
+    if (l < -mx) { l = -mx; v = Math.max(v, 0); }
     return { lean: l, vel: v };
   }
 
@@ -97,7 +98,8 @@
     var off = i.off ? 1 : 0;
     var brk = clamp(num(i.brake), 0, 1);
     var grade = clamp(num(i.grade), -1, 1);
-    var drive = th > 0 ? DRIVE_A * th * (1 - 0.30 * grade) : 0;
+    var boost = i.boost === undefined ? 1 : Math.max(0, num(i.boost));
+    var drive = th > 0 ? DRIVE_A * th * boost * (1 - 0.30 * grade) : 0;
     var drag = AIR_K * v * v + ROLL_K * v * (off ? 3.2 : 1) + (th > 0 ? 0 : COAST);
     /* was |st| * (1/16) * v * 0.05 - a twentieth of the reference term, and scaled by speed
        so it cost nothing at the speeds where steering actually bites */
@@ -233,6 +235,51 @@
     return { throttle: throttle, brake: brake, steer: steer, k: k };
   }
 
+  /* عصاية بمستويين في كل اتجاه (زي الأصل): المستوى الأول وظيفة، والتاني وظيفة تانية
+     فوق: 1 = بنزين، 2 = نيترو (البنزين بيفضل مفتوح)
+     تحت: 1 = فرامل، 2 = أقصى فرامل (والراكب بينزل)
+     يمين/شمال: 1 = ميل، 2 = توجيه (الميل بيفضل شغال)
+     المستوى الأول بيحتفظ بإحساس المنحنيات الحالي. */
+  function stickToLevels(dx, dy, o) {
+    var i = o || {};
+    var max = i.max === undefined ? 28 : num(i.max);
+    var dead = i.dead === undefined ? 8 : num(i.dead);
+    var split = i.split === undefined ? 0.5 : num(i.split);
+    var x = num(dx), y = num(dy);
+    var out = { throttle: 0, brake: 0, steer: 0, lean: 0, nitro: 0, dismount: 0, axis: 0, k: 0,
+                lvUp: 0, lvDown: 0, lvLeft: 0, lvRight: 0 };
+    var d = Math.sqrt(x * x + y * y);
+    if (d < dead || max <= 0) return out;
+    var k = Math.min(1, (d - dead) / Math.max(1, max - dead));
+    out.k = k;
+    var ax = Math.abs(x) / d, ay = Math.abs(y) / d;
+    var k1 = Math.min(1, k / split);
+    var k2 = Math.max(0, (k - split) / Math.max(0.001, 1 - split));
+    var cGas = Math.pow(k1, 1.15), cBrake = Math.pow(k1, 1.35), cSteer = Math.pow(k1, 1.2);
+    var lvl = k > split ? 2 : 1;
+    if (y < 0 && ay >= ax) {
+      var ready = i.nitroReady === undefined ? true : !!i.nitroReady;
+      out.throttle = Math.min(1, ay * cGas);
+      if (lvl === 2 && ready) { out.throttle = 1; out.nitro = 1; out.lvUp = 2; }
+      else { out.lvUp = 1; if (k > split) out.throttle = 1; }
+    } else if (y > 0 && ay >= ax) {
+      /* المستوى التاني تحت مقفول فوق عتبة النزول: اللاعب يفرمل لغاية ما يقرب من الوقوف */
+      var canStep = i.dismountReady === undefined ? true : !!i.dismountReady;
+      out.brake = Math.min(1, ay * cBrake);
+      out.downDeep = lvl === 2 ? 1 : 0;
+      if (lvl === 2 && canStep) { out.brake = 1; out.dismount = 1; out.lvDown = 2; }
+      else out.lvDown = 1;
+    } else {
+      var sgn = x >= 0 ? 1 : -1;
+      /* المستوى الأول = توجيه، والمستوى التاني = توجيه + ميل */
+      out.axis = Math.max(-1, Math.min(1, sgn * ax * cSteer * 1.1));
+      out.steer = out.axis;
+      out.lean = lvl === 2 ? sgn : 0;
+      if (sgn > 0) out.lvRight = lvl; else out.lvLeft = lvl;
+    }
+    return out;
+  }
+
   /* Action Pad: اتجاه اللمسة → فعل (فوق = لكم، تحت = رفس، يمين/شمال = الإيد/الرجل) */
   function padZone(dx, dy, dead) {
     var x = num(dx), y = num(dy);
@@ -263,6 +310,6 @@
     leanStep: leanStep, stepSpeed: stepSpeed, stepDrive: stepDrive, curvePush: curvePush, impact: impact,
     hillAt: hillAt, gradeAt: gradeAt,
     ROAD_HALF_M: ROAD_HALF_M, DIMS: DIMS, dimsOf: dimsOf, hits: hits, sideOf: sideOf, bikeContact: bikeContact,
-    stickToDrive: stickToDrive, padZone: padZone, inKickReach: inKickReach
+    stickToDrive: stickToDrive, stickToLevels: stickToLevels, padZone: padZone, inKickReach: inKickReach
   };
 })(typeof window !== 'undefined' ? window : globalThis);

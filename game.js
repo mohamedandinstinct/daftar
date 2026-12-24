@@ -64,6 +64,9 @@
   var placeEl = document.getElementById('place');
   var placeArrowEl = document.getElementById('placeArrow');
   var heartsEl = document.getElementById('hearts');
+  var backhandBtn = document.getElementById('backhandBtn');
+  var nitroEl = document.getElementById('nitro');
+  var apadEl = document.getElementById('apad'), aknobEl = document.getElementById('apadKnob');
   var overlay = document.getElementById('overlay');
   var ovTitle = document.getElementById('ovTitle');
   var ovText = document.getElementById('ovText');
@@ -120,6 +123,14 @@
   var objects = [], nextSpawnAt = 20;
   var crashT = 0, shake = 0, flash = 0, punchT = 0, punchCd = 0;
   var lean = 0, leanVel = 0, wheel = 0, grade = 0, susp = 0;
+  /* إشارات العصاية بمستويين: الميل والنيترو والنزول من البايك */
+  var stickLean = 0, stickNitro = 0, stickDismount = 0, stickDownDeep = 0, stickLv = { up: 0, down: 0, left: 0, right: 0 };
+  /* نيترو الأصل: خزان 120، تنشيط عند 30، 100 تنشيطات في السباق،
+     بينزّل 1 في الفريم (ثانيتين للخزان) وبيتشحن 17/256 في الفريم (حوالي 30 ثانية) */
+  var NITRO_MAX = 120, NITRO_MIN = 30;
+  /* عتبة النزول من البايك: الأصل بيقفل فوق nSpeed 1000 من سقف 30000، يعني 1/30 من أقصى سرعة */
+  var DISMOUNT_KMH = C.TOP_KMH / 30;
+  var nitroCharge = NITRO_MAX, nitroActive = 0, nitroCount = 100;
   var scrape = null;             // صوت الاحتكاك بالحاجز (لوب بيتولّد في المتصفح)
   var LIFT = 90;    // الراكب بيقف 90px فوق قاع الكانفس عشان الدايرتين يبقى لهم مساحة
   var graceT = 0;              // ثواني حصانة بعد الخبطة: مفيش تصادم تاني على طول
@@ -693,6 +704,12 @@
       if (placeArrowEl) placeArrowEl.textContent = placeTrend;
       hudCache.trend = placeTrend;
     }
+    if (nitroEl && (force || hudCache.nitro !== nitroCount || hudCache.nitroOn !== nitroActive || hudCache.nitroLow !== (nitroCharge < NITRO_MIN))) {
+      nitroEl.textContent = nitroCount;
+      nitroEl.parentNode.classList.toggle('on', !!nitroActive);
+      nitroEl.parentNode.classList.toggle('low', nitroCharge < NITRO_MIN);
+      hudCache.nitro = nitroCount; hudCache.nitroOn = nitroActive; hudCache.nitroLow = nitroCharge < NITRO_MIN;
+    }
     if (force || hudCache.hearts !== hearts) {
       paintHearts();
       heartsEl.classList.toggle('low', hearts <= 1);
@@ -754,7 +771,10 @@
     wheel += (speedKmh / 3.6) / 0.33 * dt;
 
     steer = C.clamp(touchSteer, -1, 1);
-    var l = C.leanStep(lean, leanVel, steer, dt, 120, 13);
+    /* الميل والتوجيه على نفس المحور: الميل بيرفع السقف 25% ويسرّع الدخول،
+       والميل لوحده (المستوى الأول) انحراف هادي مش توجيه */
+    var leanOn = Math.abs(stickLean) > 0.05;
+    var l = C.leanStep(lean, leanVel, steer, dt, leanOn ? 150 : 120, leanOn ? 10 : 13, leanOn ? 1.25 : 1);
     lean = l.lean;
     leanVel = l.vel;
 
@@ -816,8 +836,20 @@
     /* speed comes from throttle and drag now, not from distance covered */
     var gas = gasAmt > 0 ? gasAmt : (gasOn ? 1 : 0);
     var brk = brakeAmt > 0 ? brakeAmt : (brakeOn ? 1 : 0);
+    /* نيترو: بينزّل وهو شغال، وبيتشحن وهو واقف، ومحتاج بنزين مفتوح */
+    if (stickDownDeep && speedKmh < DISMOUNT_KMH) { dismount(); return; }
+    if (nitroActive) {
+      nitroCharge = Math.max(0, nitroCharge - 60 * dt);
+      if (nitroCharge <= 0) nitroActive = 0;
+    } else {
+      nitroCharge = Math.min(NITRO_MAX, nitroCharge + (17 / 256) * 60 * dt);
+    }
+    if (stickNitro && gas > 0.05 && !nitroActive && nitroCharge >= NITRO_MIN && nitroCount > 0) {
+      nitroActive = 1; nitroCount -= 1;
+    }
     speedKmh = C.stepDrive(speedKmh, dt, {
-      throttle: gas, brake: brk, steer: steer, off: off, grade: grade
+      throttle: gas, brake: brk, steer: steer, off: off, grade: grade,
+      boost: nitroActive ? 1.5 : 1
     });
     susp = susp * 0.90 + (Math.sin(t * 30) * 0.4 - grade * 1.6) * 0.10;
 
@@ -997,6 +1029,8 @@
        - overlap = how far inside the box laterally, 1 when dead centre, 0 at the edge
      A square hit at 80 km/h closing costs about one heart; a graze costs a few per cent.
      The three hearts are unchanged on screen; each is now a third of a health bar. */
+  /* كاليبرة الضرر: القاسم على (سرعة الإغلاق × التماس) */
+  var DMG_DIV = 22, DMG_MIN = 0.02, DMG_MAX = 1.2;
   function contactDamage(o) {
     if (!o) return 1;
     var d = C.dimsOf(o.ctype || 'sedan'), b = C.DIMS.bike;
@@ -1004,7 +1038,17 @@
     var dxm = Math.abs(o.x - playerX) * 4.6;
     var overlap = C.clamp((halfW - dxm) / halfW, 0, 1);
     var dv = Math.abs(speedKmh - (o.kmh || 0)) / 3.6;
-    return C.clamp(dv * overlap / 22, 0.02, 1.2);
+    return C.clamp(dv * overlap / DMG_DIV, DMG_MIN, DMG_MAX);
+  }
+
+  /* النزول من البايك (زي الأصل): مش نهاية السباق، وبيركب تاني بعد 20 ثانية */
+  function dismount() {
+    if (state !== 'playing') return;
+    brakeOn = false; gasOn = false;
+    if (scrape) { scrape.stop(); scrape = null; }
+    state = 'crash'; crashT = 20; crashSpeed = 0; crashSpin = 1; crashRot = 0; crashX = 0;
+    speedKmh = 0; pushVel = 0; staggerT = 0; wobble = 0; shake = 0.6; flash = 0.35;
+    toast('Off the bike - back on in 20 s', 1800);
   }
 
   function crash(obj) {
@@ -1086,6 +1130,7 @@
   function strike(kind) {
     if (state !== 'playing') return;
     var isKick = kind === 'kick';
+    var isBack = kind === 'backhand';
     if (isKick ? kickCd > 0 : punchCd > 0) return;
     var pick = null, pickDz = 1e9;
     for (var i = 0; i < objects.length; i++) {
@@ -1097,6 +1142,7 @@
     }
     if (!pick) return;
     var sd = C.sideOf(playerX, pick.x) || punchDir || 1;
+    if (isBack) sd = -sd;                 /* باكهاند = نفس الضربة على الناحية التانية */
     if (isKick) kickCd = 0.45; else punchCd = 0.45;
     punchT = isKick ? 0 : 0.3;
     kickT = isKick ? 0.26 : 0;
@@ -1269,6 +1315,7 @@
     playerX = 0.45; steer = 0; touchSteer = 0;
     if (scrape) { scrape.stop(); scrape = null; }
     hearts = 3; health = 3; knockouts = 0; score = 0;
+    nitroCharge = NITRO_MAX; nitroActive = 0; nitroCount = 100;
     objects = []; popups = [];
     buildField();
     placeTrend = ''; placeMark = placeOf(); placeMarkT = 0; finalPlace = 0;
@@ -1589,15 +1636,19 @@
     var kx = m > cap ? dx / m * cap : dx;
     var ky = m > cap ? dy / m * cap : dy;
     if (knobEl) knobEl.style.transform = 'translate(' + kx.toFixed(1) + 'px,' + ky.toFixed(1) + 'px)';
-    var d = C.stickToDrive(dx, dy, { max: cap, dead: 8 });
+    var nitroReady = !nitroActive && nitroCharge >= NITRO_MIN && nitroCount > 0;
+    var d = C.stickToLevels(dx, dy, { max: cap, dead: 8, split: 0.5, nitroReady: nitroReady, dismountReady: speedKmh < DISMOUNT_KMH });
     gasAmt = d.throttle;
     brakeAmt = d.brake;
     gasOn = d.throttle > 0.02;
     brakeOn = d.brake > 0.02;
-    touchSteer = d.steer;
+    touchSteer = d.axis;                 /* نفس إحساس التوجيه الحالي */
+    stickLean = d.lean; stickNitro = d.nitro; stickDismount = d.dismount; stickDownDeep = d.downDeep || 0;
+    stickLv = { up: d.lvUp, down: d.lvDown, left: d.lvLeft, right: d.lvRight };
   }
   function stickRelease() {
     stickPointer = null;
+    stickLean = 0; stickNitro = 0; stickDismount = 0; stickDownDeep = 0; stickLv = { up: 0, down: 0, left: 0, right: 0 };
     gasOn = false;
     brakeOn = false;
     gasAmt = 0;
@@ -1680,15 +1731,88 @@
     }, 130);
   }
   function holdStop() { clearInterval(holdT); holdT = 0; }
-  [[punchBtn, 'punch'], [kickBtn, 'kick']].forEach(function (pair) {
-    var btn = pair[0], kind = pair[1];
-    if (!btn) return;
-    btn.addEventListener('pointerdown', function (e) { holdStart(kind, e); });
-    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) {
-      btn.addEventListener(ev, holdStop);
+  /* ---------- Attack Pad: عصاية تانية على اليمين، تلات تلتات ---------- */
+  var APAD_DEAD = 12, apadPointer = null, apadSector = '', apadHoldT = 0, apadHideT = 0;
+  function apadSectorOf(dx, dy) {
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d < APAD_DEAD) return '';
+    var a = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (a < 0) a += 360;
+    if (a >= 90 && a < 210) return 'punch';      /* فوق شمال */
+    if (a >= 210 && a < 330) return 'kick';      /* تحت */
+    return 'back';                               /* فوق يمين */
+  }
+  function apadStopRepeat() { if (apadHoldT) { clearInterval(apadHoldT); apadHoldT = 0; } }
+  function apadFire(sec) {
+    apadStopRepeat();
+    apadSector = sec;
+    if (!sec) return;
+    strike(sec);
+    apadHoldT = setInterval(function () {
+      if (state !== 'playing' || !apadSector) { apadStopRepeat(); return; }
+      strike(apadSector);
+    }, 130);
+  }
+  function apadMove(e) {
+    if (!apadEl) return;
+    var r = apadEl.getBoundingClientRect();
+    var dx = e.clientX - (r.left + r.width / 2);
+    var dy = e.clientY - (r.top + r.height / 2);
+    var m = Math.sqrt(dx * dx + dy * dy), cap = 28;   /* نفس سقف عصاية الشمال */
+    if (aknobEl) aknobEl.style.transform = 'translate(' + (m > cap ? dx / m * cap : dx).toFixed(1) + 'px,' + (m > cap ? dy / m * cap : dy).toFixed(1) + 'px)';
+    apadFire(apadSectorOf(dx, dy));
+  }
+  function apadRelease() {
+    apadPointer = null;
+    apadFire('');
+    if (aknobEl) aknobEl.style.transform = 'translate(0,0)';
+    clearTimeout(apadHideT);
+    apadHideT = setTimeout(function () {
+      if (!apadEl) return;
+      apadEl.classList.remove('live');
+      apadEl.style.left = ''; apadEl.style.top = ''; apadEl.style.bottom = ''; apadEl.style.right = '';
+    }, 600);
+  }
+  function apadPlaceAt(cx, cy) {
+    if (!apadEl || !stageEl) return;
+    var st = stageEl.getBoundingClientRect(), half = 56;
+    var x = Math.min(Math.max(cx - st.left - half, Math.max(4, st.width - 172)), Math.max(4, st.width - 116));
+    var y = Math.min(Math.max(cy - st.top - half, 4), Math.max(4, st.height - 116));
+    apadEl.style.left = Math.round(x) + 'px';
+    apadEl.style.top = Math.round(y) + 'px';
+    apadEl.style.right = 'auto'; apadEl.style.bottom = 'auto';
+    apadEl.classList.add('live');
+  }
+  if (apadEl) {
+    apadEl.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      apadPointer = e.pointerId;
+      try { apadEl.setPointerCapture(e.pointerId); } catch (err) {}
+      apadMove(e);
     });
-    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  });
+    apadEl.addEventListener('pointermove', function (e) { if (apadPointer === e.pointerId) apadMove(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+      apadEl.addEventListener(ev, function (e) { if (apadPointer === e.pointerId) apadRelease(); });
+    });
+    apadEl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  /* لمس النص اليمين = الباد تطلع تحت الإبهام */
+  document.addEventListener('pointerdown', function (e) {
+    if (state !== 'playing' && state !== 'crash') return;
+    var t = e.target;
+    if (t && t.closest && t.closest('button, a, #apad, .overlay')) return;
+    if (!stageEl || !apadEl) return;
+    var st = stageEl.getBoundingClientRect();
+    if (e.clientY < st.top || e.clientY > st.bottom) return;
+    if (e.clientX < st.left + st.width * 0.52) return;         /* النص الشمال للعصاية */
+    apadPlaceAt(e.clientX, e.clientY);
+    apadPointer = e.pointerId;
+    try { apadEl.setPointerCapture(e.pointerId); } catch (err) {}
+    apadMove(e);
+  }, true);
+  if (apadEl) {
+    apadEl.addEventListener('pointerup', function () {});
+  }
 
   ovBtn.addEventListener('click', function () {
     if (ovBtn.dataset.act === 'resume') resume(); else { tryLandscape(); startRun(); }
@@ -1753,6 +1877,9 @@
     start: startRun, pause: pause, resume: resume,
     punch: function () { punch(); },
     strike: function (kind) { strike(kind || 'punch'); },
+    stickState: function () { return { lean: Number(stickLean.toFixed(2)), nitro: stickNitro, dismount: stickDismount, lv: stickLv }; },
+    nitro: function () { return { charge: Math.round(nitroCharge * 10) / 10, active: nitroActive, count: nitroCount }; },
+    apad: function () { return { sector: apadSector, live: !!(apadEl && apadEl.classList.contains('live')) }; },
     kick: function () { strike('kick'); },
     gas: function (v) { gasAmt = C.clamp(Number(v) || 0, 0, 1); gasOn = gasAmt > 0; },
     brake: function (v) { brakeAmt = C.clamp(Number(v) || 0, 0, 1); brakeOn = brakeAmt > 0; },

@@ -1589,9 +1589,9 @@ function drawPlayerSprite() {
   const w = h * 0.78;
   const cxPx = W / 2;
   const yBot = H - 8;
-  /* lean is a rotation, not a different drawing: +/-32 degrees, halved under 40 km/h
+  /* lean is a rotation, not a different drawing: +/-12 degrees, halved under 40 km/h
      and +12.5% above 80 (retail lean = atan2(steer/74), clamped by the steering limit) */
-  let deg = (FR.lean || 0) * 32;
+  let deg = (FR.lean || 0) * 12;
   const spd = FR.speed || 0;
   if (spd < 40) deg *= 0.5;
   else if (spd > 80) deg *= 1.125;
