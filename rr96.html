@@ -121,10 +121,11 @@ var TEX = makeAsphalt(), SKY = makeSky();
 var camPos = 120;        // camera position along the ring, in segments
 var travelled = 0;       // world distance covered, units
 var speed = 2.0;         // segments per second
-var SPEED_MAX = 4.7, SPEED_ACC = 1.25, SPEED_DRAG = 0.55;  // 4.7 seg/s = 131 mph
+var SPEED_MAX = 4.7, SPEED_ACC = 1.25, SPEED_DRAG = 0.55;
+var SPEED_CRUISE = 2.3;   // the bike rolls on its own; gas and brake move off this  // 4.7 seg/s = 131 mph
 var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
-var throttle = false, brake = false, steer = 0, steerHold = null;
+var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = false;
 var lean = 0, MAXLEAN = 0.40;              // radians at full lock
 var stickOn = false, stickX = 0, stickY = 0, stickId = null;
 var LAT_RATE = 780;                        // world units per second at full stick
@@ -414,9 +415,9 @@ function drawWalls(){
       ctx.beginPath();
       ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xF, tF); ctx.lineTo(xF, rF.y);
       ctx.closePath(); ctx.fill();
-      if (rN.ppu > 0.09) {
+      if (rN.ppu > 0.035 && rN.ppu < 0.15) {
         // two rows of windows on each building segment
-        var ww = Math.max(1.5, 46 * rN.ppu), wh = Math.max(2, 62 * rN.ppu);
+        var ww = Math.max(1.5, 34 * rN.ppu), wh = Math.max(2, 46 * rN.ppu);
         var cxw = (xN + xF) / 2;
         ctx.fillStyle = bi.win;
         for (var row = 0; row < (bi.tall ? 5 : 2); row++) {
@@ -660,6 +661,56 @@ function drawDash(){
   }
 }
 
+/* ---------------- look back -----------------------------------------------
+   BACK is a rear view: a mirror strip over the road showing who is behind,
+   which is what the button means on the original's bars. */
+function mirrorPath(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+function drawMirror(){
+  if (!lookBack) return;
+  var mw = Math.min(W * 0.46, H * 0.95), mh = mw * 0.28;
+  var mx = (W - mw) / 2, my = H * 0.05;
+  ctx.save();
+  mirrorPath(ctx, mx, my, mw, mh, mh * 0.20); ctx.clip();
+  ctx.fillStyle = '#93a0b4'; ctx.fillRect(mx, my, mw, mh);
+  var hy = my + mh * 0.40;
+  ctx.fillStyle = '#5c6470'; ctx.fillRect(mx, hy, mw, my + mh - hy);
+  ctx.fillStyle = '#3a3d43';
+  ctx.beginPath();
+  ctx.moveTo(mx + mw * 0.44, hy); ctx.lineTo(mx + mw * 0.56, hy);
+  ctx.lineTo(mx + mw, my + mh); ctx.lineTo(mx, my + mh); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#d8c24a'; ctx.lineWidth = Math.max(1, mh * 0.03);
+  ctx.beginPath(); ctx.moveTo(mx + mw / 2, hy + mh * 0.04); ctx.lineTo(mx + mw / 2, my + mh); ctx.stroke();
+  ctx.strokeStyle = 'rgba(240,240,235,0.55)'; ctx.lineWidth = Math.max(1, mh * 0.02);
+  for (var k2 = 1; k2 < 5; k2++) {
+    var tt = k2 / 5, yy = hy + (my + mh - hy) * tt * tt;
+    var halfw = mw * (0.06 + 0.44 * tt);
+    ctx.beginPath();
+    ctx.moveTo(mx + mw / 2 - halfw, yy); ctx.lineTo(mx + mw / 2 - halfw * 0.25, yy);
+    ctx.moveTo(mx + mw / 2 + halfw * 0.25, yy); ctx.lineTo(mx + mw / 2 + halfw, yy);
+    ctx.stroke();
+  }
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i], behind = travelled - f.dist;
+    if (behind <= 0 || behind > SEG * 14) continue;
+    var t = 1 - behind / (SEG * 14);
+    var sz = mh * 0.16 * (0.35 + t * 2.0);
+    var fx = mx + mw / 2 - (f.lat / 760) * mw * 0.26 * (0.4 + t);
+    var fy = hy + (my + mh - hy) * (0.10 + t * 0.72);
+    ctx.fillStyle = f.kind === 'car' ? '#1c2026' : (f.jacket || '#2a2a33');
+    ctx.fillRect(fx - sz * 0.6, fy - sz, sz * 1.2, sz);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(232,226,208,0.55)'; ctx.lineWidth = 2;
+  mirrorPath(ctx, mx, my, mw, mh, mh * 0.20); ctx.stroke();
+}
+
 /* ---------------- gas, brake and the attack pad --------------------------- */
 function layoutPads(){
   var pw = Math.round(Math.min(W * 0.115, 92)), ph = Math.round(Math.min(H * 0.14, 52));
@@ -709,7 +760,7 @@ var CARS = [
   { w: 330, h: 245, body: '#4a6fa5', roof: '#3a5784' }
 ];
 var RIVAL_NAMES = ['REX', 'DUKE', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE'];
-var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 3.2;
+var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 0.9;
 var place = 1, hits = 0, damage = 0, demoRival = null;
 
 function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
@@ -763,9 +814,9 @@ var hud = document.getElementById('hud');
 var last = 0, running = true;
 
 function step(dt){
-  if (throttle)      speed += SPEED_ACC * dt;
-  else if (brake)    speed -= SPEED_ACC * 2.2 * dt;
-  else               speed -= SPEED_DRAG * dt;
+  var target = throttle ? SPEED_MAX : (brake ? 0 : SPEED_CRUISE);
+  if (speed < target) speed += SPEED_ACC * dt;
+  else if (speed > target) speed -= SPEED_ACC * 1.6 * dt;
   if (speed > SPEED_MAX) speed = SPEED_MAX;
   if (speed < 0) speed = 0;
   camPos    += speed * dt;
@@ -783,7 +834,7 @@ function step(dt){
   camLateral += (riderLat * 0.75 - camLateral) * Math.min(1, 12 * dt);
   if (raceState === 'countdown') {
     countdown -= dt;
-    speed = 0;
+    speed = SPEED_CRUISE * 0.5;
     if (countdown <= 0) { raceState = 'race'; countdown = 0; }
   } else if (raceState === 'race') {
     raceTime += dt;
@@ -822,6 +873,7 @@ function frame(now){
   drawAttack();
   drawDash();
   drawPads();
+  drawMirror();
   hud.textContent = hudText();
   requestAnimationFrame(frame);
 }
@@ -833,7 +885,7 @@ function down(x, y, id){
   var r = layoutPads();
   if (inRect(x, y, r.punch)) { attack('punch'); return; }
   if (inRect(x, y, r.kick))  { attack('kick');  return; }
-  if (inRect(x, y, r.back))  { attack('back');  return; }
+  if (inRect(x, y, r.back))  { lookBack = true; return; }
   if (inRect(x, y, r.gas))   { throttle = true; return; }
   if (inRect(x, y, r.brake)) { brake = true; return; }
   if (x < W * 0.52) {                       // the floating stick owns the left half
@@ -848,7 +900,7 @@ function move(x, y, id){
 }
 function up(id){
   if (stickOn && (id === undefined || id === stickId)) { stickOn = false; stickId = null; steer = 0; }
-  throttle = false; brake = false;
+  throttle = false; brake = false; lookBack = false;
 }
 cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR, e.pointerId); });
 cv.addEventListener('pointermove', function(e){ if (stickOn) { e.preventDefault(); move(e.clientX * DPR, e.clientY * DPR, e.pointerId); } });
