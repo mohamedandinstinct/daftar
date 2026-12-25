@@ -650,14 +650,20 @@ function drawDash(){
   ctx.beginPath();
   ctx.moveTo(0, y0 + dh * 0.46);
   ctx.quadraticCurveTo(W * 0.11, y0 + dh * 0.30, W * 0.31, y0 + dh * 0.11);
-  ctx.quadraticCurveTo(W * 0.43, y0 + dh * 0.00, W * 0.50, y0 + dh * 0.03);
-  ctx.quadraticCurveTo(W * 0.57, y0 + dh * 0.00, W * 0.69, y0 + dh * 0.11);
+  ctx.quadraticCurveTo(W * 0.41, y0 + dh * 0.00, W * 0.45, y0 - dh * 0.05);
+  ctx.quadraticCurveTo(W * 0.50, y0 - dh * 0.10, W * 0.55, y0 - dh * 0.05);
+  ctx.quadraticCurveTo(W * 0.59, y0 + dh * 0.00, W * 0.69, y0 + dh * 0.11);
   ctx.quadraticCurveTo(W * 0.89, y0 + dh * 0.30, W, y0 + dh * 0.46);
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
   var cg = ctx.createLinearGradient(0, y0, 0, H);
   cg.addColorStop(0, '#26262e'); cg.addColorStop(0.45, '#111116'); cg.addColorStop(1, '#050507');
   ctx.fillStyle = cg; ctx.fill();
-  ctx.strokeStyle = 'rgba(168,168,180,0.40)'; ctx.lineWidth = Math.max(1.5, dh * 0.022); ctx.stroke();
+  ctx.strokeStyle = 'rgba(178,178,192,0.46)'; ctx.lineWidth = Math.max(1.5, dh * 0.024); ctx.stroke();
+  ctx.save(); ctx.clip();
+  var rim = ctx.createLinearGradient(0, y0 - dh * 0.10, 0, y0 + dh * 0.30);
+  rim.addColorStop(0, 'rgba(120,120,136,0.30)'); rim.addColorStop(1, 'rgba(120,120,136,0)');
+  ctx.fillStyle = rim; ctx.fillRect(0, y0 - dh * 0.12, W, dh * 0.42);
+  ctx.restore();
 
   // gloved hands on the bars at both ends
   function hand(sx){
