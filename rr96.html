@@ -124,7 +124,10 @@ var speed = 2.0;         // segments per second
 var SPEED_MAX = 4.7, SPEED_ACC = 1.25, SPEED_DRAG = 0.55;  // 4.7 seg/s = 131 mph
 var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
-var throttle = false, brake = false, steer = 0;
+var throttle = false, brake = false, steer = 0, steerHold = null;
+var lean = 0, MAXLEAN = 0.40;              // radians at full lock
+var stickOn = false, stickX = 0, stickY = 0, stickId = null;
+var LAT_RATE = 780;                        // world units per second at full stick
 var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
 var TEXLEN = 256;             // texture repeat length, world units
 
@@ -181,6 +184,17 @@ function drawWorld(){
   ctx.fillStyle = gg; ctx.fillRect(0, HORIZON, W, H - HORIZON);
 
   for (i = -1; i < VIEWSEG; i++) segs.push(projectSegment(base, frac, i));
+
+  // the finish line: a chequered band across the road at the finish distance
+  var fd = (finishMiles * UNITS_PER_MILE - travelled) / SEG + EYE;
+  if (fd > 0.9 && fd < VIEWSEG) {
+    var fr = roadAt(fd), fw = ROADW * fr.ppu, fy = fr.y, fx = CX + (fr.xv - camLateral) * fr.ppu;
+    var cols = 10, cw = fw / cols, ch = Math.max(2, 26 * fr.ppu);
+    for (var c = 0; c < cols; c++) {
+      ctx.fillStyle = (c % 2) ? '#efeee8' : '#15151a';
+      ctx.fillRect(fx - fw / 2 + c * cw, fy - ch, cw + 0.5, ch);
+    }
+  }
 
   // far to near: the near segment paints over the far one
   for (i = VIEWSEG - 1; i >= -1; i--) {
@@ -248,17 +262,343 @@ function drawHaze(){
   ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 30, W, 40);
 }
 
-/* the rider: a dot until the engine is proved (art comes after motion) */
+/* ---------------- the rider and the bike ---------------------------------
+   Drawn rear-on, the way the original draws the player: the sprite stands on
+   the road at the rider's own depth and is scaled by the same perspective as
+   everything else, so it grows and shrinks with the view. Lean turns the
+   sprite about its contact patch; the wheels stay on the road. */
+/* the bike and rider are drawn as shapes at the size the perspective gives,
+   rear-on, so they stay crisp at any screen size and lean with the steering */
+function rrPath(g, pts, col){
+  g.fillStyle = col; g.beginPath(); g.moveTo(pts[0], pts[1]);
+  for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i+1]);
+  g.closePath(); g.fill();
+}
+function rrect(g, x, y, w, h, r, col){
+  g.fillStyle = col; g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+  g.fill();
+}
+function drawBike(g, w, h, jacket){
+  var JC = jacket || JC, JD = jacket ? shade(jacket) : JD;
+  var cx = w / 2;
+  function E(x, y, rx, ry, col){ g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.2832); g.fill(); }
+  // rear tyre, then rim
+  E(cx, h * 0.90, w * 0.175, h * 0.105, '#0f0f14');
+  E(cx, h * 0.90, w * 0.120, h * 0.072, '#26262f');
+  E(cx, h * 0.90, w * 0.052, h * 0.030, '#6a6a78');
+  // twin exhausts
+  rrect(g, w * 0.03, h * 0.80, w * 0.17, h * 0.065, h * 0.02, '#9a9aa4');
+  rrect(g, w * 0.80, h * 0.80, w * 0.17, h * 0.065, h * 0.02, '#9a9aa4');
+  rrect(g, w * 0.01, h * 0.82, w * 0.06, h * 0.05, h * 0.015, '#3a3a44');
+  rrect(g, w * 0.93, h * 0.82, w * 0.06, h * 0.05, h * 0.015, '#3a3a44');
+  // tail unit and stop light
+  rrect(g, w * 0.27, h * 0.735, w * 0.46, h * 0.085, h * 0.02, '#8e2228');
+  rrect(g, w * 0.33, h * 0.775, w * 0.34, h * 0.030, h * 0.012, '#ff5f5f');
+  // seat
+  rrect(g, w * 0.25, h * 0.665, w * 0.50, h * 0.075, h * 0.02, '#15151b');
+  // legs, splayed either side of the bike
+  rrPath(g, [w*0.20,h*0.50, w*0.34,h*0.50, w*0.36,h*0.70, w*0.22,h*0.72], '#2d3a5c');
+  rrPath(g, [w*0.80,h*0.50, w*0.66,h*0.50, w*0.64,h*0.70, w*0.78,h*0.72], '#2d3a5c');
+  rrect(g, w * 0.20, h * 0.70, w * 0.16, h * 0.085, h * 0.02, '#13131a');
+  rrect(g, w * 0.64, h * 0.70, w * 0.16, h * 0.085, h * 0.02, '#13131a');
+  // torso: jacket over a pale front panel
+  rrPath(g, [w*0.22,h*0.20, w*0.78,h*0.20, w*0.72,h*0.54, w*0.28,h*0.54], JC);
+  rrPath(g, [w*0.38,h*0.21, w*0.62,h*0.21, w*0.60,h*0.53, w*0.40,h*0.53], '#ded8c6');
+  rrPath(g, [w*0.46,h*0.21, w*0.54,h*0.21, w*0.53,h*0.53, w*0.47,h*0.53], JC);
+  // shoulders and arms down to the bars
+  rrPath(g, [w*0.16,h*0.20, w*0.30,h*0.20, w*0.30,h*0.32, w*0.14,h*0.32], JC);
+  rrPath(g, [w*0.70,h*0.20, w*0.84,h*0.20, w*0.86,h*0.32, w*0.70,h*0.32], JC);
+  rrPath(g, [w*0.14,h*0.30, w*0.26,h*0.30, w*0.14,h*0.58, w*0.04,h*0.58], JD);
+  rrPath(g, [w*0.86,h*0.30, w*0.74,h*0.30, w*0.86,h*0.58, w*0.96,h*0.58], JD);
+  rrect(g, w * 0.02, h * 0.555, w * 0.14, h * 0.055, h * 0.02, '#1b1b22');
+  rrect(g, w * 0.84, h * 0.555, w * 0.14, h * 0.055, h * 0.02, '#1b1b22');
+  // handlebars and mirrors
+  rrect(g, w * 0.01, h * 0.60, w * 0.98, h * 0.035, h * 0.015, '#1a1a20');
+  rrect(g, w * 0.00, h * 0.50, w * 0.06, h * 0.11, h * 0.015, '#1a1a20');
+  rrect(g, w * 0.94, h * 0.50, w * 0.06, h * 0.11, h * 0.015, '#1a1a20');
+  // helmet
+  E(cx, h * 0.135, w * 0.185, h * 0.135, '#e6e2d6');
+  g.fillStyle = JC; g.beginPath();
+  g.ellipse(cx, h * 0.135, w * 0.185, h * 0.135, 0, 0.6, 2.55); g.fill();
+  rrect(g, w * 0.315, h * 0.205, w * 0.37, h * 0.045, h * 0.02, '#1b1b22');
+}
+
+var RIDER_DEPTH = 1.42;   // segments in front of the eye, where the player sits
+
+/* the road's screen height and scale at a given depth, with the same tangent
+   compensation the projector uses, so the rider sits on the road over a crest */
+function roadAt(depthSegs){
+  var base = Math.floor(camPos), frac = camPos - base;
+  var t = depthSegs - EYE + frac;               // position in segment units from the view start
+  var i = Math.floor(t), f = t - i;
+  var x0 = ring.cx[base], x1 = ring.cx[base+1] - x0;
+  var y0 = ring.cy[base], y1 = ring.cy[base+1] - y0;
+  var ya = ring.cy[base+i]     - y0 - y1 * i;
+  var yb = ring.cy[base+i+1]   - y0 - y1 * (i+1);
+  var yv = ya + (yb - ya) * f;
+  var xa = ring.cx[base+i]     - x0 - x1 * i;
+  var xb = ring.cx[base+i+1]   - x0 - x1 * (i+1);
+  var xv = xa + (xb - xa) * f;
+  var ppu = FOCAL / (depthSegs * SEG);
+  return { y: HORIZON + (CAMH - yv) * ppu, ppu: ppu, xv: xv };
+}
+
 function drawRider(){
-  var z = (EYE + 1.05) * SEG;
-  var ppu = FOCAL / z;
+  var r = roadAt(RIDER_DEPTH);
+  var x = CX + (riderLat - camLateral) * r.ppu;
+  var h = 225 * r.ppu, w = h * 0.78;
+  ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  ctx.beginPath(); ctx.ellipse(x, r.y - h * 0.01, w * 0.38, h * 0.05, 0, 0, 6.2832); ctx.fill();
+  ctx.save();
+  ctx.translate(x, r.y);
+  ctx.rotate(lean * 0.36);                      // lean about the contact patch
+  drawBike(ctx, w, h);
+  ctx.restore();
+}
+
+/* ---------------- opponents on screen ------------------------------------ */
+function drawCar(g, w, h, c, down){
+  var cx = w/2;
+  g.save(); g.translate(cx, h); g.rotate(down ? 0.9 : 0);
+  rrect(g, -w*0.46, -h*0.62, w*0.92, h*0.52, h*0.06, c.body);   // body
+  rrect(g, -w*0.36, -h*0.86, w*0.72, h*0.30, h*0.05, c.roof);   // cabin
+  rrect(g, -w*0.30, -h*0.82, w*0.60, h*0.20, h*0.03, '#2b3340'); // rear window
+  rrect(g, -w*0.44, -h*0.20, w*0.16, h*0.20, h*0.03, '#141418'); // wheels
+  rrect(g,  w*0.28, -h*0.20, w*0.16, h*0.20, h*0.03, '#141418');
+  rrect(g, -w*0.44, -h*0.56, w*0.14, h*0.10, h*0.02, '#e04a44'); // tail lights
+  rrect(g,  w*0.30, -h*0.56, w*0.14, h*0.10, h*0.02, '#e04a44');
+  rrect(g, -w*0.10, -h*0.40, w*0.20, h*0.06, h*0.01, '#d8d4c6'); // plate
+  g.restore();
+}
+function shade(hex){
+  var n = parseInt(hex.slice(1), 16);
+  var r = Math.round(((n >> 16) & 255) * 0.72), gg = Math.round(((n >> 8) & 255) * 0.72), b = Math.round((n & 255) * 0.72);
+  return 'rgb(' + r + ',' + gg + ',' + b + ')';
+}
+function drawRival(g, w, h, f){ drawBike(g, w, h, f.jacket); }
+function drawFoes(){
+  var list = [];
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i];
+    var d = foeDepth(f);
+    if (d < 0.85 || d > 34) continue;
+    list.push({ f: f, d: d });
+  }
+  list.sort(function(a, b){ return b.d - a.d; });        // far first
+  var drawn = false;
+  for (var k = 0; k < list.length; k++) {
+    var f = list[k].f, d = list[k].d;
+    if (!drawn && d < RIDER_DEPTH) { drawRider(); drawn = true; }
+    var r = roadAt(d);
+    var x = CX + (r.xv + f.lat - camLateral) * r.ppu;
+    if (x < -W * 0.4 || x > W * 1.4) continue;
+    var isCar = f.kind === 'car';
+    var hh = (isCar ? f.car.h : 200) * r.ppu;
+    var ww = (isCar ? f.car.w : 156) * r.ppu;
+    if (hh < 2) continue;
+    ctx.save(); ctx.translate(x, r.y);
+    if (isCar) drawCar(ctx, ww, hh, f.car, f.down > 0);
+    else {
+      ctx.rotate((f.lean || 0) + (f.down > 0 ? 1.1 : 0));
+      drawRival(ctx, ww, hh, f);
+    }
+    ctx.restore();
+  }
+  if (!drawn) drawRider();
+}
+
+/* ---------------- attack -------------------------------------------------- */
+var punchTimer = 0, punchSide = 0, kickTimer = 0;
+function attack(kind){
+  if (raceState !== 'race') return;
+  var side = 0, best = 1e9, target = null;
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i];
+    if (f.kind !== 'rival' || f.down > 0) continue;
+    var dd = Math.abs(f.dist - travelled), dl = f.lat - riderLat;
+    if (dd < SEG * 0.85 && Math.abs(dl) < 150 && dd < best) { best = dd; target = f; side = dl > 0 ? 1 : -1; }
+  }
+  if (kind === 'punch') { punchTimer = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
+  else                  { kickTimer = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
+  if (target) {
+    target.down = 1.8; target.hitTimer = 1.0; hits++;
+    target.dist -= SEG * 0.15;
+  }
+}
+
+/* the fist or boot going out to the side the attack is aimed at */
+function drawAttack(){
+  if (punchTimer <= 0 && kickTimer <= 0) return;
+  var r = roadAt(RIDER_DEPTH);
+  var ppu = r.ppu;
   var x = CX + (riderLat - camLateral) * ppu;
-  var y = HORIZON + CAMH * ppu;
-  var r = Math.max(5, 26 * ppu);
-  ctx.fillStyle = '#101014';
-  ctx.beginPath(); ctx.ellipse(x, y - r * 0.9, r * 0.62, r * 1.05, 0, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = '#b3202a';
-  ctx.beginPath(); ctx.ellipse(x, y - r * 2.0, r * 0.30, r * 0.30, 0, 0, 6.2832); ctx.fill();
+  var y = r.y - 120 * ppu;
+  var t = kickTimer > 0 ? 1 - kickTimer / 0.26 : 1 - punchTimer / 0.26;
+  var reach = (kickTimer > 0 ? 120 : 96) * ppu * (0.35 + 0.65 * Math.sin(Math.min(1, t) * 3.1416));
+  var dir = punchSide >= 0 ? 1 : -1;
+  ctx.save();
+  ctx.translate(x, y + (kickTimer > 0 ? 34 * ppu : 0));
+  ctx.fillStyle = kickTimer > 0 ? '#2a2a33' : '#d8b48c';
+  ctx.beginPath();
+  ctx.ellipse(dir * (26 * ppu + reach), 0, (kickTimer > 0 ? 20 : 15) * ppu, (kickTimer > 0 ? 13 : 12) * ppu, 0, 0, 6.2832);
+  ctx.fill();
+  ctx.restore();
+}
+
+/* ---------------- the dash ------------------------------------------------- */
+function drawDash(){
+  var dh = Math.round(Math.min(H * 0.20, 74));
+  var y0 = H - dh;
+  var g = ctx.createLinearGradient(0, y0, 0, H);
+  g.addColorStop(0, '#2a2a30'); g.addColorStop(0.35, '#141419'); g.addColorStop(1, '#08080b');
+  ctx.fillStyle = g; ctx.fillRect(0, y0, W, dh);
+  ctx.fillStyle = 'rgba(220,215,200,0.18)'; ctx.fillRect(0, y0, W, 2);
+  // speedometer
+  var cxg = Math.round(dh * 0.62) + 14, cyg = y0 + dh * 0.50, rg = Math.round(dh * 0.34);
+  ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.arc(cxg, cyg, rg, 0, 6.2832); ctx.fill();
+  ctx.strokeStyle = '#c9c3b2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cxg, cyg, rg, 0, 6.2832); ctx.stroke();
+  for (var i = 0; i <= 10; i++) {
+    var a = Math.PI * 0.78 + (Math.PI * 1.44) * (i / 10);
+    var r1 = rg * (i % 5 === 0 ? 0.66 : 0.78);
+    ctx.strokeStyle = i > 7 ? '#c8443c' : '#d8d2c0'; ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+    ctx.beginPath(); ctx.moveTo(cxg + Math.cos(a) * r1, cyg + Math.sin(a) * r1);
+    ctx.lineTo(cxg + Math.cos(a) * rg * 0.92, cyg + Math.sin(a) * rg * 0.92); ctx.stroke();
+  }
+  var na = Math.PI * 0.78 + Math.PI * 1.44 * Math.min(1, mph() / 150);
+  ctx.strokeStyle = '#e8b23c'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(cxg, cyg); ctx.lineTo(cxg + Math.cos(na) * rg * 0.82, cyg + Math.sin(na) * rg * 0.82); ctx.stroke();
+  ctx.fillStyle = '#cfc9b8'; ctx.font = 'bold ' + Math.round(dh * 0.17) + 'px ui-monospace,Menlo,monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('MPH', cxg, cyg + rg * 0.52);
+  ctx.fillStyle = '#f0ead8'; ctx.font = 'bold ' + Math.round(dh * 0.26) + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText(String(Math.round(mph())), cxg, cyg - rg * 0.42);
+  // health bar
+  var bw = Math.min(W * 0.26, 210), bx = (W - bw) / 2, by = y0 + dh * 0.18, bh = Math.max(8, dh * 0.16);
+  ctx.fillStyle = '#1a1a1f'; ctx.fillRect(bx, by, bw, bh);
+  var hp = Math.max(0, 1 - damage);
+  ctx.fillStyle = hp > 0.5 ? '#57b04a' : (hp > 0.25 ? '#c9a13a' : '#c8443c');
+  ctx.fillRect(bx + 1, by + 1, (bw - 2) * hp, bh - 2);
+  ctx.strokeStyle = 'rgba(220,215,200,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
+  // place, time, hits
+  ctx.fillStyle = '#e8e2d0'; ctx.textAlign = 'center';
+  ctx.font = 'bold ' + Math.round(dh * 0.22) + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText('PLACE ' + place + '/8', W / 2, by + bh + dh * 0.22);
+  ctx.textAlign = 'right';
+  ctx.fillText(raceTime.toFixed(1) + 's', W - 16, y0 + dh * 0.22);
+  ctx.textAlign = 'left';
+  ctx.fillText((travelled / UNITS_PER_MILE).toFixed(2) + ' / ' + finishMiles.toFixed(1) + ' MI',
+               Math.round(dh * 0.62) + 14 + Math.round(dh * 0.34) + 14, y0 + dh * 0.22);
+  // countdown and finish
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (raceState === 'countdown') {
+    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.20) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(String(Math.ceil(countdown)), W / 2, H * 0.38);
+  } else if (raceState === 'finish') {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, H * 0.22, W, H * 0.30);
+    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.10) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('FINISH', W / 2, H * 0.31);
+    ctx.font = 'bold ' + Math.round(H * 0.055) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(raceTime.toFixed(1) + 's   PLACE ' + place + '   HITS ' + hits, W / 2, H * 0.42);
+    ctx.font = 'bold ' + Math.round(H * 0.040) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('tap to race again', W / 2, H * 0.47);
+  }
+}
+
+/* ---------------- gas, brake and the attack pad --------------------------- */
+function layoutPads(){
+  var pw = Math.round(Math.min(W * 0.115, 92)), ph = Math.round(Math.min(H * 0.14, 52));
+  var dash = Math.round(Math.min(H * 0.20, 74));
+  var ay = H - dash - ph * 2 - 26;
+  var ax = W - 3 * pw - 46;
+  return {
+    punch: [ax, ay, pw, ph],
+    back:  [ax + pw + 8, ay, pw, ph],
+    kick:  [ax + pw / 2 + 4, ay + ph + 8, pw, ph],
+    gas:   [W - pw - 14, ay, pw, ph],
+    brake: [W - pw - 14, ay + ph + 8, pw, ph]
+  };
+}
+function drawPads(){
+  var P = layoutPads();
+  function pad(r, label, on){
+    ctx.fillStyle = on ? 'rgba(214,176,74,0.72)' : 'rgba(18,18,22,0.44)';
+    ctx.fillRect(r[0], r[1], r[2], r[3]);
+    ctx.strokeStyle = 'rgba(232,226,208,0.5)'; ctx.lineWidth = 2;
+    ctx.strokeRect(r[0], r[1], r[2], r[3]);
+    ctx.fillStyle = '#efe8d8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.round(r[3] * 0.30) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(label, r[0] + r[2] / 2, r[1] + r[3] / 2);
+  }
+  pad(P.punch, 'PUNCH', punchTimer > 0);
+  pad(P.back,  'BACK',  false);
+  pad(P.kick,  'KICK',  kickTimer > 0);
+  pad(P.gas,   'GAS',   throttle);
+  pad(P.brake, 'BRAKE', brake);
+  if (stickOn) {
+    ctx.strokeStyle = 'rgba(232,226,208,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(stickX, stickY, 44, 0, 6.2832); ctx.stroke();
+    ctx.fillStyle = 'rgba(232,226,208,0.75)';
+    ctx.beginPath(); ctx.arc(stickX + steer * 44, stickY, 14, 0, 6.2832); ctx.fill();
+  }
+}
+
+/* ---------------- traffic and rivals -------------------------------------
+   Opponents live in road space: a distance along the road and a lateral offset
+   from the centre line, exactly like the player. The projector turns that into
+   screen space at their depth, so they shrink, rise and slide with the road. */
+var CARS = [
+  { w: 340, h: 250, body: '#8d99a8', roof: '#6f7a88' },
+  { w: 320, h: 230, body: '#a5504a', roof: '#7f3c37' },
+  { w: 360, h: 300, body: '#c9c4b4', roof: '#a8a292' },
+  { w: 330, h: 245, body: '#4a6fa5', roof: '#3a5784' }
+];
+var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 3.2;
+var place = 1, hits = 0, damage = 0, demoRival = null;
+
+function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
+
+function spawnFoe(f, ahead){
+  var kind = Math.random() < 0.42 ? 'rival' : 'car';
+  f.kind = kind;
+  f.dist = travelled + (ahead ? SEG * (7 + Math.random() * 22) : SEG * (6 + Math.random() * 16));
+  f.lat = (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 260);
+  f.baseLat = f.lat;
+  f.car = CARS[Math.floor(Math.random() * CARS.length)];
+  f.speed = kind === 'car' ? 0.42 + Math.random() * 0.22 : 0.72 + Math.random() * 0.22;
+  f.wobble = Math.random() * 6.28;
+  f.hitTimer = 0; f.down = 0; f.lean = 0;
+  f.jacket = ['#2f5fa8', '#2f8f4a', '#8a3fa8', '#b8892a'][Math.floor(Math.random() * 4)];
+  return f;
+}
+function resetFoes(){
+  foes.length = 0;
+  for (var i = 0; i < 7; i++) foes.push(spawnFoe({}, true));
+}
+
+function updateFoes(dt){
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i];
+    if (f === demoRival) { f.dist = travelled + SEG * 0.55; f.lat = riderLat + 130; f.speed = 1; }
+    f.wobble += dt * 2.2;
+    if (f.kind === 'rival') {
+      var target = riderLat * 0.8 + Math.sin(f.wobble) * 90;
+      f.lat += (target - f.lat) * Math.min(1, 0.9 * dt);
+      f.lean = Math.max(-0.35, Math.min(0.35, (target - f.lat) * 0.004));
+    } else {
+      f.lat = f.baseLat + Math.sin(f.wobble * 0.6) * 40;
+    }
+    f.dist += speed * f.speed * dt * SEG;
+    if (f.hitTimer > 0) f.hitTimer -= dt;
+    if (f.down > 0) { f.down -= dt; f.dist += speed * 0.5 * dt * SEG; }
+    if (f.dist < travelled - SEG * 3) spawnFoe(f, true);
+    var dd = f.dist - travelled, dl = f.lat - riderLat;
+    if (f.down <= 0 && dd > -SEG * 0.6 && dd < SEG * 0.6 && Math.abs(dl) < 95) {
+      riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
+      speed *= 0.985;
+      if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.05); f.hitTimer = 0.6; }
+    }
+  }
 }
 
 /* ---------------- frame loop -------------------------------------------- */
@@ -273,17 +613,41 @@ function step(dt){
   if (speed < 0) speed = 0;
   camPos    += speed * dt;
   travelled += speed * dt * SEG;
-  camLateral = riderLat;
+  // the rider slides across the road; steering bites harder with speed
+  var rate = LAT_RATE * (0.35 + 0.65 * speed / SPEED_MAX);
+  riderLat += steer * rate * dt;
+  var lim = ROADW / 2 - 70;
+  if (riderLat >  lim) riderLat =  lim;
+  if (riderLat < -lim) riderLat = -lim;
+  lean += (steer * MAXLEAN - lean) * Math.min(1, 9 * dt);
+  if (punchTimer > 0) punchTimer -= dt;
+  if (kickTimer  > 0) kickTimer  -= dt;
+  // camera.c follows three quarters of the rider's offset, damped
+  camLateral += (riderLat * 0.75 - camLateral) * Math.min(1, 12 * dt);
+  if (raceState === 'countdown') {
+    countdown -= dt;
+    speed = 0;
+    if (countdown <= 0) { raceState = 'race'; countdown = 0; }
+  } else if (raceState === 'race') {
+    raceTime += dt;
+    if (travelled / UNITS_PER_MILE >= finishMiles) raceState = 'finish';
+  }
+  updateFoes(dt);
+  var ahead = 0;
+  for (var i = 0; i < foes.length; i++) if (foes[i].dist > travelled) ahead++;
+  place = 1 + ahead;
   if (camPos > RING - 300) camPos -= RING - 600;
 }
 
 function mph(){ return speed * SEG * 3600 / UNITS_PER_MILE; }
 
 function hudText(){
-  return 'v0.1 road ring + projection\n'
+  return 'v0.2 rider + bike\n'
        + 'dist   ' + (travelled / UNITS_PER_MILE).toFixed(3) + ' mi\n'
        + 'seg    ' + camPos.toFixed(2) + '\n'
        + 'speed  ' + mph().toFixed(0) + ' mph\n'
+       + 'lat    ' + riderLat.toFixed(0) + '   lean ' + (lean * 57.3).toFixed(0) + 'deg\n'
+       + 'hits   ' + hits + '   race ' + raceState + '\n'
        + 'curve  ' + ring.curve[Math.floor(camPos)].toFixed(1)
        + '   bend ' + Math.round(ring.cx[Math.floor(camPos)+33] - ring.cx[Math.floor(camPos)]
                                 - (ring.cx[Math.floor(camPos)+1] - ring.cx[Math.floor(camPos)]) * 33);
@@ -296,27 +660,59 @@ function frame(now){
   if (running) step(dt);
   drawWorld();
   drawHaze();
-  drawRider();
+  drawFoes();
+  drawAttack();
+  drawDash();
+  drawPads();
   hud.textContent = hudText();
   requestAnimationFrame(frame);
 }
 
 /* ---------------- input -------------------------------------------------- */
-function down(x, y){
-  if (y > H * 0.72 && x < W * 0.28) brake = true; else throttle = true;
+function inRect(x, y, r){ return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+function down(x, y, id){
+  if (raceState === 'finish') { restartRace(); return; }
+  var r = layoutPads();
+  if (inRect(x, y, r.punch)) { attack('punch'); return; }
+  if (inRect(x, y, r.kick))  { attack('kick');  return; }
+  if (inRect(x, y, r.back))  { attack('back');  return; }
+  if (inRect(x, y, r.gas))   { throttle = true; return; }
+  if (inRect(x, y, r.brake)) { brake = true; return; }
+  if (x < W * 0.52) {                       // the floating stick owns the left half
+    stickOn = true; stickId = id; stickX = x; stickY = y; steer = 0; return;
+  }
+  throttle = true;
 }
-function up(){ throttle = false; brake = false; }
-cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR); });
-window.addEventListener('pointerup', up);
-window.addEventListener('pointercancel', up);
+function move(x, y, id){
+  if (stickOn && id === stickId) {
+    steer = Math.max(-1, Math.min(1, (x - stickX) / 70));
+  }
+}
+function up(id){
+  if (stickOn && (id === undefined || id === stickId)) { stickOn = false; stickId = null; steer = 0; }
+  throttle = false; brake = false;
+}
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR, e.pointerId); });
+cv.addEventListener('pointermove', function(e){ if (stickOn) { e.preventDefault(); move(e.clientX * DPR, e.clientY * DPR, e.pointerId); } });
+window.addEventListener('pointerup', function(e){ up(e.pointerId); });
+window.addEventListener('pointercancel', function(e){ up(e.pointerId); });
 window.addEventListener('keydown', function(e){
   if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') { throttle = true; e.preventDefault(); }
   if (e.key === 'ArrowDown' || e.key === 's') { brake = true; e.preventDefault(); }
+  if (e.key === 'ArrowLeft'  || e.key === 'a') { steer = -1; e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'd') { steer =  1; e.preventDefault(); }
 });
 window.addEventListener('keyup', function(e){
   if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') throttle = false;
   if (e.key === 'ArrowDown' || e.key === 's') brake = false;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'ArrowRight' || e.key === 'd') steer = 0;
 });
+
+function restartRace(){
+  travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
+  raceTime = 0; damage = 0; hits = 0; place = 1; countdown = 3.2; raceState = 'countdown';
+  resetFoes();
+}
 
 /* ---------------- capture / debug hooks ---------------------------------- */
 window.__rr96 = {
@@ -333,7 +729,18 @@ var q = new URLSearchParams(location.search);
 if (q.has('speed')) speed = parseFloat(q.get('speed')) || speed;
 if (q.has('seg'))   camPos = parseFloat(q.get('seg')) || camPos;
 if (q.get('auto') === '1') throttle = true;
+if (q.has('steer')) steer = parseFloat(q.get('steer')) || 0;   // held stick, for capture only
+if (q.has('lat'))   riderLat = camLateral = parseFloat(q.get('lat')) || 0;
+if (q.get('go') === '1') { raceState = 'race'; countdown = 0; }   // capture only
+if (q.has('miles')) finishMiles = parseFloat(q.get('miles')) || finishMiles;
 
+if (q.get('hit') === '1') setTimeout(function(){ attack('punch'); }, 700);
+
+resetFoes();
+if (q.get('rival') === '1') {          // a rival alongside, for checking the attack
+  var rf = spawnFoe({}, true); rf.kind = 'rival'; rf.dist = travelled + SEG * 0.55;
+  rf.lat = 130; rf.speed = 1; foes[0] = rf; demoRival = rf;
+}
 resize();
 requestAnimationFrame(frame);
 </script>
