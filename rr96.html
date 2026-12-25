@@ -105,16 +105,16 @@ var ring = {
 function makeAsphalt(){
   var t = document.createElement('canvas'); t.width = 256; t.height = 256;
   var g = t.getContext('2d');
-  g.fillStyle = '#5d5d5f'; g.fillRect(0,0,256,256);
+  g.fillStyle = '#57515b'; g.fillRect(0,0,256,256);
   var rnd = mulberry32(7);
   for (var i=0;i<26000;i++){
     var x = rnd()*256, y = rnd()*256, v = 60 + Math.floor(rnd()*70);
-    g.fillStyle = 'rgba('+v+','+v+','+(v+2)+','+(0.25+rnd()*0.5)+')';
+    g.fillStyle = 'rgba('+(v+6)+','+v+','+(v+4)+','+(0.22+rnd()*0.46)+')';
     g.fillRect(x, y, 1 + (rnd()<0.15?1:0), 1);
   }
   // coarse tar patches so the surface is not uniform noise
   for (var k=0;k<26;k++){
-    g.fillStyle = 'rgba(40,40,42,'+(0.05+rnd()*0.08)+')';
+    g.fillStyle = 'rgba(34,30,36,'+(0.05+rnd()*0.09)+')';
     g.beginPath(); g.ellipse(rnd()*256, rnd()*256, 12+rnd()*40, 6+rnd()*20, rnd()*3, 0, 6.2832); g.fill();
   }
   return t;
@@ -123,8 +123,8 @@ function makeSky(){
   var t = document.createElement('canvas'); t.width = 64; t.height = 256;
   var g = t.getContext('2d');
   var gr = g.createLinearGradient(0,0,0,256);
-  gr.addColorStop(0.00,'#2f74c8'); gr.addColorStop(0.45,'#69a6e0');
-  gr.addColorStop(0.78,'#b8d4ea'); gr.addColorStop(1.00,'#dfe9ef');
+  gr.addColorStop(0.00,'#7d9ff2'); gr.addColorStop(0.40,'#8daffe');
+  gr.addColorStop(0.74,'#9dbcfd'); gr.addColorStop(1.00,'#b4cdfa');
   g.fillStyle = gr; g.fillRect(0,0,64,256);
   return t;
 }
@@ -205,9 +205,9 @@ function drawWorld(){
       var py = cyp + Math.sin(puffs * 1.7 + ci) * cw * 0.12;
       var pr = cw * (0.55 + 0.35 * Math.abs(Math.sin(puffs * 2.3 + ci)));
       var rg2 = ctx.createRadialGradient(px, py, 0, px, py, pr);
-      rg2.addColorStop(0, 'rgba(255,255,255,0.55)');
-      rg2.addColorStop(0.6, 'rgba(250,252,255,0.28)');
-      rg2.addColorStop(1, 'rgba(250,252,255,0)');
+      rg2.addColorStop(0, 'rgba(255,255,255,0.86)');
+      rg2.addColorStop(0.62, 'rgba(244,248,255,0.52)');
+      rg2.addColorStop(1, 'rgba(236,242,252,0)');
       ctx.fillStyle = rg2;
       ctx.beginPath(); ctx.ellipse(px, py, pr, pr * 0.55, 0, 0, 6.2832); ctx.fill();
     }
@@ -265,6 +265,15 @@ function drawWorld(){
         ctx.fillRect(xl + span * 0.25 - wLane/2, y, wLane, 1);
         ctx.fillRect(xl + span * 0.75 - wLane/2, y, wLane, 1);
       }
+      // tyre wear: two darker strips down each lane
+      ctx.fillStyle = 'rgba(28,24,32,0.20)';
+      ctx.fillRect(xl + span * 0.16, y, span * 0.035, 1);
+      ctx.fillRect(xl + span * 0.31, y, span * 0.035, 1);
+      ctx.fillRect(xl + span * 0.66, y, span * 0.035, 1);
+      ctx.fillRect(xl + span * 0.81, y, span * 0.035, 1);
+      // the far road sinks into shadow the way the video's does
+      var fade = Math.min(0.66, Math.max(0, (z - 600) / 4200));
+      if (fade > 0.01) { ctx.fillStyle = 'rgba(10,16,26,' + fade + ')'; ctx.fillRect(xl, y, xr - xl, 1); }
       ctx.fillStyle = '#e0c040';
       ctx.fillRect(xl + span * 0.5 - wYel*1.6, y, wYel, 1);
       ctx.fillRect(xl + span * 0.5 + wYel*0.6, y, wYel, 1);
@@ -289,10 +298,10 @@ function drawWorld(){
    ending on a hard line (the original's backdrop does the same job) */
 function drawHaze(){
   var hz = ctx.createLinearGradient(0, HORIZON - 30, 0, HORIZON + 10);
-  hz.addColorStop(0.00, 'rgba(186,206,226,0.60)');
-  hz.addColorStop(0.55, 'rgba(170,186,178,0.26)');
-  hz.addColorStop(1.00, 'rgba(160,176,164,0.00)');
-  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 30, W, 40);
+  hz.addColorStop(0.00, 'rgba(190,208,238,0.52)');
+  hz.addColorStop(0.60, 'rgba(180,198,224,0.22)');
+  hz.addColorStop(1.00, 'rgba(170,190,216,0.00)');
+  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 26, W, 28);
 }
 
 /* ---------------- the rider and the bike ---------------------------------
