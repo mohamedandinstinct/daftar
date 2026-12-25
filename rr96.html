@@ -793,6 +793,29 @@ function drawDash(){
   ctx.fillStyle = rim; ctx.fillRect(0, y0 - dh * 0.12, W, dh * 0.42);
   ctx.restore();
 
+  // the binnacle: a raised moulded hump with a crown lip, the gauges sunk into it
+  var bx0 = W * 0.232, bx1 = W * 0.768, bTop = y0 + dh * 0.015;
+  ctx.beginPath();
+  ctx.moveTo(bx0, y0 + dh * 0.50);
+  ctx.quadraticCurveTo(W * 0.295, bTop - dh * 0.055, W * 0.395, bTop - dh * 0.080);
+  ctx.quadraticCurveTo(W * 0.500, bTop - dh * 0.115, W * 0.605, bTop - dh * 0.080);
+  ctx.quadraticCurveTo(W * 0.705, bTop - dh * 0.055, bx1, y0 + dh * 0.50);
+  ctx.closePath();
+  var bg2 = ctx.createLinearGradient(0, bTop - dh * 0.12, 0, y0 + dh * 0.50);
+  bg2.addColorStop(0.00, '#35353f');
+  bg2.addColorStop(0.30, '#1e1e26');
+  bg2.addColorStop(1.00, '#0a0a0e');
+  ctx.fillStyle = bg2; ctx.fill();
+  ctx.strokeStyle = 'rgba(200,200,218,0.34)';
+  ctx.lineWidth = Math.max(1.2, dh * 0.015); ctx.stroke();
+  // the shoulder shadow the hump throws on the fairing, and its two moulding seams
+  var sg2 = ctx.createLinearGradient(0, y0 + dh * 0.34, 0, y0 + dh * 0.62);
+  sg2.addColorStop(0, 'rgba(0,0,0,0.55)'); sg2.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sg2; ctx.fillRect(bx0, y0 + dh * 0.34, bx1 - bx0, dh * 0.28);
+  ctx.strokeStyle = 'rgba(0,0,0,0.60)'; ctx.lineWidth = Math.max(1, dh * 0.012);
+  ctx.beginPath(); ctx.moveTo(bx0, y0 + dh * 0.50); ctx.lineTo(bx0, H);
+  ctx.moveTo(bx1, y0 + dh * 0.50); ctx.lineTo(bx1, H); ctx.stroke();
+
   // gloved hands on the bars at both ends
   function hand(sx){
     ctx.save(); ctx.translate(sx, y0 + dh * 0.60); ctx.scale(sx < W / 2 ? 1 : -1, 1);
@@ -806,6 +829,11 @@ function drawDash(){
 
   // a cream-faced gauge with a red needle, like the pair on the bars
   function gauge(cx, cy, r, v, maxv, label){
+    // the well the gauge is sunk into: shadow above the bezel, light on its lower lip
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.arc(cx, cy - r * 0.10, r * 1.30, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = 'rgba(176,176,196,0.22)'; ctx.lineWidth = Math.max(1, r * 0.07);
+    ctx.beginPath(); ctx.arc(cx, cy + r * 0.06, r * 1.26, 0.35, 2.79); ctx.stroke();
     ctx.fillStyle = '#08080a'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.18, 0, 6.2832); ctx.fill();
     ctx.strokeStyle = '#42424e'; ctx.lineWidth = Math.max(1.4, r * 0.10);
     ctx.beginPath(); ctx.arc(cx, cy, r * 1.10, 0, 6.2832); ctx.stroke();
