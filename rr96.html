@@ -491,7 +491,7 @@ function riderGeom(){
   // measured off the reference frame: the player's bike stands about 0.37 of the
   // frame height, with its contact patch behind the dash, so only the upper body shows
   var h = H * 0.375;
-  return { h: h, w: h * 0.47, base: H * 0.90,
+  return { h: h, w: h * 0.47, base: H * 0.76,
            x: CX + (riderLat - camLateral) * 0.055 + lean * 12 };
 }
 function drawRider(){
@@ -1277,7 +1277,7 @@ function resetFoes(){
   // twelve racers ahead of you and four lots of traffic that keeps coming
   for (var i = 0; i < 12; i++) {
     var f = spawnFoe({}, true, 'rival');
-    f.dist = travelled + SEG * (2.6 + i * 3.1 + Math.random() * 2);
+    f.dist = travelled + SEG * (1.1 + i * 2.2 + Math.random() * 1.2);   // the pack starts right in front of you, as in the reference
     f.speed = 0.72 + Math.random() * 0.26;
     f.laneBias = laneLat(false) * 0.7;   // each rival keeps its own lane, so the pack strings out
     foes.push(f);
