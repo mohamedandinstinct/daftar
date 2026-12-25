@@ -10,7 +10,7 @@ window.__rrErr = ERR;
 
 let cv = null, W = 1, H = 1, gl = null, IS_GL2 = false;
 const GLOPTS = { antialias: false, alpha: true, premultipliedAlpha: false };
-let FR = { dist: 0, playerX: 0, speed: 0, objects: [], state: 'playing', lean: 0, punchT: 0, kickT: 0, punchDir: 1, gas: 0, fogNear: 90, fogFar: 330 };
+let FR = { dist: 0, playerX: 0, speed: 0, objects: [], state: 'playing', lean: 0, punchT: 0, kickT: 0, gas: 0, fogNear: 90, fogFar: 330 };
 const BRIDGE = { curveAt: function () { return 0; }, hillAt: function () { return 0; }, CAM_BACK: 2.6, CURVE_K: 0.0072, ROAD_HALF: 4.6 };
 
 function initGL(canvas, bridge) {
@@ -613,8 +613,6 @@ let RIDERS = [];                       // rider cels {tex, canvas}
 const RIVAL_POSES = {};                // r1..r7 -> {neutral, wheelie, tuck} cels
 let RIVAL_SETS = [];                   // the same, in rider order
 let POSES = { neutral: riderA, lean_left: riderB, lean_right: riderC, punch: riderB, kick: riderC, crash: riderA };
-/* punch/kick left+right come from the art pack; until they load the single-cel
-   punch/kick above is the fallback, so a missing file never blanks the rider. */
 let PEDS = [];                         // pedestrian cels (textures)
 let CARS = [];                         // traffic cels (textures)
 let BLDS = [];                         // building facades (textures)
@@ -1120,19 +1118,8 @@ function renderFrame() {
         const minW = Math.min(dz * 0.045, 2.6), minH = Math.min(dz * 0.035, 2.0);
         const wM = Math.max(widthM, minW), hM = Math.max(heightM, minH);
         const x = n.x + lat, y = n.y + (opts.yOff || 0), z = -(dzTrue + BRIDGE.CAM_BACK), w = wM, h = hM;
-        /* A knocked-out rider tumbles: the sprite is a billboard, so a rotation in the
-           x/y plane is a rotation on screen. Rotate the four corners about the tyre
-           contact (bottom centre) so the bike pivots where it touches the road. */
-        const ra = opts.rot || 0;
-        let p0 = [x - w / 2, y], p1 = [x + w / 2, y], p2 = [x + w / 2, y + h], p3 = [x - w / 2, y + h];
-        if (ra) {
-          const ca = Math.cos(ra), sa = Math.sin(ra);
-          const rotp = (px, py) => { const dx = px - x, dy = py - y;
-            return [x + dx * ca - dy * sa, y + dx * sa + dy * ca]; };
-          p0 = rotp(p0[0], p0[1]); p1 = rotp(p1[0], p1[1]); p2 = rotp(p2[0], p2[1]); p3 = rotp(p3[0], p3[1]);
-        }
         get(tex, { alphaTest: opts.alphaTest === undefined ? 0.4 : opts.alphaTest }).quad(
-          [p0[0], p0[1], z], [p1[0], p1[1], z], [p2[0], p2[1], z], [p3[0], p3[1], z],
+          [x - w / 2, y, z], [x + w / 2, y, z], [x + w / 2, y + h, z], [x - w / 2, y + h, z],
           [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]], [1, 1, 1]);
       },
       celAt(tex, x, y, z, w, h, opts) {
@@ -1451,16 +1438,7 @@ function renderFrame() {
       const rp = rkmh < 18 ? 'wheelie' : (rkmh > 95 ? 'tuck' : 'neutral');
       const set = RIVAL_SETS.length ? RIVAL_SETS[k % RIVAL_SETS.length] : null;
       const rcel = set ? (set[rp] || set.neutral) : R[k];
-      /* the knockback the 2D path always had and the GL path dropped: a hit rider
-         leans off the hit, a knocked-out one tumbles away and lifts off the road */
-      let rrot = (o.hitDir || 1) * (o.wob || 0) * 0.5;
-      let rlift = 0;
-      if (o.state === 'ko') {
-        const kk = Math.min(1, (o.hitT || 0) / 1.15);
-        rrot = (o.hitDir || 1) * kk * kk * 2.1;
-        rlift = Math.sin(Math.min(1, kk * 1.15) * Math.PI) * 2.30 * 0.30;
-      }
-      if (rcel) cel(rcel.tex, idx, lat, 1.45, 2.30, { dz: dz, rot: rrot, yOff: rlift });
+      if (rcel) cel(rcel.tex, idx, lat, 1.45, 2.30, { dz: dz });
       blob(idx, lat, 1.5, 2.5);
     }
   });
@@ -1631,11 +1609,10 @@ function drawPlayerSprite() {
   if (FR.state === 'over') return;
   const crashed = FR.state === 'crash';
   const lean = FR.lean || 0;
-  const pdir = (FR.punchDir || 1) < 0 ? 'left' : 'right';
   let pose = POSES.neutral;
   if (crashed) pose = POSES.crash;
-  else if (FR.punchT > 0) pose = POSES['punch_' + pdir] || POSES.punch;
-  else if (FR.kickT > 0) pose = POSES['kick_' + pdir] || POSES.kick;
+  else if (FR.punchT > 0) pose = POSES.punch;
+  else if (FR.kickT > 0) pose = POSES.kick;
   else if (lean < -0.22) pose = POSES.lean_left;
   else if (lean > 0.22) pose = POSES.lean_right;
   /* the original swaps cels, it does not cross-fade: wheelie under 18 km/h on the
@@ -1645,12 +1622,7 @@ function drawPlayerSprite() {
   if (!pose) return;
   const h = Math.min(Math.max(H * 0.21, 78), 168) * 1.08;
   const w = h * 0.78;
-  /* the punch carries the rider toward the target for as long as the arm is out:
-     6 px at the widest, following the same sine the arm swings on */
-  const swing = FR.punchT > 0 ? Math.sin((1 - Math.min(1, FR.punchT / 0.3)) * Math.PI)
-    : (FR.kickT > 0 ? Math.sin((1 - Math.min(1, FR.kickT / 0.26)) * Math.PI) : 0);
-  const lunge = (FR.punchT > 0 || FR.kickT > 0) ? (FR.punchDir || 1) * 6 * swing : 0;
-  const cxPx = W / 2 + lunge;
+  const cxPx = W / 2;
   const yBot = H - 8;
   /* lean is a rotation, not a different drawing: +/-12 degrees, halved under 40 km/h
      and +12.5% above 80 (retail lean = atan2(steer/74), clamped by the steering limit) */
@@ -1698,7 +1670,6 @@ __api = {
       FR.dist = st.dist; FR.playerX = st.playerX; FR.speed = st.speed;
       FR.objects = st.objects || FR.objects; FR.state = st.state || FR.state;
       FR.lean = st.lean || 0; FR.punchT = st.punchT || 0; FR.kickT = st.kickT || 0;
-      if (st.punchDir !== undefined) FR.punchDir = st.punchDir;
       FR.gas = st.gas || 0;
       if (st.finishZ !== undefined) FR.finishZ = st.finishZ;
       if (st.fogNear) S.fogNear = st.fogNear;
