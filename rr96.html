@@ -8,6 +8,13 @@
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{display:block;width:100vw;height:100vh}
+#rot{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:12px;padding:24px;text-align:center;background:rgba(3,3,4,.94)}
+#rot[hidden]{display:none}
+.ricon{width:58px;height:34px;border:3px solid #d6b04a;border-radius:8px;animation:rt 2.6s ease-in-out infinite}
+@keyframes rt{0%,22%{transform:rotate(0)}58%,100%{transform:rotate(-90deg)}}
+.rtitle{margin:0;font:800 18px/1.3 ui-monospace,Menlo,monospace;color:#efe8d8}
+.rsub{margin:0;max-width:290px;font:13px/1.6 ui-monospace,Menlo,monospace;color:#9a958a}
 #hud{position:fixed;left:8px;top:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#efe8d8;
   background:rgba(0,0,0,.42);padding:6px 9px;border-radius:6px;white-space:pre;pointer-events:none;letter-spacing:.02em}
 </style>
@@ -15,6 +22,11 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 <body>
 <canvas id="c"></canvas>
 <div id="hud"></div>
+<div id="rot" hidden>
+  <div class="ricon" aria-hidden="true"></div>
+  <p class="rtitle">Turn your phone sideways</p>
+  <p class="rsub">rr96 runs in landscape only. Rotate the phone and the road fills the screen.</p>
+</div>
 <script>
 'use strict';
 /* ============================================================================
@@ -127,7 +139,8 @@ var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
 var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = false;
 var lean = 0, MAXLEAN = 0.40;              // radians at full lock
-var stickOn = false, stickX = 0, stickY = 0, stickId = null;
+var stickOn = false, stickX = 0, stickY = 0, stickId = null, stickDX = 0, stickDY = 0;
+var padId = null, padNow = null;
 var LAT_RATE = 780;                        // world units per second at full stick
 var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
 var TEXLEN = 256;             // texture repeat length, world units
@@ -690,9 +703,15 @@ function drawDash(){
   var lead = travelled;
   for (var i = 0; i < foes.length; i++) if (foes[i].dist > lead) lead = foes[i].dist;
   var gap = lead - travelled;
+  var gt = (gap <= 0 ? '\u2191' : '\u2193') + Math.abs(gap / UNITS_PER_MILE).toFixed(3);
+  var gfs = Math.round(Math.min(dh * 0.16, 18));
+  ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
+  var gw = ctx.measureText(gt).width;
+  var gx = Math.max(6, W * 0.215 - 14 - gw), gy = y0 + dh * 0.125;
+  ctx.fillStyle = 'rgba(6,6,9,0.80)';
+  ctx.fillRect(gx - gfs * 0.34, gy - gfs * 0.72, gw + gfs * 0.68, gfs * 1.44);
   ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold ' + Math.round(dh * 0.17) + 'px ui-monospace,Menlo,monospace';
-  ctx.fillText((gap <= 0 ? '\u2191' : '\u2193') + Math.abs(gap / UNITS_PER_MILE).toFixed(3), W * 0.715, y0 + dh * 0.13);
+  ctx.fillText(gt, gx, gy);
 
   // countdown and finish
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -785,42 +804,62 @@ function drawMirror(){
   mirrorPath(ctx, mx, my, mw, mh, mh * 0.20); ctx.stroke();
 }
 
-/* ---------------- gas, brake and the attack pad --------------------------- */
-function layoutPads(){
-  var pw = Math.round(Math.min(W * 0.115, 92)), ph = Math.round(Math.min(H * 0.14, 52));
-  var dash = Math.round(H * 0.27);
-  var ay = H - dash - ph * 2 - 26;
-  var ax = W - 3 * pw - 46;
-  return {
-    punch: [ax, ay, pw, ph],
-    back:  [ax + pw + 8, ay, pw, ph],
-    kick:  [ax + pw / 2 + 4, ay + ph + 8, pw, ph],
-    gas:   [W - pw - 14, ay, pw, ph],
-    brake: [W - pw - 14, ay + ph + 8, pw, ph]
-  };
+/* ---------------- his controls -------------------------------------------
+   The control layout is the player's, not the original's: ONE floating stick
+   that appears under the thumb and does all three jobs by dragging (up is
+   gas, down is the brake, left and right steer), and ONE round attack pad on
+   the right with three labelled thirds - KICK at the bottom, PUNCH upper
+   left, BACK upper right. */
+function padGeom(){
+  var r = Math.round(Math.min(W * 0.10, H * 0.185, 72));
+  return { cx: W - r - Math.round(r * 0.16), cy: H - r - Math.round(r * 0.12), r: r };
 }
-function drawPads(){
-  var P = layoutPads();
-  function pad(r, label, on){
-    ctx.fillStyle = on ? 'rgba(214,176,74,0.72)' : 'rgba(18,18,22,0.44)';
-    ctx.fillRect(r[0], r[1], r[2], r[3]);
-    ctx.strokeStyle = 'rgba(232,226,208,0.5)'; ctx.lineWidth = 2;
-    ctx.strokeRect(r[0], r[1], r[2], r[3]);
-    ctx.fillStyle = '#efe8d8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold ' + Math.round(r[3] * 0.30) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(label, r[0] + r[2] / 2, r[1] + r[3] / 2);
+function padZone(x, y){
+  var g = padGeom(), dx = x - g.cx, dy = y - g.cy;
+  if (dx * dx + dy * dy > Math.pow(g.r * 1.12, 2)) return null;
+  var a = Math.atan2(dy, dx) * 180 / Math.PI; if (a < 0) a += 360;
+  if (a >= 30 && a < 150) return 'kick';      // bottom third
+  if (a >= 150 && a < 270) return 'punch';    // upper-left third
+  return 'back';                              // upper-right third
+}
+function drawPad(){
+  var g = padGeom(), r = g.r;
+  ctx.save();
+  ctx.globalAlpha = 0.92;
+  ctx.beginPath(); ctx.arc(g.cx, g.cy, r, 0, 6.2832);
+  ctx.fillStyle = 'rgba(12,12,16,0.50)'; ctx.fill();
+  var wedges = [['punch', 150, 270, punchTimer > 0], ['back', 270, 390, lookBack], ['kick', 30, 150, kickTimer > 0]];
+  for (var i = 0; i < wedges.length; i++){
+    var w = wedges[i], a0 = w[1] * Math.PI / 180, a1 = w[2] * Math.PI / 180;
+    ctx.beginPath(); ctx.moveTo(g.cx, g.cy); ctx.arc(g.cx, g.cy, r * 0.96, a0, a1); ctx.closePath();
+    ctx.fillStyle = w[3] ? 'rgba(214,176,74,0.70)' : 'rgba(24,24,30,0.44)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(232,226,208,0.42)'; ctx.lineWidth = 1.6; ctx.stroke();
+    var am = (a0 + a1) / 2;
+    ctx.fillStyle = w[3] ? '#1a1206' : '#efe8d8';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.round(r * 0.21) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(w[0].toUpperCase(), g.cx + Math.cos(am) * r * 0.58, g.cy + Math.sin(am) * r * 0.58);
   }
-  pad(P.punch, 'PUNCH', punchTimer > 0);
-  pad(P.back,  'BACK',  false);
-  pad(P.kick,  'KICK',  kickTimer > 0);
-  pad(P.gas,   'GAS',   throttle);
-  pad(P.brake, 'BRAKE', brake);
-  if (stickOn) {
-    ctx.strokeStyle = 'rgba(232,226,208,0.45)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(stickX, stickY, 44, 0, 6.2832); ctx.stroke();
-    ctx.fillStyle = 'rgba(232,226,208,0.75)';
-    ctx.beginPath(); ctx.arc(stickX + steer * 44, stickY, 14, 0, 6.2832); ctx.fill();
-  }
+  ctx.beginPath(); ctx.arc(g.cx, g.cy, r * 0.17, 0, 6.2832);
+  ctx.fillStyle = 'rgba(8,8,11,0.72)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(232,226,208,0.5)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.restore();
+}
+function drawStick(){
+  if (!stickOn) return;
+  var rr = 46;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(stickX, stickY, rr, 0, 6.2832);
+  ctx.fillStyle = 'rgba(10,10,14,0.26)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(232,226,208,0.42)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = 'rgba(232,226,208,0.55)';
+  ctx.font = 'bold 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('GAS',   stickX, stickY - rr * 0.66);
+  ctx.fillText('BRAKE', stickX, stickY + rr * 0.66);
+  ctx.beginPath(); ctx.arc(stickX + stickDX * rr * 0.72, stickY + stickDY * rr * 0.72, 15, 0, 6.2832);
+  ctx.fillStyle = throttle ? 'rgba(214,176,74,0.92)' : (brake ? 'rgba(207,42,28,0.92)' : 'rgba(232,226,208,0.85)');
+  ctx.fill();
+  ctx.restore();
 }
 
 /* ---------------- traffic and rivals -------------------------------------
@@ -961,7 +1000,7 @@ function frame(now){
   drawFoes();
   drawAttack();
   drawDash();
-  drawPads();
+  drawPad(); drawStick();
   drawMirror();
   audioTick();
   hud.textContent = hudText();
@@ -969,32 +1008,44 @@ function frame(now){
 }
 
 /* ---------------- input -------------------------------------------------- */
-function inRect(x, y, r){ return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 function down(x, y, id){
   audioStart();
   if (raceState === 'finish') { restartRace(); return; }
-  var r = layoutPads();
-  if (inRect(x, y, r.punch)) { attack('punch'); return; }
-  if (inRect(x, y, r.kick))  { attack('kick');  return; }
-  if (inRect(x, y, r.back))  { lookBack = true; return; }
-  if (inRect(x, y, r.gas))   { throttle = true; return; }
-  if (inRect(x, y, r.brake)) { brake = true; return; }
-  if (x < W * 0.52) {                       // the floating stick owns the left half
-    stickOn = true; stickId = id; stickX = x; stickY = y; steer = 0; return;
-  }
-  throttle = true;
+  var z = padZone(x, y);
+  if (z) { padId = id; setZone(z); return; }
+  stickOn = true; stickId = id; stickX = x; stickY = y; stickDX = 0; stickDY = 0;
+  steer = 0; throttle = false; brake = false;
+}
+function setZone(z){
+  if (z === padNow) return;
+  padNow = z;
+  if (z === 'punch') attack('punch');
+  else if (z === 'kick') attack('kick');
+  lookBack = (z === 'back');
 }
 function move(x, y, id){
+  if (padId === id) {
+    var z = padZone(x, y);
+    if (z) setZone(z); else { padNow = null; lookBack = false; }
+    return;
+  }
   if (stickOn && id === stickId) {
-    steer = Math.max(-1, Math.min(1, (x - stickX) / 70));
+    stickDX = Math.max(-1, Math.min(1, (x - stickX) / 70));
+    stickDY = Math.max(-1, Math.min(1, (y - stickY) / 70));
+    steer    = stickDX;
+    throttle = stickDY < -0.34;
+    brake    = stickDY >  0.34;
   }
 }
 function up(id){
-  if (stickOn && (id === undefined || id === stickId)) { stickOn = false; stickId = null; steer = 0; }
-  throttle = false; brake = false; lookBack = false;
+  if (padId === id) { padId = null; padNow = null; lookBack = false; }
+  if (stickOn && (id === undefined || id === stickId)) {
+    stickOn = false; stickId = null; steer = 0; stickDX = 0; stickDY = 0;
+    throttle = false; brake = false;
+  }
 }
-cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR, e.pointerId); });
-cv.addEventListener('pointermove', function(e){ if (stickOn) { e.preventDefault(); move(e.clientX * DPR, e.clientY * DPR, e.pointerId); } });
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR, e.pointerId); }, {passive:false});
+cv.addEventListener('pointermove', function(e){ e.preventDefault(); move(e.clientX * DPR, e.clientY * DPR, e.pointerId); }, {passive:false});
 window.addEventListener('pointerup', function(e){ up(e.pointerId); });
 window.addEventListener('pointercancel', function(e){ up(e.pointerId); });
 window.addEventListener('keydown', function(e){
@@ -1025,6 +1076,32 @@ window.__rr96 = {
                     if (o.throttle != null) throttle = o.throttle; if (o.pause != null) running = !o.pause; },
   resume: function(){ last = 0; }
 };
+
+/* ---------------- landscape only ------------------------------------------ */
+var rotEl = document.getElementById('rot');
+function isPortrait(){ return window.innerHeight > window.innerWidth; }
+function syncRot(){ rotEl.hidden = !isPortrait(); }
+window.addEventListener('resize', syncRot);
+window.addEventListener('orientationchange', syncRot);
+syncRot();
+function tryLock(){
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      var lp = screen.orientation.lock('landscape');
+      if (lp && lp.catch) lp.catch(function(){});
+    }
+  } catch (e) {}
+}
+function goLandscape(){
+  try {
+    var el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) {
+      var fp = el.requestFullscreen();
+      if (fp && fp.then) fp.then(tryLock, tryLock); else tryLock();
+    } else tryLock();
+  } catch (e) { tryLock(); }
+}
+document.addEventListener('pointerdown', goLandscape, { once: true });
 
 /* URL switches used by the capture harness, never by the game */
 var q = new URLSearchParams(location.search);
