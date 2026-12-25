@@ -519,7 +519,7 @@ function drawWalls(){
       ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xF, tF); ctx.lineTo(xF, rF.y);
       ctx.closePath();
       var FAC = FAC2[bi.fam];
-      ctx.save(); ctx.filter = 'brightness(0.60) saturate(0.72)';
+      ctx.save(); ctx.filter = 'brightness(0.70) saturate(0.70)';
       ctx.fillStyle = FAC2_BASE[bi.fam] || '#8f8a7e'; ctx.fill();
       var hh = rN.y - tN;
       var SHOPH = Math.min(300, bi.h * 0.42);           // ground floor, world units
@@ -530,9 +530,38 @@ function drawWalls(){
         ctx.save(); ctx.clip();
         var upH = shopTop - upTop;
         if (upH > 2) {
-          var dw = Math.max(6, upH * (FAC.naturalWidth / FAC.naturalHeight));
+          var bIdx = Math.floor(idx / 3);
           var xa = Math.min(xN, xF), xb = Math.max(xN, xF);
-          for (var dx2 = xa; dx2 < xb; dx2 += dw) ctx.drawImage(FAC, dx2, upTop, dw, upH);
+          var mir = hash1(bIdx * 13 + 5) < 0.5;                 // alternate the pattern hand per building
+          var rhy = 1.45 + 0.75 * hash1(bIdx * 19 + 8);          // window rhythm differs building to building
+          var near = rN.ppu > 0.030;
+          if (near) {
+            // one image band per floor, each with a recess shadow beneath it
+            var floors = Math.max(2, Math.min(9, Math.round(bi.h / 300)));
+            var bandH = upH / floors;
+            var dw = Math.max(6, bandH * (FAC.naturalWidth / FAC.naturalHeight) * rhy);
+            var phase = dw * hash1(bIdx * 23 + 11);
+            for (var fy = 0; fy < floors; fy++) {
+              var by = upTop + fy * bandH;
+              var off = (fy % 2) * dw * 0.5 + phase;
+              for (var dx2 = xa - dw + off; dx2 < xb; dx2 += dw) {
+                if (mir) { ctx.save(); ctx.translate(dx2 + dw, by); ctx.scale(-1, 1); ctx.drawImage(FAC, 0, 0, dw, bandH); ctx.restore(); }
+                else ctx.drawImage(FAC, dx2, by, dw, bandH);
+              }
+              ctx.fillStyle = 'rgba(0,0,0,0.20)';
+              ctx.fillRect(xa, by + bandH * 0.91, xb - xa, Math.max(1, bandH * 0.09));
+            }
+          } else {
+            var dw2 = Math.max(6, upH * (FAC.naturalWidth / FAC.naturalHeight) * rhy);
+            for (var dx4 = xa - dw2 * hash1(bIdx * 23 + 11); dx4 < xb; dx4 += dw2) {
+              if (mir) { ctx.save(); ctx.translate(dx4 + dw2, upTop); ctx.scale(-1, 1); ctx.drawImage(FAC, 0, 0, dw2, upH); ctx.restore(); }
+              else ctx.drawImage(FAC, dx4, upTop, dw2, upH);
+            }
+          }
+          // one material tint per block, so neighbours never read as the same building
+          var TINTS = ['rgba(126,96,58,0.10)', 'rgba(64,74,112,0.10)', 'rgba(18,18,18,0.08)', 'rgba(206,186,146,0.10)', 'rgba(92,104,74,0.09)'];
+          ctx.fillStyle = TINTS[Math.floor(hash1(bIdx * 7 + 2) * 5) % 5];
+          ctx.fillRect(xa - 2, upTop - 2, (xb - xa) + 4, upH + 4);
         }
         // the ground floor: shopfront glass, awning and sign band
         var SP = bi.shop;
