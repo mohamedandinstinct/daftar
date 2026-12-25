@@ -438,7 +438,7 @@ function drawBike(g, w, h, img){
 
 /* rivals wear different leathers: the player's sprite recoloured once per colour,
    clipped to the sprite's own alpha so the bike and helmet keep their shape */
-var RIVAL_SPRITES = [];
+var RIVAL_SPRITES = [], PLAYER_SPRITE = null;
 function buildRivalSprites(){
   if (!RIDER_IMG.complete || !RIDER_IMG.naturalWidth || RIVAL_SPRITES.length) return;
   var cols = ['#2f6b3e', '#8a5326', '#2c4a86', '#7a2b58'];
@@ -452,6 +452,15 @@ function buildRivalSprites(){
     g.fillRect(0, 0, c.width, c.height);
     RIVAL_SPRITES.push(c);
   }
+  // the player's jacket, recoloured from the same sprite so the bike and helmet keep their shape
+  var pc = document.createElement('canvas');
+  pc.width = RIDER_IMG.naturalWidth; pc.height = RIDER_IMG.naturalHeight;
+  var pg = pc.getContext('2d');
+  pg.drawImage(RIDER_IMG, 0, 0);
+  pg.globalCompositeOperation = 'source-atop';
+  pg.fillStyle = PLAYER_JACKET; pg.globalAlpha = 0.38;
+  pg.fillRect(0, 0, pc.width, pc.height);
+  PLAYER_SPRITE = pc;
 }
 
 var RIDER_DEPTH = 0.87;
@@ -479,8 +488,10 @@ function roadAt(depthSegs){
 function riderGeom(){
   // size and seat measured off the reference frame: the rider is 0.235 of the
   // frame height, standing on the road with road visible between it and the dash
-  var h = H * 0.235;
-  return { h: h, w: h * 0.47, base: H * 0.643,
+  // measured off the reference frame: the player's bike stands about 0.37 of the
+  // frame height, with its contact patch behind the dash, so only the upper body shows
+  var h = H * 0.375;
+  return { h: h, w: h * 0.47, base: H * 0.90,
            x: CX + (riderLat - camLateral) * 0.055 + lean * 12 };
 }
 function drawRider(){
@@ -499,7 +510,9 @@ function drawRider(){
   } else {
     ctx.rotate(lean * 0.30);
   }
-  drawBike(ctx, w, h, PLAYER_JACKET);   // drawBike draws from the contact patch up
+  // drawBike needs the sprite, not a colour: passing PLAYER_JACKET here made its
+  // readiness check fail, so the player's own bike was never drawn
+  drawBike(ctx, w, h, PLAYER_SPRITE || RIDER_IMG);   // drawBike draws from the contact patch up
   ctx.restore();
 }
 
