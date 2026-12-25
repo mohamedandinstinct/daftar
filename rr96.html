@@ -1277,7 +1277,7 @@ function resetFoes(){
   // twelve racers ahead of you and four lots of traffic that keeps coming
   for (var i = 0; i < 12; i++) {
     var f = spawnFoe({}, true, 'rival');
-    f.dist = travelled + SEG * (1.1 + i * 2.2 + Math.random() * 1.2);   // the pack starts right in front of you, as in the reference
+    f.dist = travelled + SEG * (0.22 + i * 0.85 + Math.random() * 0.5);   // the pack starts right in front of you, as in the reference
     // rivals run at your pace, not slower: in the reference the pack stays with you
     // the whole race, so the multiplier brackets 1.0
     f.speed = 0.95 + Math.random() * 0.12;
