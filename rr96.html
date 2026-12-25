@@ -1079,7 +1079,7 @@ function drawDash(){
   var gfs = Math.round(Math.min(dh * 0.16, 18));
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
   var gw = ctx.measureText(gt).width;
-  var gx = Math.max(6, W * 0.215 - 14 - gw), gy = y0 + dh * 0.125;
+  var gx = Math.max(6, W * 0.215 - 14 - gw), gy = y0 + dh * 0.42;   // on the binnacle, not floating over the road
   ctx.fillStyle = 'rgba(6,6,9,0.80)';
   ctx.fillRect(gx - gfs * 0.34, gy - gfs * 0.72, gw + gfs * 0.68, gfs * 1.44);
   ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -1375,6 +1375,7 @@ function step(dt){
   lean += (steer * MAXLEAN - lean) * Math.min(1, 9 * dt);
   if (punchTimer > 0) punchTimer -= dt;
   if (kickTimer  > 0) kickTimer  -= dt;
+  if (backTimer  > 0) backTimer  -= dt;
   // camera.c follows three quarters of the rider's offset, damped
   camLateral += (riderLat * 0.75 - camLateral) * Math.min(1, 12 * dt);
   if (raceState === 'countdown') {
