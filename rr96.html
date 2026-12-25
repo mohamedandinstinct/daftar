@@ -363,11 +363,13 @@ function drawHills(){
 /* distance haze: the far end of the view fades into the sky instead of
    ending on a hard line (the original's backdrop does the same job) */
 function drawHaze(){
-  var hz = ctx.createLinearGradient(0, HORIZON - 30, 0, HORIZON + 10);
-  hz.addColorStop(0.00, 'rgba(190,208,238,0.52)');
-  hz.addColorStop(0.60, 'rgba(180,198,224,0.22)');
+  // fade in from the top as well as out at the bottom: a gradient that starts at
+  // full alpha put a hard straight edge right across the sky
+  var hz = ctx.createLinearGradient(0, HORIZON - 46, 0, HORIZON + 8);
+  hz.addColorStop(0.00, 'rgba(190,208,238,0.00)');
+  hz.addColorStop(0.58, 'rgba(186,204,234,0.34)');
   hz.addColorStop(1.00, 'rgba(170,190,216,0.00)');
-  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 26, W, 28);
+  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 46, W, 54);
 }
 
 /* ---------------- the rider and the bike ---------------------------------
@@ -512,14 +514,19 @@ function blockInfo(idx){
   var r = hash1(b + 11), r2 = hash1(b * 3 + 7);
   var step = hash1(b * 7 + 3);
   // three height tiers so the skyline steps down the street the way the video's does
-  var h = step < 0.24 ? 320 + r * 300 : (step < 0.62 ? 760 + r * 420 : 1250 + r * 780);
+  // the video's street wall is mostly low-rise with the odd taller block: keep the
+  // three tiers but drop them so the skyline reads massed, not spiky
+  var h = step < 0.30 ? 320 + r * 260 : (step < 0.68 ? 620 + r * 420 : 1050 + r * 600);
   // colour family per block: the video mixes gold, brick and grey concrete
   var fam = FAC2_KEYS[Math.floor(hash1(b * 5 + 17) * 5) % 5];
   var shop = SHOPS[Math.floor(hash1(b * 9 + 23) * 4) % 4];
   // blocks sit at slightly different depths, so the street wall steps in and out
   var sb = hash1(b * 11 + 29);
   var setback = sb < 0.30 ? 0 : (sb < 0.62 ? 48 : (sb < 0.86 ? 110 : 180));
-  return { h: h, fam: fam, shop: shop, setback: setback, win: '#242a31' };
+  // a per-block height factor, so the depth cap does not line every far block up
+  // on one flat edge
+  var hf = 0.55 + 0.75 * hash1(b * 13 + 5);
+  return { h: h, fam: fam, shop: shop, setback: setback, win: '#242a31', hf: hf };
 }
 function drawWalls(){
   var base = Math.floor(camPos), frac = camPos - base;
@@ -535,7 +542,13 @@ function drawWalls(){
       var xN = CX + (rN.xv + side * off - camLateral) * rN.ppu;
       var xF = CX + (rF.xv + side * off - camLateral) * rF.ppu;
       if ((xN < -W && xF < -W) || (xN > W * 2 && xF > W * 2)) continue;
-      var tN = rN.y - bi.h * rN.ppu, tF = rF.y - bi.h * rF.ppu;
+      // how tall a block may stand on screen, by depth: the video's far end is a
+      // low massed skyline fading into haze, so distant blocks are capped short
+      // and only near ones are allowed to run up out of frame
+      var capN = (46 + 620 * Math.min(rN.ppu, 0.55)) * bi.hf;
+      var capF = (46 + 620 * Math.min(rF.ppu, 0.55)) * bi.hf;
+      var hN = Math.min(bi.h * rN.ppu, capN), hF = Math.min(bi.h * rF.ppu, capF);
+      var tN = rN.y - hN, tF = rF.y - hF;
       // the pavement between the road edge and the buildings
       var xeN = CX + (rN.xv + side * (ROADW / 2) - camLateral) * rN.ppu;
       var xeF = CX + (rF.xv + side * (ROADW / 2) - camLateral) * rF.ppu;
@@ -594,7 +607,7 @@ function drawWalls(){
             }
           }
           // one material tint per block, so neighbours never read as the same building
-          var TINTS = ['rgba(126,96,58,0.10)', 'rgba(64,74,112,0.10)', 'rgba(18,18,18,0.08)', 'rgba(206,186,146,0.10)', 'rgba(92,104,74,0.09)'];
+          var TINTS = ['rgba(150,104,52,0.14)', 'rgba(60,72,108,0.08)', 'rgba(18,18,18,0.07)', 'rgba(214,190,142,0.14)', 'rgba(96,108,72,0.09)'];
           ctx.fillStyle = TINTS[Math.floor(hash1(bIdx * 7 + 2) * 5) % 5];
           ctx.fillRect(xa - 2, upTop - 2, (xb - xa) + 4, upH + 4);
         }
@@ -617,7 +630,7 @@ function drawWalls(){
             }
           }
         }
-        ctx.fillStyle = 'rgba(56,66,104,0.26)';
+        ctx.fillStyle = 'rgba(88,70,52,0.18)';   // warm the wall: the video's facades are sunlit stone and brick, not cool grey
         ctx.fillRect(Math.min(xN, xF) - 4, tN - 4, Math.abs(xF - xN) + 8, rN.y - tN + 8);
         ctx.restore();
       } else {
@@ -628,7 +641,7 @@ function drawWalls(){
       var prevB = blockInfo(idx - 1);
       if (prevB.setback !== bi.setback) {
         var xPrev = CX + (rN.xv + side * (WALL_IN + prevB.setback) - camLateral) * rN.ppu;
-        var tPrev = rN.y - prevB.h * rN.ppu;
+        var tPrev = rN.y - Math.min(prevB.h * rN.ppu, (46 + 620 * Math.min(rN.ppu, 0.55)) * prevB.hf);
         var topY = Math.min(tN, tPrev);
         ctx.fillStyle = 'rgba(26,24,22,0.62)';
         ctx.beginPath();
