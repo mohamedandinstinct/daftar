@@ -365,11 +365,12 @@ function drawHills(){
 function drawHaze(){
   // fade in from the top as well as out at the bottom: a gradient that starts at
   // full alpha put a hard straight edge right across the sky
-  var hz = ctx.createLinearGradient(0, HORIZON - 46, 0, HORIZON + 8);
+  var hz = ctx.createLinearGradient(0, HORIZON - 78, 0, HORIZON + 16);
   hz.addColorStop(0.00, 'rgba(190,208,238,0.00)');
-  hz.addColorStop(0.58, 'rgba(186,204,234,0.34)');
-  hz.addColorStop(1.00, 'rgba(170,190,216,0.00)');
-  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 46, W, 54);
+  hz.addColorStop(0.42, 'rgba(188,206,236,0.10)');
+  hz.addColorStop(0.72, 'rgba(186,204,234,0.20)');
+  hz.addColorStop(1.00, 'rgba(180,198,228,0.00)');
+  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 78, W, 94);
 }
 
 /* ---------------- the rider and the bike ---------------------------------
