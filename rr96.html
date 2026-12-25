@@ -108,17 +108,24 @@ function makeAsphalt(){
   var g = t.getContext('2d');
   g.fillStyle = '#57515b'; g.fillRect(0,0,256,256);
   var rnd = mulberry32(7);
-  for (var i=0;i<26000;i++){
+  for (var i=0;i<5000;i++){
     var x = rnd()*256, y = rnd()*256, v = 60 + Math.floor(rnd()*70);
-    g.fillStyle = 'rgba('+(v+6)+','+v+','+(v+4)+','+(0.22+rnd()*0.46)+')';
-    g.fillRect(x, y, 1 + (rnd()<0.15?1:0), 1);
+    g.fillStyle = 'rgba('+(v+6)+','+v+','+(v+4)+','+(0.08+rnd()*0.14)+')';
+    g.fillRect(x, y, 1, 1);
   }
   // coarse tar patches so the surface is not uniform noise
   for (var k=0;k<26;k++){
     g.fillStyle = 'rgba(34,30,36,'+(0.05+rnd()*0.09)+')';
     g.beginPath(); g.ellipse(rnd()*256, rnd()*256, 12+rnd()*40, 6+rnd()*20, rnd()*3, 0, 6.2832); g.fill();
   }
-  return t;
+  // the video's tarmac reads soft at 844 wide: one blur pass over the whole
+  // texture, so a scanline is not a random slice of noise
+  var t2 = document.createElement('canvas'); t2.width = 256; t2.height = 256;
+  var g2 = t2.getContext('2d');
+  g2.fillStyle = '#57515b'; g2.fillRect(0, 0, 256, 256);
+  g2.filter = 'blur(1.1px)';
+  g2.drawImage(t, 0, 0);
+  return t2;
 }
 function makeSky(){
   var t = document.createElement('canvas'); t.width = 64; t.height = 256;
@@ -192,24 +199,32 @@ function hsh(n){ var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Ma
 /* one lumpy cumulus mass, rendered once into an offscreen canvas and blitted
    at several sizes: cheap on a phone and lumpier than per-frame gradients */
 function makeCloud(){
-  var c = document.createElement('canvas'); c.width = 512; c.height = 200;
+  var c = document.createElement('canvas'); c.width = 512; c.height = 110;
   var g = c.getContext('2d');
-  for (var i = 0; i < 22; i++){
+  // wide shallow wisps piled on one level base, the way the video's banks sit:
+  // long low ellipses, not one round cumulus
+  for (var i = 0; i < 26; i++){
     var r = hsh(i * 5 + 1), a = hsh(i * 3 + 2), b = hsh(i * 7 + 3);
-    var px = 56 + r * 400;
-    var py = 122 - Math.pow(a, 1.7) * 78;        // most puffs high: a flat-ish base
-    var pr = 34 + b * 58;
-    var rg = g.createRadialGradient(px, py, 0, px, py, pr);
-    rg.addColorStop(0.00, 'rgba(255,255,255,0.96)');
-    rg.addColorStop(0.55, 'rgba(252,253,255,0.82)');
-    rg.addColorStop(1.00, 'rgba(238,244,252,0)');
+    var px = 40 + r * 432;
+    var py = 74 - Math.pow(a, 1.35) * 38;
+    var prx = 44 + b * 96;
+    var pry = prx * (0.15 + 0.13 * hsh(i * 11 + 5));
+    var rg = g.createRadialGradient(px, py, 0, px, py, prx);
+    rg.addColorStop(0.00, 'rgba(255,255,255,0.60)');
+    rg.addColorStop(0.45, 'rgba(249,251,255,0.44)');
+    rg.addColorStop(1.00, 'rgba(236,242,252,0)');
+    g.save(); g.translate(px, py); g.scale(1, pry / prx); g.translate(-px, -py);
     g.fillStyle = rg;
-    g.beginPath(); g.ellipse(px, py, pr, pr * 0.72, 0, 0, 6.2832); g.fill();
+    g.beginPath(); g.arc(px, py, prx, 0, 6.2832); g.fill();
+    g.restore();
   }
-  var sg = g.createLinearGradient(0, 98, 0, 172);   // grey underside for weight
-  sg.addColorStop(0, 'rgba(150,166,190,0)');
-  sg.addColorStop(1, 'rgba(130,146,176,0.30)');
-  g.fillStyle = sg; g.fillRect(0, 98, 512, 74);
+  // flat underside, faded out so the base is level but not a hard line
+  var cut = g.createLinearGradient(0, 72, 0, 104);
+  cut.addColorStop(0, 'rgba(0,0,0,0)');
+  cut.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = cut; g.fillRect(0, 72, 512, 38);
+  g.globalCompositeOperation = 'source-over';
   return c;
 }
 
@@ -225,14 +240,14 @@ function drawWorld(){
   ctx.drawImage(SKY, 0, 0, 64, 256, 0, 0, W, HORIZON + 2);
   // clouds: one lumpy mass blitted at six sizes, drifting as the road turns
   var drift = (travelled * 0.0005 + camLateral * 0.02);
-  for (var ci = 0; ci < 6; ci++) {
-    var cw = W * (0.24 + 0.24 * hsh(ci * 3 + 1));
+  for (var ci = 0; ci < 8; ci++) {
+    var cw = W * (0.16 + 0.26 * hsh(ci * 3 + 1));
     var ch = cw * CLOUD.height / CLOUD.width;
-    var cxp = ((ci * 0.21 + 0.08) * W + hsh(ci * 7 + 2) * W - drift) % (W + cw);
+    var cxp = ((ci * 0.145 + 0.04) * W + hsh(ci * 7 + 2) * W - drift) % (W + cw);
     if (cxp < -cw) cxp += W + cw;
-    var cyp = HORIZON * (0.02 + 0.46 * hsh(ci * 11 + 3)) - ch * 0.42;
+    var cyp = HORIZON * (0.02 + 0.52 * hsh(ci * 11 + 3)) - ch * 0.45;
     if (cyp > HORIZON - ch * 0.55) cyp = HORIZON - ch * 0.55;
-    ctx.globalAlpha = 0.70 + 0.26 * hsh(ci * 13 + 4);
+    ctx.globalAlpha = 0.52 + 0.30 * hsh(ci * 13 + 4);
     ctx.drawImage(CLOUD, cxp, cyp, cw, ch);
     ctx.globalAlpha = 1;
   }
@@ -628,15 +643,26 @@ function drawWalls(){
       // cornice: one roofline per block, overhanging the street with a shadow beneath
       if (rN.ppu > 0.02) {
         var parH = Math.max(2, 34 * rN.ppu);
-        var ov = Math.min(40 * rN.ppu, 22);
-        var cx0 = Math.min(xN, xF), cw = Math.abs(xF - xN) + 1;
-        var ox = side < 0 ? cx0 : cx0 - ov, ow = cw + ov;
+        var ov = Math.min(40 * rN.ppu, 14) * (side < 0 ? -1 : 1);   // overhang towards the street
+        // the roofline runs with the road's perspective, so the cornice follows the
+        // same slant: a flat bar would hang out over the sky at the block's far end
         ctx.fillStyle = 'rgba(104,99,90,0.94)';
-        ctx.fillRect(ox, tN, ow, parH);
+        ctx.beginPath();
+        ctx.moveTo(xN + ov, tN); ctx.lineTo(xF + ov, tF);
+        ctx.lineTo(xF + ov, tF + parH); ctx.lineTo(xN + ov, tN + parH);
+        ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(18,16,14,0.45)';
-        ctx.fillRect(ox, tN + parH, ow, Math.max(1.5, 11 * rN.ppu));
+        var shH = Math.max(1.5, 11 * rN.ppu);
+        ctx.beginPath();
+        ctx.moveTo(xN + ov, tN + parH); ctx.lineTo(xF + ov, tF + parH);
+        ctx.lineTo(xF + ov, tF + parH + shH); ctx.lineTo(xN + ov, tN + parH + shH);
+        ctx.closePath(); ctx.fill();
         ctx.fillStyle = 'rgba(210,204,190,0.20)';
-        ctx.fillRect(ox, tN, ow, Math.max(1, 3 * rN.ppu));
+        var hlH = Math.max(1, 3 * rN.ppu);
+        ctx.beginPath();
+        ctx.moveTo(xN + ov, tN); ctx.lineTo(xF + ov, tF);
+        ctx.lineTo(xF + ov, tF + hlH); ctx.lineTo(xN + ov, tN + hlH);
+        ctx.closePath(); ctx.fill();
       }
       // a bay window stack projecting from the facade, so the wall has depth in the near field
       if (rN.ppu > 0.055 && bi.h > 360 && Math.abs(xF - xN) > 24) {
