@@ -1437,7 +1437,7 @@
       ctx.clearRect(0, 0, W, H);
       RRGL.frame({
         dist: distance, playerX: playerX, speed: speedKmh, objects: objects,
-        state: state, lean: lean, punchT: punchT, kickT: kickT,
+        state: state, lean: lean, punchT: punchT, kickT: kickT, punchDir: punchDir,
         finishZ: TRACK_M,
         fogNear: 90, fogFar: 330
       });
