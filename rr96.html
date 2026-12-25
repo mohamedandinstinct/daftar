@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>rr96</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{display:block;width:100vw;height:100vh}
+#hud{position:fixed;left:8px;top:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#efe8d8;
+  background:rgba(0,0,0,.42);padding:6px 9px;border-radius:6px;white-space:pre;pointer-events:none;letter-spacing:.02em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<script>
+'use strict';
+/* ============================================================================
+   rr96 - Road Rash 1996 PC, rebuilt from the PC source.
+   Geometry and projection constants are taken from the original engine as
+   documented in its decompilation and source port:
+     open-rash  (GPL-3.0)  github.com/Replica-/open-rash     @139a586c
+       src/render/gpu_scene.c, src/platform/ddraw/world3d.inc,
+       src/render/road_view.c, src/render/road_view_tables.c,
+       src/road/road_types.h, src/race/camera.c, src/race/physics.c
+     rr95decomp (AGPL-3.0) github.com/xzyxzy/rr95decomp       @56d425ed
+   Facts used, verbatim from those files:
+     - true perspective, focal 320 in a 640-wide frame;
+       one road segment is 2.07*320 = 662.4 world units long (W3_L)
+     - the eye stands 1.02 segments past the view's start (W3_EYE)
+     - 33 road segments in view (rr_rvCount), 128-piece road ring
+     - road width ~1000 world units (road_types.h), eye height 150 units
+       (camera.c clamps g_camY to 0x96)
+     - a section's curve is the change of lateral slope per segment, its
+       hill the change of height per segment (road_types.h)
+     - screen x = (x - camLateral) * scale + width/2,
+       screen y = (camHeight - y) * scale + horizon  (rr_WorldToScreen)
+   No code is copied; the projection is reimplemented in JS from those facts.
+   ========================================================================== */
+
+var SEG      = 662.4;   // world units per road segment        (W3_L)
+var EYE      = 1.02;    // eye distance past the view start     (W3_EYE)
+var VIEWSEG  = 33;      // segments in view                     (rr_rvCount)
+var ROADW    = 1000;    // road width, world units
+var LANES    = 4;
+var LANEW    = ROADW / LANES;
+var CAMH     = 150;     // eye height above the road
+var RING     = 2048;    // road ring length, segments
+
+var cv  = document.getElementById('c');
+var ctx = cv.getContext('2d', { alpha: false });
+var W = 0, H = 0, DPR = 1, FOCAL = 320, CX = 0, HORIZON = 0;
+
+/* ---------------- road ring: curve and hill are per-segment deltas -------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var ring = {
+  curve: new Float32Array(RING),   // lateral slope change per segment
+  hill:  new Float32Array(RING),   // height change per segment
+  cx:    new Float32Array(RING+1), // accumulated lateral centre offset
+  cy:    new Float32Array(RING+1)  // accumulated height
+};
+(function buildRing(){
+  var rnd = mulberry32(19960625);   // fixed seed: the same road every load
+  var i = 0, dx = 0, dy = 0, x = 0, y = 0;
+  var tCurve = 0, tHill = 0, left = 0, sgn = 1, hsgn = 1;
+  while (i < RING) {
+    // a bend runs for its own length, then the next one turns back: the
+    // lateral slope never runs away (that is what the original's authored
+    // course stream does, road_types.h: curve = slope change per segment)
+    if (left <= 0) {
+      left = 13 + Math.floor(rnd()*20);
+      var p = rnd();
+      sgn = -sgn;
+      tCurve = p < 0.15 ? 0 : sgn * (8.0 + rnd()*5.0);
+      var hp = rnd();
+      hsgn = -hsgn;
+      tHill = hp < 0.30 ? 0 : hsgn * (0.6 + rnd()*0.9);
+    }
+    ring.curve[i] = tCurve;
+    ring.hill[i]  = tHill;
+    dx += ring.curve[i]; x += dx;
+    dy += ring.hill[i];  y += dy;
+    ring.cx[i] = x; ring.cy[i] = y;
+    i++; left--;
+  }
+  ring.cx[RING] = x + dx; ring.cy[RING] = y + dy;
+})();
+
+/* ---------------- textures (procedural, no assets) ------------------------ */
+function makeAsphalt(){
+  var t = document.createElement('canvas'); t.width = 256; t.height = 256;
+  var g = t.getContext('2d');
+  g.fillStyle = '#5d5d5f'; g.fillRect(0,0,256,256);
+  var rnd = mulberry32(7);
+  for (var i=0;i<26000;i++){
+    var x = rnd()*256, y = rnd()*256, v = 60 + Math.floor(rnd()*70);
+    g.fillStyle = 'rgba('+v+','+v+','+(v+2)+','+(0.25+rnd()*0.5)+')';
+    g.fillRect(x, y, 1 + (rnd()<0.15?1:0), 1);
+  }
+  // coarse tar patches so the surface is not uniform noise
+  for (var k=0;k<26;k++){
+    g.fillStyle = 'rgba(40,40,42,'+(0.05+rnd()*0.08)+')';
+    g.beginPath(); g.ellipse(rnd()*256, rnd()*256, 12+rnd()*40, 6+rnd()*20, rnd()*3, 0, 6.2832); g.fill();
+  }
+  return t;
+}
+function makeSky(){
+  var t = document.createElement('canvas'); t.width = 64; t.height = 256;
+  var g = t.getContext('2d');
+  var gr = g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0.00,'#2f74c8'); gr.addColorStop(0.45,'#69a6e0');
+  gr.addColorStop(0.78,'#b8d4ea'); gr.addColorStop(1.00,'#dfe9ef');
+  g.fillStyle = gr; g.fillRect(0,0,64,256);
+  return t;
+}
+var TEX = makeAsphalt(), SKY = makeSky();
+
+/* ---------------- state -------------------------------------------------- */
+var camPos = 120;        // camera position along the ring, in segments
+var travelled = 0;       // world distance covered, units
+var speed = 2.0;         // segments per second
+var SPEED_MAX = 4.7, SPEED_ACC = 1.25, SPEED_DRAG = 0.55;  // 4.7 seg/s = 131 mph
+var camLateral = 0;      // lateral offset of the eye, world units
+var riderLat = 0;        // rider's lateral offset from the road centre
+var throttle = false, brake = false, steer = 0;
+var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
+var TEXLEN = 256;             // texture repeat length, world units
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, Math.floor(window.innerWidth  * DPR));
+  H = Math.max(1, Math.floor(window.innerHeight * DPR));
+  cv.width = W; cv.height = H;
+  FOCAL   = W / 2;          // focal 320 in a 640-wide frame  ->  W/2
+  CX      = W / 2;
+  HORIZON = Math.round(H * 0.40);
+  ctx.imageSmoothingEnabled = false;
+}
+window.addEventListener('resize', resize);
+
+/* ---------------- projection --------------------------------------------- */
+/* one projected road segment, in screen space */
+function projectSegment(base, frac, i){
+  var idx = base + i;
+  var dn  = (i - frac + EYE) * SEG;      // depth of the near edge, units
+  if (dn < 0.30 * SEG) dn = 0.30 * SEG;  // never project the road from behind the eye
+  var df  = dn + SEG;
+  // the eye is yawed and pitched with the road under it (camera.c keeps the
+  // rider's section centred), so the road's local slope at the camera is
+  // removed and only the bend / crest ahead is left in the view
+  var x0 = ring.cx[base], x1 = ring.cx[base+1] - x0;
+  var y0 = ring.cy[base], y1 = ring.cy[base+1] - y0;
+  var xn = ring.cx[idx]   - x0 - x1 * i        - camLateral;
+  var xf = ring.cx[idx+1] - x0 - x1 * (i + 1)  - camLateral;
+  var yn = ring.cy[idx]   - y0 - y1 * i;
+  var yf = ring.cy[idx+1] - y0 - y1 * (i + 1);
+  var sn = FOCAL / dn, sf = FOCAL / df;
+  return {
+    dn: dn, df: df,
+    syN: HORIZON + (CAMH - yn) * sn, syF: HORIZON + (CAMH - yf) * sf,
+    xlN: CX + (xn - ROADW/2) * sn,  xrN: CX + (xn + ROADW/2) * sn,
+    xlF: CX + (xf - ROADW/2) * sf,  xrF: CX + (xf + ROADW/2) * sf,
+    sn: sn, sf: sf, xn: xn, yn: yn
+  };
+}
+
+/* ---------------- draw --------------------------------------------------- */
+var GRASS = '#3f5c33', CURB = '#8b8b86';
+
+function drawWorld(){
+  var base = Math.floor(camPos), frac = camPos - base;
+  var i, s, segs = [];
+
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+  // sky, then the ground plane below the horizon
+  ctx.drawImage(SKY, 0, 0, 64, 256, 0, 0, W, HORIZON + 2);
+  var gg = ctx.createLinearGradient(0, HORIZON, 0, H);
+  gg.addColorStop(0, '#6f7f6a'); gg.addColorStop(0.06, GRASS); gg.addColorStop(1, '#2c3f25');
+  ctx.fillStyle = gg; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+
+  for (i = -1; i < VIEWSEG; i++) segs.push(projectSegment(base, frac, i));
+
+  // far to near: the near segment paints over the far one
+  for (i = VIEWSEG - 1; i >= -1; i--) {
+    s = segs[i + 1];
+    var dy = s.syN - s.syF;
+    if (Math.abs(dy) < 0.0001) continue;
+    var yTop = Math.min(s.syF, s.syN), yBot = Math.max(s.syF, s.syN);
+    var yA = Math.max(Math.floor(yTop), HORIZON - 2), yB = Math.min(Math.ceil(yBot) + 1, H);
+    for (var y = yA; y < yB; y++) {
+      var t = (y - s.syF) / dy;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      var xl = s.xlF + (s.xlN - s.xlF) * t;
+      var xr = s.xrF + (s.xrN - s.xrF) * t;
+      if (xr - xl < 0.6) continue;
+      var z   = 1 / ((1 - t) / s.df + t / s.dn);   // depth at this scanline
+      var ppu = FOCAL / z;                          // pixels per world unit
+      var d   = travelled + z;                      // distance along the road
+      var row = Math.floor(d / TEXLEN * 256) & 255;
+
+      // kerb strip, then the asphalt
+      var kw = 90 * ppu;
+      ctx.fillStyle = CURB;
+      ctx.fillRect(xl - kw, y, kw + 0.6, 1);
+      ctx.fillRect(xr, y, kw + 0.6, 1);
+      ctx.drawImage(TEX, 0, row, 256, 1, xl, y, xr - xl, 1);
+
+      // markings: outer edge lines, dashed lane lines, double yellow centre
+      var span = xr - xl;
+      var wEdge = Math.max(1, 9 * ppu), wLane = Math.max(1, 8 * ppu), wYel = Math.max(1, 7 * ppu);
+      ctx.fillStyle = '#e8e6dd';
+      ctx.fillRect(xl + span * 0.022 - wEdge/2, y, wEdge, 1);
+      ctx.fillRect(xl + span * 0.978 - wEdge/2, y, wEdge, 1);
+      var dashOn = (d % 900) < 380;
+      if (dashOn) {
+        ctx.fillRect(xl + span * 0.25 - wLane/2, y, wLane, 1);
+        ctx.fillRect(xl + span * 0.75 - wLane/2, y, wLane, 1);
+      }
+      ctx.fillStyle = '#e0c040';
+      ctx.fillRect(xl + span * 0.5 - wYel*1.6, y, wYel, 1);
+      ctx.fillRect(xl + span * 0.5 + wYel*0.6, y, wYel, 1);
+    }
+
+    // roadside poles every 8 segments: the clearest read on the world moving
+    if (((base + i) % 8 + 8) % 8 === 0 && s.dn > 200) {
+      var off = ROADW/2 + 260;
+      for (var side = -1; side <= 1; side += 2) {
+        var px = CX + (s.xn + off * side) * s.sn;
+        var py = s.syN;
+        var ph = 460 * s.sn, pw = Math.max(1, 26 * s.sn);
+        if (px < -400 || px > W + 400 || ph < 1) continue;
+        ctx.fillStyle = '#2b2b2e'; ctx.fillRect(px - pw/2, py - ph, pw, ph);
+        ctx.fillStyle = '#d8d8d0'; ctx.fillRect(px - pw/2, py - ph, pw, Math.max(1, ph * 0.12));
+      }
+    }
+  }
+}
+
+/* distance haze: the far end of the view fades into the sky instead of
+   ending on a hard line (the original's backdrop does the same job) */
+function drawHaze(){
+  var hz = ctx.createLinearGradient(0, HORIZON - 30, 0, HORIZON + 10);
+  hz.addColorStop(0.00, 'rgba(176,200,222,0.92)');
+  hz.addColorStop(0.55, 'rgba(170,186,178,0.42)');
+  hz.addColorStop(1.00, 'rgba(160,176,164,0.00)');
+  ctx.fillStyle = hz; ctx.fillRect(0, HORIZON - 30, W, 40);
+}
+
+/* the rider: a dot until the engine is proved (art comes after motion) */
+function drawRider(){
+  var z = (EYE + 1.05) * SEG;
+  var ppu = FOCAL / z;
+  var x = CX + (riderLat - camLateral) * ppu;
+  var y = HORIZON + CAMH * ppu;
+  var r = Math.max(5, 26 * ppu);
+  ctx.fillStyle = '#101014';
+  ctx.beginPath(); ctx.ellipse(x, y - r * 0.9, r * 0.62, r * 1.05, 0, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#b3202a';
+  ctx.beginPath(); ctx.ellipse(x, y - r * 2.0, r * 0.30, r * 0.30, 0, 0, 6.2832); ctx.fill();
+}
+
+/* ---------------- frame loop -------------------------------------------- */
+var hud = document.getElementById('hud');
+var last = 0, running = true;
+
+function step(dt){
+  if (throttle)      speed += SPEED_ACC * dt;
+  else if (brake)    speed -= SPEED_ACC * 2.2 * dt;
+  else               speed -= SPEED_DRAG * dt;
+  if (speed > SPEED_MAX) speed = SPEED_MAX;
+  if (speed < 0) speed = 0;
+  camPos    += speed * dt;
+  travelled += speed * dt * SEG;
+  camLateral = riderLat;
+  if (camPos > RING - 300) camPos -= RING - 600;
+}
+
+function mph(){ return speed * SEG * 3600 / UNITS_PER_MILE; }
+
+function hudText(){
+  return 'v0.1 road ring + projection\n'
+       + 'dist   ' + (travelled / UNITS_PER_MILE).toFixed(3) + ' mi\n'
+       + 'seg    ' + camPos.toFixed(2) + '\n'
+       + 'speed  ' + mph().toFixed(0) + ' mph\n'
+       + 'curve  ' + ring.curve[Math.floor(camPos)].toFixed(1)
+       + '   bend ' + Math.round(ring.cx[Math.floor(camPos)+33] - ring.cx[Math.floor(camPos)]
+                                - (ring.cx[Math.floor(camPos)+1] - ring.cx[Math.floor(camPos)]) * 33);
+}
+
+function frame(now){
+  if (!last) last = now;
+  var dt = (now - last) / 1000; last = now;
+  if (dt > 0.05) dt = 0.05;
+  if (running) step(dt);
+  drawWorld();
+  drawHaze();
+  drawRider();
+  hud.textContent = hudText();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- input -------------------------------------------------- */
+function down(x, y){
+  if (y > H * 0.72 && x < W * 0.28) brake = true; else throttle = true;
+}
+function up(){ throttle = false; brake = false; }
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR); });
+window.addEventListener('pointerup', up);
+window.addEventListener('pointercancel', up);
+window.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') { throttle = true; e.preventDefault(); }
+  if (e.key === 'ArrowDown' || e.key === 's') { brake = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', function(e){
+  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') throttle = false;
+  if (e.key === 'ArrowDown' || e.key === 's') brake = false;
+});
+
+/* ---------------- capture / debug hooks ---------------------------------- */
+window.__rr96 = {
+  state: function(){ return { miles: +(travelled / UNITS_PER_MILE).toFixed(4), seg: +camPos.toFixed(2),
+                              travelled: +travelled.toFixed(1), mph: +mph().toFixed(1),
+                              speed: +speed.toFixed(3), horizon: HORIZON, w: W, h: H }; },
+  set: function(o){ if (o.speed != null) speed = o.speed; if (o.seg != null) camPos = o.seg;
+                    if (o.throttle != null) throttle = o.throttle; if (o.pause != null) running = !o.pause; },
+  resume: function(){ last = 0; }
+};
+
+/* URL switches used by the capture harness, never by the game */
+var q = new URLSearchParams(location.search);
+if (q.has('speed')) speed = parseFloat(q.get('speed')) || speed;
+if (q.has('seg'))   camPos = parseFloat(q.get('seg')) || camPos;
+if (q.get('auto') === '1') throttle = true;
+
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
