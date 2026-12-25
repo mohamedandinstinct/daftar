@@ -302,49 +302,48 @@ function drawBike(g, w, h, jacket){
   var cx = w / 2;
   function E(x, y, rx, ry, col){ g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.2832); g.fill(); }
   // rear wheel: tyre, sidewall, rim
-  E(cx, h * 0.865, w * 0.155, h * 0.098, '#0e0e12');
-  E(cx, h * 0.865, w * 0.115, h * 0.072, '#1f1f27');
-  E(cx, h * 0.865, w * 0.055, h * 0.034, '#7c7c88');
+  E(cx, h * 0.855, w * 0.215, h * 0.105, '#0e0e12');
+  E(cx, h * 0.855, w * 0.165, h * 0.078, '#1f1f27');
+  E(cx, h * 0.855, w * 0.075, h * 0.036, '#8b8b96');
   // exhausts
   rrect(g, w * 0.19, h * 0.775, w * 0.17, h * 0.055, h * 0.02, '#a7a7b0');
   rrect(g, w * 0.64, h * 0.775, w * 0.17, h * 0.055, h * 0.02, '#a7a7b0');
   rrect(g, w * 0.17, h * 0.795, w * 0.06, h * 0.04, h * 0.015, '#3b3b45');
   rrect(g, w * 0.77, h * 0.795, w * 0.06, h * 0.04, h * 0.015, '#3b3b45');
   // tail unit with the stop light
-  rrect(g, w * 0.34, h * 0.705, w * 0.32, h * 0.075, h * 0.02, '#8d2229');
-  rrect(g, w * 0.38, h * 0.735, w * 0.24, h * 0.028, h * 0.01, '#ff6a6a');
+  rrect(g, w * 0.27, h * 0.695, w * 0.46, h * 0.085, h * 0.02, '#a02a34');
+  rrect(g, w * 0.33, h * 0.730, w * 0.34, h * 0.030, h * 0.01, '#ff6a6a');
   // seat
   rrect(g, w * 0.32, h * 0.635, w * 0.36, h * 0.075, h * 0.02, '#14141a');
   // legs gripping the tank, boots on the pegs
-  rrPath(g, [w*0.30,h*0.47, w*0.40,h*0.47, w*0.36,h*0.70, w*0.24,h*0.72], '#2f3a58');
-  rrPath(g, [w*0.70,h*0.47, w*0.60,h*0.47, w*0.64,h*0.70, w*0.76,h*0.72], '#2f3a58');
+  rrPath(g, [w*0.29,h*0.47, w*0.42,h*0.47, w*0.38,h*0.70, w*0.22,h*0.72], '#242a3a');
+  rrPath(g, [w*0.71,h*0.47, w*0.58,h*0.47, w*0.62,h*0.70, w*0.78,h*0.72], '#242a3a');
   rrect(g, w * 0.22, h * 0.695, w * 0.15, h * 0.070, h * 0.02, '#12121a');
   rrect(g, w * 0.63, h * 0.695, w * 0.15, h * 0.070, h * 0.02, '#12121a');
   // torso: tapered jacket
-  rrPath(g, [w*0.30,h*0.285, w*0.70,h*0.285, w*0.64,h*0.575, w*0.36,h*0.575], JC);
+  rrPath(g, [w*0.26,h*0.285, w*0.74,h*0.285, w*0.65,h*0.580, w*0.35,h*0.580], JC);
   rrPath(g, [w*0.30,h*0.285, w*0.38,h*0.285, w*0.40,h*0.575, w*0.36,h*0.575], JD);
   rrPath(g, [w*0.62,h*0.285, w*0.70,h*0.285, w*0.64,h*0.575, w*0.60,h*0.575], JD);
   // a stripe down the back
   rrPath(g, [w*0.465,h*0.29, w*0.535,h*0.29, w*0.525,h*0.57, w*0.475,h*0.57], '#b8322f');
   // shoulders and arms out to the bars
-  rrPath(g, [w*0.24,h*0.275, w*0.36,h*0.275, w*0.36,h*0.365, w*0.235,h*0.365], JC);
-  rrPath(g, [w*0.64,h*0.275, w*0.76,h*0.275, w*0.765,h*0.365, w*0.64,h*0.365], JC);
+  rrPath(g, [w*0.26,h*0.268, w*0.40,h*0.300, w*0.42,h*0.400, w*0.26,h*0.360], JC);
+  rrPath(g, [w*0.74,h*0.268, w*0.60,h*0.300, w*0.58,h*0.400, w*0.74,h*0.360], JC);
   rrPath(g, [w*0.235,h*0.33, w*0.315,h*0.33, w*0.20,h*0.565, w*0.10,h*0.555], JD);
   rrPath(g, [w*0.765,h*0.33, w*0.685,h*0.33, w*0.80,h*0.565, w*0.90,h*0.555], JD);
   rrect(g, w * 0.075, h * 0.535, w * 0.135, h * 0.055, h * 0.02, '#191920');
   rrect(g, w * 0.79,  h * 0.535, w * 0.135, h * 0.055, h * 0.02, '#191920');
   // handlebars and mirrors
-  rrect(g, w * 0.02, h * 0.585, w * 0.96, h * 0.030, h * 0.012, '#16161c');
-  rrect(g, w * 0.01, h * 0.495, w * 0.05, h * 0.10, h * 0.015, '#16161c');
-  rrect(g, w * 0.94, h * 0.495, w * 0.05, h * 0.10, h * 0.015, '#16161c');
+
   // helmet: white shell, dark visor edge, coloured band
-  E(cx, h * 0.175, w * 0.125, h * 0.115, '#eae6da');
+  E(cx, h * 0.170, w * 0.150, h * 0.098, '#eae6da');
   g.fillStyle = '#b8322f'; g.beginPath();
-  g.ellipse(cx, h * 0.175, w * 0.125, h * 0.115, 0, 0.75, 2.4); g.fill();
-  rrect(g, w * 0.385, h * 0.245, w * 0.23, h * 0.040, h * 0.015, '#1a1a22');
+  g.ellipse(cx, h * 0.170, w * 0.150, h * 0.098, 0, 0.80, 2.4); g.fill();
+  rrect(g, w * 0.375, h * 0.232, w * 0.25, h * 0.034, h * 0.014, '#1a1a22');
 }
 
-var RIDER_DEPTH = 1.42;   // segments in front of the eye, where the player sits
+var RIDER_DEPTH = 0.87;
+var PLAYER_JACKET = '#c0396b';   // segments in front of the eye, where the player sits
 
 /* the road's screen height and scale at a given depth, with the same tangent
    compensation the projector uses, so the rider sits on the road over a crest */
@@ -365,15 +364,19 @@ function roadAt(depthSegs){
 }
 
 function drawRider(){
-  var r = roadAt(RIDER_DEPTH);
-  var x = CX + (riderLat - camLateral) * r.ppu;
-  var h = 225 * r.ppu, w = h * 0.78;
-  ctx.fillStyle = 'rgba(0,0,0,0.30)';
-  ctx.beginPath(); ctx.ellipse(x, r.y - h * 0.01, w * 0.38, h * 0.05, 0, 0, 6.2832); ctx.fill();
+  // the player's bike is rigidly bolted to the camera: the original keeps it at
+  // the same screen spot and lets the world move past it (the road's own hill
+  // never lifts the rider off the dash), so this is a fixed screen anchor.
+  var dh = Math.round(H * 0.27);
+  var base = H - dh + Math.round(dh * 0.03);
+  var h = H * 0.33, w = h * 0.42;
+  var x = CX + (riderLat - camLateral) * 0.055 + lean * 12;
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(x, base - h * 0.02, w * 0.34, h * 0.032, 0, 0, 6.2832); ctx.fill();
   ctx.save();
-  ctx.translate(x, r.y);
-  ctx.rotate(lean * 0.36);                      // lean about the contact patch
-  drawBike(ctx, w, h);
+  ctx.translate(x, base - h);
+  ctx.rotate(lean * 0.30);
+  drawBike(ctx, w, h, PLAYER_JACKET);
   ctx.restore();
 }
 
@@ -521,47 +524,126 @@ function drawAttack(){
 
 /* ---------------- the dash ------------------------------------------------- */
 function drawDash(){
-  var dh = Math.round(Math.min(H * 0.20, 74));
+  var dh = Math.round(H * 0.27);
   var y0 = H - dh;
-  var g = ctx.createLinearGradient(0, y0, 0, H);
-  g.addColorStop(0, '#2a2a30'); g.addColorStop(0.35, '#141419'); g.addColorStop(1, '#08080b');
-  ctx.fillStyle = g; ctx.fillRect(0, y0, W, dh);
-  ctx.fillStyle = 'rgba(220,215,200,0.18)'; ctx.fillRect(0, y0, W, 2);
-  // speedometer
-  var cxg = Math.round(dh * 0.62) + 14, cyg = y0 + dh * 0.50, rg = Math.round(dh * 0.34);
-  ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.arc(cxg, cyg, rg, 0, 6.2832); ctx.fill();
-  ctx.strokeStyle = '#c9c3b2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cxg, cyg, rg, 0, 6.2832); ctx.stroke();
-  for (var i = 0; i <= 10; i++) {
-    var a = Math.PI * 0.78 + (Math.PI * 1.44) * (i / 10);
-    var r1 = rg * (i % 5 === 0 ? 0.66 : 0.78);
-    ctx.strokeStyle = i > 7 ? '#c8443c' : '#d8d2c0'; ctx.lineWidth = i % 5 === 0 ? 2 : 1;
-    ctx.beginPath(); ctx.moveTo(cxg + Math.cos(a) * r1, cyg + Math.sin(a) * r1);
-    ctx.lineTo(cxg + Math.cos(a) * rg * 0.92, cyg + Math.sin(a) * rg * 0.92); ctx.stroke();
+  // the cockpit: tank and fairing the bars are bolted to, seen from behind
+  ctx.beginPath();
+  ctx.moveTo(0, y0 + dh * 0.46);
+  ctx.quadraticCurveTo(W * 0.11, y0 + dh * 0.30, W * 0.31, y0 + dh * 0.11);
+  ctx.quadraticCurveTo(W * 0.43, y0 + dh * 0.00, W * 0.50, y0 + dh * 0.03);
+  ctx.quadraticCurveTo(W * 0.57, y0 + dh * 0.00, W * 0.69, y0 + dh * 0.11);
+  ctx.quadraticCurveTo(W * 0.89, y0 + dh * 0.30, W, y0 + dh * 0.46);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  var cg = ctx.createLinearGradient(0, y0, 0, H);
+  cg.addColorStop(0, '#26262e'); cg.addColorStop(0.45, '#111116'); cg.addColorStop(1, '#050507');
+  ctx.fillStyle = cg; ctx.fill();
+  ctx.strokeStyle = 'rgba(168,168,180,0.40)'; ctx.lineWidth = Math.max(1.5, dh * 0.022); ctx.stroke();
+
+  // gloved hands on the bars at both ends
+  function hand(sx){
+    ctx.save(); ctx.translate(sx, y0 + dh * 0.60); ctx.scale(sx < W / 2 ? 1 : -1, 1);
+    ctx.fillStyle = '#17171d';
+    ctx.beginPath(); ctx.ellipse(dh * 0.16, 0, dh * 0.26, dh * 0.20, -0.25, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#24242c';
+    ctx.beginPath(); ctx.ellipse(dh * 0.10, -dh * 0.06, dh * 0.17, dh * 0.12, -0.35, 0, 6.2832); ctx.fill();
+    ctx.restore();
   }
-  var na = Math.PI * 0.78 + Math.PI * 1.44 * Math.min(1, mph() / 150);
-  ctx.strokeStyle = '#e8b23c'; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(cxg, cyg); ctx.lineTo(cxg + Math.cos(na) * rg * 0.82, cyg + Math.sin(na) * rg * 0.82); ctx.stroke();
-  ctx.fillStyle = '#cfc9b8'; ctx.font = 'bold ' + Math.round(dh * 0.17) + 'px ui-monospace,Menlo,monospace';
+  hand(-dh * 0.10); hand(W + dh * 0.10);
+
+  // a cream-faced gauge with a red needle, like the pair on the bars
+  function gauge(cx, cy, r, v, maxv, label){
+    ctx.fillStyle = '#08080a'; ctx.beginPath(); ctx.arc(cx, cy, r * 1.18, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = '#42424e'; ctx.lineWidth = Math.max(1.4, r * 0.10);
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.10, 0, 6.2832); ctx.stroke();
+    var fg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.15, cx, cy, r * 1.1);
+    fg.addColorStop(0, '#f7f2e0'); fg.addColorStop(1, '#cbc3ab');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.fill();
+    var a0 = Math.PI * 0.76, a1 = Math.PI * 2.24;
+    for (var i = 0; i <= 10; i++) {
+      var a = a0 + (a1 - a0) * (i / 10);
+      ctx.strokeStyle = i >= 8 ? '#9e2419' : '#20202a';
+      ctx.lineWidth = i % 5 === 0 ? Math.max(1.5, r * 0.085) : Math.max(1, r * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r * 0.70, cy + Math.sin(a) * r * 0.70);
+      ctx.lineTo(cx + Math.cos(a) * r * 0.90, cy + Math.sin(a) * r * 0.90);
+      ctx.stroke();
+    }
+    if (r > 16) {
+      ctx.fillStyle = '#20202a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold ' + Math.round(r * 0.24) + 'px ui-monospace,Menlo,monospace';
+      for (var i = 0; i <= 10; i += 2) {
+        var a = a0 + (a1 - a0) * (i / 10);
+        ctx.fillText(String(Math.round(maxv * i / 10)), cx + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52);
+      }
+    }
+    var t = Math.max(0, Math.min(1, v / maxv));
+    var an = a0 + (a1 - a0) * t;
+    ctx.strokeStyle = '#c0271d'; ctx.lineWidth = Math.max(1.5, r * 0.095);
+    ctx.beginPath();
+    ctx.moveTo(cx - Math.cos(an) * r * 0.14, cy - Math.sin(an) * r * 0.14);
+    ctx.lineTo(cx + Math.cos(an) * r * 0.84, cy + Math.sin(an) * r * 0.84);
+    ctx.stroke();
+    ctx.fillStyle = '#15151a'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.11, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.beginPath(); ctx.ellipse(cx - r * 0.26, cy - r * 0.34, r * 0.50, r * 0.30, -0.5, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#3a3a44'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.round(r * 0.17) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(label, cx, cy + r * 0.46);
+  }
+  var gr = dh * 0.34, gcy = y0 + dh * 0.63;
+  gauge(W * 0.345, gcy, gr, mph(), 150, 'MPH');
+  var gear = Math.max(1, Math.min(5, Math.floor(mph() / 26) + 1));
+  gauge(W * 0.655, gcy, gr, (mph() % 26) / 26 * 11 + 1, 11, 'RPM');
+
+  // centre panel: gear ladder and the trip distance, as on the original
+  var px = W * 0.50, pw2 = Math.max(16, dh * 0.17);
+  ctx.fillStyle = '#05050a'; ctx.fillRect(px - pw2 / 2, y0 + dh * 0.16, pw2, dh * 0.44);
+  ctx.strokeStyle = '#3a3a44'; ctx.lineWidth = 1; ctx.strokeRect(px - pw2 / 2, y0 + dh * 0.16, pw2, dh * 0.44);
+  for (var i = 0; i < 5; i++) {
+    var bh2 = dh * 0.062, by2 = y0 + dh * 0.52 - i * (bh2 + dh * 0.022);
+    ctx.fillStyle = i < gear ? '#cfc9b0' : '#24242c';
+    ctx.fillRect(px - pw2 * 0.26, by2 - bh2, pw2 * 0.52, bh2);
+  }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('MPH', cxg, cyg + rg * 0.52);
-  ctx.fillStyle = '#f0ead8'; ctx.font = 'bold ' + Math.round(dh * 0.26) + 'px ui-monospace,Menlo,monospace';
-  ctx.fillText(String(Math.round(mph())), cxg, cyg - rg * 0.42);
-  // health bar
-  var bw = Math.min(W * 0.26, 210), bx = (W - bw) / 2, by = y0 + dh * 0.18, bh = Math.max(8, dh * 0.16);
-  ctx.fillStyle = '#1a1a1f'; ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = '#efe6c8';
+  ctx.font = 'bold ' + Math.round(dh * 0.20) + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText((travelled / UNITS_PER_MILE).toFixed(1).padStart(4, '0'), px, y0 + dh * 0.78);
+  ctx.fillStyle = '#7d7a6c'; ctx.font = 'bold ' + Math.round(dh * 0.10) + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText('MI', px, y0 + dh * 0.92);
+
+  // the two rivals: name and a health strip down the inside of each bar
+  function rival(sx, nm, hp){
+    var sw = Math.max(6, dh * 0.075), sh = dh * 0.30, sy = y0 + dh * 0.42;
+    ctx.fillStyle = '#1a1a20'; ctx.fillRect(sx - sw / 2, sy, sw, sh);
+    var hg = ctx.createLinearGradient(0, sy, 0, sy + sh);
+    hg.addColorStop(0, '#3fa63a'); hg.addColorStop(0.55, '#d8c53a'); hg.addColorStop(1, '#c02a1e');
+    ctx.fillStyle = hg; ctx.fillRect(sx - sw / 2, sy + sh * (1 - Math.max(0, Math.min(1, hp))), sw, sh * Math.max(0, Math.min(1, hp)));
+    ctx.strokeStyle = 'rgba(210,205,190,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(sx - sw / 2, sy, sw, sh);
+    ctx.fillStyle = '#efe9d8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold ' + Math.round(dh * 0.155) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(nm, sx, y0 + dh * 0.87);
+  }
+  var rv = foes.filter(function(f){ return f.kind === 'rival'; });
+  rival(W * 0.215, rv[0] ? rv[0].name : '—', rv[0] ? 1 - (rv[0].down > 0 ? 0.7 : 0) : 0);
+  rival(W * 0.785, rv[1] ? rv[1].name : '—', rv[1] ? 1 - (rv[1].down > 0 ? 0.7 : 0) : 0);
+
+  // player health: the short segmented bar on the binnacle, and the gap readout
+  var bw = Math.min(W * 0.10, dh * 0.95), bx = W * 0.50 - bw / 2, by = y0 + dh * 0.105, bh = Math.max(4, dh * 0.075);
   var hp = Math.max(0, 1 - damage);
-  ctx.fillStyle = hp > 0.5 ? '#57b04a' : (hp > 0.25 ? '#c9a13a' : '#c8443c');
-  ctx.fillRect(bx + 1, by + 1, (bw - 2) * hp, bh - 2);
-  ctx.strokeStyle = 'rgba(220,215,200,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
-  // place, time, hits
-  ctx.fillStyle = '#e8e2d0'; ctx.textAlign = 'center';
-  ctx.font = 'bold ' + Math.round(dh * 0.22) + 'px ui-monospace,Menlo,monospace';
-  ctx.fillText('PLACE ' + place + '/' + (foes.length + 1), W / 2, by + bh + dh * 0.22);
-  ctx.textAlign = 'right';
-  ctx.fillText(raceTime.toFixed(1) + 's', W - 16, y0 + dh * 0.22);
-  ctx.textAlign = 'left';
-  ctx.fillText((travelled / UNITS_PER_MILE).toFixed(2) + ' / ' + finishMiles.toFixed(1) + ' MI',
-               Math.round(dh * 0.62) + 14 + Math.round(dh * 0.34) + 14, y0 + dh * 0.22);
+  ctx.fillStyle = '#141419'; ctx.fillRect(bx, by, bw, bh);
+  for (var i = 0; i < 10; i++) {
+    var seg = bw / 10;
+    ctx.fillStyle = i / 10 < hp ? (i < 4 ? '#3fa63a' : (i < 7 ? '#d8c53a' : '#c02a1e')) : '#20202a';
+    ctx.fillRect(bx + i * seg + 1, by + 1, seg - 2, bh - 2);
+  }
+  ctx.strokeStyle = 'rgba(210,205,190,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
+  var lead = travelled;
+  for (var i = 0; i < foes.length; i++) if (foes[i].dist > lead) lead = foes[i].dist;
+  var gap = lead - travelled;
+  ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold ' + Math.round(dh * 0.17) + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText((gap <= 0 ? '\u2191' : '\u2193') + Math.abs(gap / UNITS_PER_MILE).toFixed(3), W * 0.715, y0 + dh * 0.13);
+
   // countdown and finish
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (raceState === 'countdown') {
@@ -581,7 +663,7 @@ function drawDash(){
 /* ---------------- gas, brake and the attack pad --------------------------- */
 function layoutPads(){
   var pw = Math.round(Math.min(W * 0.115, 92)), ph = Math.round(Math.min(H * 0.14, 52));
-  var dash = Math.round(Math.min(H * 0.20, 74));
+  var dash = Math.round(H * 0.27);
   var ay = H - dash - ph * 2 - 26;
   var ax = W - 3 * pw - 46;
   return {
@@ -626,6 +708,7 @@ var CARS = [
   { w: 360, h: 300, body: '#c9c4b4', roof: '#a8a292' },
   { w: 330, h: 245, body: '#4a6fa5', roof: '#3a5784' }
 ];
+var RIVAL_NAMES = ['REX', 'DUKE', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE'];
 var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 3.2;
 var place = 1, hits = 0, damage = 0, demoRival = null;
 
@@ -642,6 +725,7 @@ function spawnFoe(f, ahead){
   f.wobble = Math.random() * 6.28;
   f.hitTimer = 0; f.down = 0; f.lean = 0;
   f.jacket = ['#2f5fa8', '#2f8f4a', '#8a3fa8', '#b8892a'][Math.floor(Math.random() * 4)];
+  f.name = RIVAL_NAMES[Math.floor(Math.random() * RIVAL_NAMES.length)];
   return f;
 }
 function resetFoes(){
