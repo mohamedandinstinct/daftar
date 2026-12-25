@@ -201,14 +201,14 @@ function makeCloud(){
     var pr = 34 + b * 58;
     var rg = g.createRadialGradient(px, py, 0, px, py, pr);
     rg.addColorStop(0.00, 'rgba(255,255,255,0.96)');
-    rg.addColorStop(0.55, 'rgba(250,252,255,0.74)');
+    rg.addColorStop(0.55, 'rgba(252,253,255,0.82)');
     rg.addColorStop(1.00, 'rgba(238,244,252,0)');
     g.fillStyle = rg;
     g.beginPath(); g.ellipse(px, py, pr, pr * 0.72, 0, 0, 6.2832); g.fill();
   }
   var sg = g.createLinearGradient(0, 98, 0, 172);   // grey underside for weight
   sg.addColorStop(0, 'rgba(150,166,190,0)');
-  sg.addColorStop(1, 'rgba(138,154,182,0.18)');
+  sg.addColorStop(1, 'rgba(130,146,176,0.30)');
   g.fillStyle = sg; g.fillRect(0, 98, 512, 74);
   return c;
 }
@@ -232,7 +232,7 @@ function drawWorld(){
     if (cxp < -cw) cxp += W + cw;
     var cyp = HORIZON * (0.02 + 0.46 * hsh(ci * 11 + 3)) - ch * 0.42;
     if (cyp > HORIZON - ch * 0.55) cyp = HORIZON - ch * 0.55;
-    ctx.globalAlpha = 0.58 + 0.28 * hsh(ci * 13 + 4);
+    ctx.globalAlpha = 0.70 + 0.26 * hsh(ci * 13 + 4);
     ctx.drawImage(CLOUD, cxp, cyp, cw, ch);
     ctx.globalAlpha = 1;
   }
