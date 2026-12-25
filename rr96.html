@@ -129,7 +129,7 @@ function makeSky(){
   g.fillStyle = gr; g.fillRect(0,0,64,256);
   return t;
 }
-var TEX = makeAsphalt(), SKY = makeSky();
+var TEX = makeAsphalt(), SKY = makeSky(), CLOUD = makeCloud();
 
 /* ---------------- state -------------------------------------------------- */
 var camPos = 120;        // camera position along the ring, in segments
@@ -185,6 +185,34 @@ function projectSegment(base, frac, i){
   };
 }
 
+
+/* a deterministic hash, so the sky is the same sky every frame */
+function hsh(n){ var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+/* one lumpy cumulus mass, rendered once into an offscreen canvas and blitted
+   at several sizes: cheap on a phone and lumpier than per-frame gradients */
+function makeCloud(){
+  var c = document.createElement('canvas'); c.width = 512; c.height = 200;
+  var g = c.getContext('2d');
+  for (var i = 0; i < 22; i++){
+    var r = hsh(i * 5 + 1), a = hsh(i * 3 + 2), b = hsh(i * 7 + 3);
+    var px = 56 + r * 400;
+    var py = 122 - Math.pow(a, 1.7) * 78;        // most puffs high: a flat-ish base
+    var pr = 34 + b * 58;
+    var rg = g.createRadialGradient(px, py, 0, px, py, pr);
+    rg.addColorStop(0.00, 'rgba(255,255,255,0.96)');
+    rg.addColorStop(0.55, 'rgba(250,252,255,0.74)');
+    rg.addColorStop(1.00, 'rgba(238,244,252,0)');
+    g.fillStyle = rg;
+    g.beginPath(); g.ellipse(px, py, pr, pr * 0.72, 0, 0, 6.2832); g.fill();
+  }
+  var sg = g.createLinearGradient(0, 98, 0, 172);   // grey underside for weight
+  sg.addColorStop(0, 'rgba(150,166,190,0)');
+  sg.addColorStop(1, 'rgba(138,154,182,0.18)');
+  g.fillStyle = sg; g.fillRect(0, 98, 512, 74);
+  return c;
+}
+
 /* ---------------- draw --------------------------------------------------- */
 var GRASS = '#3f5c33', CURB = '#8b8b86';
 
@@ -195,23 +223,18 @@ function drawWorld(){
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
   // sky, then the ground plane below the horizon
   ctx.drawImage(SKY, 0, 0, 64, 256, 0, 0, W, HORIZON + 2);
-  // clouds: soft blobs fixed in the sky, drifting as the road turns
+  // clouds: one lumpy mass blitted at six sizes, drifting as the road turns
   var drift = (travelled * 0.0005 + camLateral * 0.02);
-  for (var ci = 0; ci < 4; ci++) {
-    var cxp = ((ci * 0.31 * W) - drift) % (W + 300); if (cxp < -150) cxp += W + 300;
-    var cyp = HORIZON * (0.20 + 0.13 * (ci % 3));
-    var cw = W * (0.085 + 0.035 * (ci % 2));
-    for (var puffs = 0; puffs < 6; puffs++) {
-      var px = cxp + (puffs - 2.5) * cw * 0.55;
-      var py = cyp + Math.sin(puffs * 1.7 + ci) * cw * 0.12;
-      var pr = cw * (0.55 + 0.35 * Math.abs(Math.sin(puffs * 2.3 + ci)));
-      var rg2 = ctx.createRadialGradient(px, py, 0, px, py, pr);
-      rg2.addColorStop(0, 'rgba(255,255,255,0.86)');
-      rg2.addColorStop(0.62, 'rgba(244,248,255,0.52)');
-      rg2.addColorStop(1, 'rgba(236,242,252,0)');
-      ctx.fillStyle = rg2;
-      ctx.beginPath(); ctx.ellipse(px, py, pr, pr * 0.55, 0, 0, 6.2832); ctx.fill();
-    }
+  for (var ci = 0; ci < 6; ci++) {
+    var cw = W * (0.24 + 0.24 * hsh(ci * 3 + 1));
+    var ch = cw * CLOUD.height / CLOUD.width;
+    var cxp = ((ci * 0.21 + 0.08) * W + hsh(ci * 7 + 2) * W - drift) % (W + cw);
+    if (cxp < -cw) cxp += W + cw;
+    var cyp = HORIZON * (0.02 + 0.46 * hsh(ci * 11 + 3)) - ch * 0.42;
+    if (cyp > HORIZON - ch * 0.55) cyp = HORIZON - ch * 0.55;
+    ctx.globalAlpha = 0.58 + 0.28 * hsh(ci * 13 + 4);
+    ctx.drawImage(CLOUD, cxp, cyp, cw, ch);
+    ctx.globalAlpha = 1;
   }
   var gg = ctx.createLinearGradient(0, HORIZON, 0, H);
   gg.addColorStop(0, '#6b8570'); gg.addColorStop(0.06, GRASS); gg.addColorStop(1, '#2c3f25');
