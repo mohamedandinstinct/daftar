@@ -428,7 +428,10 @@ function blockInfo(idx){
   // colour family per block: the video mixes gold, brick and grey concrete
   var fam = FAC2_KEYS[Math.floor(hash1(b * 5 + 17) * 5) % 5];
   var shop = SHOPS[Math.floor(hash1(b * 9 + 23) * 4) % 4];
-  return { h: h, fam: fam, shop: shop, win: '#242a31' };
+  // blocks sit at slightly different depths, so the street wall steps in and out
+  var sb = hash1(b * 11 + 29);
+  var setback = sb < 0.30 ? 0 : (sb < 0.62 ? 48 : (sb < 0.86 ? 110 : 180));
+  return { h: h, fam: fam, shop: shop, setback: setback, win: '#242a31' };
 }
 function drawWalls(){
   var base = Math.floor(camPos), frac = camPos - base;
@@ -440,8 +443,9 @@ function drawWalls(){
     if (rN.ppu < 0.012) continue;
     var bi = blockInfo(idx);
     for (var side = -1; side <= 1; side += 2) {
-      var xN = CX + (rN.xv + side * WALL_IN - camLateral) * rN.ppu;
-      var xF = CX + (rF.xv + side * WALL_IN - camLateral) * rF.ppu;
+      var off = WALL_IN + bi.setback;
+      var xN = CX + (rN.xv + side * off - camLateral) * rN.ppu;
+      var xF = CX + (rF.xv + side * off - camLateral) * rF.ppu;
       if ((xN < -W && xF < -W) || (xN > W * 2 && xF > W * 2)) continue;
       var tN = rN.y - bi.h * rN.ppu, tF = rF.y - bi.h * rF.ppu;
       // the pavement between the road edge and the buildings
@@ -489,13 +493,52 @@ function drawWalls(){
       } else {
         ctx.fillStyle = '#8f8a7e'; ctx.fill();
       }
-      // parapet: one roofline per block, not a band per texture tile
+      // where two blocks meet at different depths, the return face of the step shows
+      var prevB = blockInfo(idx - 1);
+      if (prevB.setback !== bi.setback) {
+        var xPrev = CX + (rN.xv + side * (WALL_IN + prevB.setback) - camLateral) * rN.ppu;
+        var tPrev = rN.y - prevB.h * rN.ppu;
+        var topY = Math.min(tN, tPrev);
+        ctx.fillStyle = 'rgba(26,24,22,0.62)';
+        ctx.beginPath();
+        ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xPrev, topY); ctx.lineTo(xPrev, rN.y);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,246,228,0.10)';
+        ctx.beginPath();
+        ctx.moveTo(xN, tN); ctx.lineTo(xPrev, topY); ctx.lineTo(xPrev, topY + Math.max(1, 10 * rN.ppu));
+        ctx.lineTo(xN, tN + Math.max(1, 10 * rN.ppu));
+        ctx.closePath(); ctx.fill();
+      }
+      // cornice: one roofline per block, overhanging the street with a shadow beneath
       if (rN.ppu > 0.02) {
-        var parH = Math.max(1, 26 * rN.ppu);
-        ctx.fillStyle = 'rgba(214,208,190,0.92)';
-        ctx.fillRect(Math.min(xN, xF), tN, Math.abs(xF - xN) + 1, parH);
-        ctx.fillStyle = 'rgba(40,38,36,0.45)';
-        ctx.fillRect(Math.min(xN, xF), tN + parH, Math.abs(xF - xN) + 1, Math.max(1, 4 * rN.ppu));
+        var parH = Math.max(2, 34 * rN.ppu);
+        var ov = Math.min(40 * rN.ppu, 22);
+        var cx0 = Math.min(xN, xF), cw = Math.abs(xF - xN) + 1;
+        var ox = side < 0 ? cx0 : cx0 - ov, ow = cw + ov;
+        ctx.fillStyle = 'rgba(222,215,197,0.94)';
+        ctx.fillRect(ox, tN, ow, parH);
+        ctx.fillStyle = 'rgba(18,16,14,0.45)';
+        ctx.fillRect(ox, tN + parH, ow, Math.max(1.5, 11 * rN.ppu));
+        ctx.fillStyle = 'rgba(255,250,236,0.22)';
+        ctx.fillRect(ox, tN, ow, Math.max(1, 3 * rN.ppu));
+      }
+      // a bay window stack projecting from the facade, so the wall has depth in the near field
+      if (rN.ppu > 0.055 && bi.h > 360 && Math.abs(xF - xN) > 24) {
+        var bh1 = rN.y - tN;
+        var xb0 = xN + (xF - xN) * 0.26, xb1 = xN + (xF - xN) * 0.60;
+        var yb0 = tN + bh1 * 0.16, yb1 = rN.y - bh1 * 0.34;
+        var proj = 52 * rN.ppu * (side < 0 ? 1 : -1);
+        var bx = Math.min(xb0, xb1), bw2 = Math.abs(xb1 - xb0);
+        ctx.fillStyle = 'rgba(0,0,0,0.30)';                       // the side of the bay facing away
+        ctx.fillRect(side < 0 ? bx : bx - Math.abs(proj), yb0, bw2 + Math.abs(proj), yb1 - yb0);
+        ctx.fillStyle = 'rgba(252,246,232,0.16)';                 // the lit face
+        ctx.fillRect(bx + (side < 0 ? Math.abs(proj) : 0), yb0, bw2, yb1 - yb0);
+        ctx.fillStyle = 'rgba(24,26,30,0.55)';                    // glazing bands
+        for (var gy = yb0 + (yb1 - yb0) * 0.14; gy < yb1 - 4; gy += (yb1 - yb0) * 0.30) {
+          ctx.fillRect(bx + (side < 0 ? Math.abs(proj) : 0) + bw2 * 0.10, gy, bw2 * 0.80, (yb1 - yb0) * 0.13);
+        }
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';                       // shadow cast on the wall under it
+        ctx.fillRect(bx, yb1, bw2, Math.max(1, 7 * rN.ppu));
       }
       // people on the pavement: the video's street is busy, ours read empty
       var ph2 = hash1(idx * 17 + (side > 0 ? 5 : 9));
