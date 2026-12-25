@@ -65,7 +65,7 @@ var RING     = 2048;    // road ring length, segments
 
 var cv  = document.getElementById('c');
 var ctx = cv.getContext('2d', { alpha: false });
-var W = 0, H = 0, DPR = 1, FOCAL = 320, CX = 0, HORIZON = 0;
+var W = 0, H = 0, DPR = 1, SCALE = 1, FOCAL = 320, CX = 0, HORIZON = 0;
 
 /* ---------------- road ring: curve and hill are per-segment deltas -------- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -154,11 +154,18 @@ var LAT_RATE = 780;                        // world units per second at full sti
 var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
 var TEXLEN = 256;             // texture repeat length, world units
 
+var NATIVE_W = 480;        // the scene is drawn at this width and the canvas is upscaled by CSS,
+                           // so every surface has one pixel size instead of each one magnifying
 function resize(){
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = Math.max(1, Math.floor(window.innerWidth  * DPR));
-  H = Math.max(1, Math.floor(window.innerHeight * DPR));
+  var cssW = Math.max(240, Math.round(window.innerWidth));
+  var cssH = Math.max(200, Math.round(window.innerHeight));
+  var dpr  = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.min(NATIVE_W, Math.round(cssW * dpr));
+  H = Math.max(64, Math.round(W * (cssH / cssW)));
   cv.width = W; cv.height = H;
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.style.imageRendering = 'pixelated';
+  SCALE   = W / cssW;       // canvas pixels per CSS pixel
   FOCAL   = W / 2;          // focal 320 in a 640-wide frame  ->  W/2
   CX      = W / 2;
   HORIZON = Math.round(H * 0.40);
@@ -423,7 +430,20 @@ var SHOP_D = new Image(); SHOP_D.src = 'data:image/png;base64,iVBORw0KGgoAAAANSU
 var FAC2 = { cream: FAC2_CREAM, gold: FAC2_GOLD, brick: FAC2_BRICK, grey: FAC2_GREY, olive: FAC2_OLIVE };
 // the facade art carries transparent margins, so every wall is backed with its own
 // family colour first: without it the sky and the buildings behind show through
-var FAC2_BASE = { cream: '#a29c8b', gold: '#9d8448', brick: '#804c3b', grey: '#727171', olive: '#7a7d68' };
+var FAC2_BASE = { cream: '#716d61', gold: '#6d5c32', brick: '#5a3529', grey: '#504f4f', olive: '#565849' };
+/* canvas filters cost a full offscreen pass per fill, so each texture is darkened
+   once into a cached copy and drawn from there */
+var DARKCACHE = new Map();
+function darkOf(img){
+  var c = DARKCACHE.get(img); if (c) return c;
+  var w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+  c = document.createElement('canvas'); c.width = w; c.height = h;
+  var g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(0,0,0,0.34)'; g.fillRect(0, 0, w, h);
+  DARKCACHE.set(img, c); return c;
+}
 var FAC2_KEYS = ['cream','gold','brick','grey','olive'];
 var SHOPS = [SHOP_A, SHOP_B, SHOP_C, SHOP_D];
 var FAC_A = new Image(); FAC_A.src = 'data:image/png;base64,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';
@@ -582,7 +602,7 @@ function drawWalls(){
       ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xF, tF); ctx.lineTo(xF, rF.y);
       ctx.closePath();
       var FAC = FAC2[bi.fam];
-      ctx.save(); ctx.filter = 'brightness(0.70) saturate(0.70)';
+      ctx.save();
       ctx.fillStyle = FAC2_BASE[bi.fam] || '#8f8a7e'; ctx.fill();
       var hh = rN.y - tN;
       var SHOPH = Math.min(300, bi.h * 0.42);           // ground floor, world units
@@ -608,8 +628,9 @@ function drawWalls(){
               var by = upTop + fy * bandH;
               var off = (fy % 2) * dw * 0.5 + phase;
               for (var dx2 = xa - dw + off; dx2 < xb; dx2 += dw) {
-                if (mir) { ctx.save(); ctx.translate(dx2 + dw, by); ctx.scale(-1, 1); ctx.drawImage(FAC, 0, 0, dw, bandH); ctx.restore(); }
-                else ctx.drawImage(FAC, dx2, by, dw, bandH);
+                var DFAC = darkOf(FAC);
+                if (mir) { ctx.save(); ctx.translate(dx2 + dw, by); ctx.scale(-1, 1); ctx.drawImage(DFAC, 0, 0, dw, bandH); ctx.restore(); }
+                else ctx.drawImage(DFAC, dx2, by, dw, bandH);
               }
               ctx.fillStyle = 'rgba(0,0,0,0.20)';
               ctx.fillRect(xa, by + bandH * 0.91, xb - xa, Math.max(1, bandH * 0.09));
@@ -633,8 +654,9 @@ function drawWalls(){
           if (shH > 2) {
             var sw = Math.max(8, shH * (SP.naturalWidth / SP.naturalHeight));
             var xa2 = Math.min(xN, xF), xb2 = Math.max(xN, xF);
-            ctx.save(); ctx.filter = 'brightness(0.66) contrast(1.12)';
-            for (var dx3 = xa2; dx3 < xb2; dx3 += sw) ctx.drawImage(SP, dx3, shopTop, sw, shH);
+            ctx.save();
+            var DSP = darkOf(SP);
+            for (var dx3 = xa2; dx3 < xb2; dx3 += sw) ctx.drawImage(DSP, dx3, shopTop, sw, shH);
             ctx.restore();
             // the video's ground floors are big dark openings, not a pale band
             ctx.fillStyle = 'rgba(16,22,30,0.62)';
@@ -1387,11 +1409,18 @@ function hudText(){
                                 - (ring.cx[Math.floor(camPos)+1] - ring.cx[Math.floor(camPos)]) * 33);
 }
 
+var STEP = 1 / 60, acc = 0;   // fixed step: a slow frame advances the world by the time that
+                              // actually passed instead of the world running at the frame rate
 function frame(now){
   if (!last) last = now;
   var dt = (now - last) / 1000; last = now;
-  if (dt > 0.05) dt = 0.05;
-  if (running) step(dt);
+  if (dt > 0.5) dt = 0.5;     // a real stall must not teleport the field
+  if (running) {
+    acc += dt;
+    var steps = 0;
+    while (acc >= STEP && steps < 30) { step(STEP); acc -= STEP; steps++; }
+    if (steps >= 30) acc = 0;
+  } else { acc = 0; }
   drawWorld();
   drawWalls();
   drawHaze();
@@ -1441,8 +1470,8 @@ function up(id){
     throttle = false; brake = false;
   }
 }
-cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * DPR, e.clientY * DPR, e.pointerId); }, {passive:false});
-cv.addEventListener('pointermove', function(e){ e.preventDefault(); move(e.clientX * DPR, e.clientY * DPR, e.pointerId); }, {passive:false});
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * SCALE, e.clientY * SCALE, e.pointerId); }, {passive:false});
+cv.addEventListener('pointermove', function(e){ e.preventDefault(); move(e.clientX * SCALE, e.clientY * SCALE, e.pointerId); }, {passive:false});
 window.addEventListener('pointerup', function(e){ up(e.pointerId); });
 window.addEventListener('pointercancel', function(e){ up(e.pointerId); });
 window.addEventListener('keydown', function(e){
