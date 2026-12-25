@@ -214,8 +214,9 @@ function drawWorld(){
     }
   }
   var gg = ctx.createLinearGradient(0, HORIZON, 0, H);
-  gg.addColorStop(0, '#6f7f6a'); gg.addColorStop(0.06, GRASS); gg.addColorStop(1, '#2c3f25');
+  gg.addColorStop(0, '#6b8570'); gg.addColorStop(0.06, GRASS); gg.addColorStop(1, '#2c3f25');
   ctx.fillStyle = gg; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  drawHills();
 
   for (i = -1; i < VIEWSEG; i++) segs.push(projectSegment(base, frac, i));
 
@@ -292,6 +293,30 @@ function drawWorld(){
         ctx.fillStyle = '#d8d8d0'; ctx.fillRect(px - pw/2, py - ph, pw, Math.max(1, ph * 0.12));
       }
     }
+  }
+}
+
+/* hills on the horizon: three hazy ridges behind the city. They sit on the
+   horizon line, drift slowly with the distance travelled and slide with the
+   bend, so the backdrop is not a painted card stuck to the glass. */
+function drawHills(){
+  var drift = travelled * 0.0012 + camLateral * 0.06;
+  var bands = [
+    {col:'#a7bcc0', amp:17, base:3, f1:0.0043, f2:0.0013, ph:0.7, sp:1.00},
+    {col:'#87a096', amp:12, base:2, f1:0.0069, f2:0.0021, ph:2.1, sp:1.35},
+    {col:'#6b8570', amp: 7, base:1, f1:0.0105, f2:0.0031, ph:4.2, sp:1.80}
+  ];
+  for (var b = 0; b < bands.length; b++){
+    var o = bands[b], d = drift * o.sp;
+    ctx.beginPath(); ctx.moveTo(-2, HORIZON + 3);
+    for (var x = -2; x <= W + 2; x += 6){
+      var u = x + d;
+      var h = o.base + o.amp * (0.62 + 0.38 * Math.sin(u * o.f1 + o.ph)) *
+                              (0.55 + 0.45 * Math.sin(u * o.f2 + o.ph * 1.7));
+      ctx.lineTo(x, HORIZON + 3 - h);
+    }
+    ctx.lineTo(W + 2, HORIZON + 3); ctx.closePath();
+    ctx.fillStyle = o.col; ctx.fill();
   }
 }
 
