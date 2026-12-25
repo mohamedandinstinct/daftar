@@ -1278,7 +1278,9 @@ function resetFoes(){
   for (var i = 0; i < 12; i++) {
     var f = spawnFoe({}, true, 'rival');
     f.dist = travelled + SEG * (1.1 + i * 2.2 + Math.random() * 1.2);   // the pack starts right in front of you, as in the reference
-    f.speed = 0.72 + Math.random() * 0.26;
+    // rivals run at your pace, not slower: in the reference the pack stays with you
+    // the whole race, so the multiplier brackets 1.0
+    f.speed = 0.95 + Math.random() * 0.12;
     f.laneBias = laneLat(false) * 0.7;   // each rival keeps its own lane, so the pack strings out
     foes.push(f);
   }
