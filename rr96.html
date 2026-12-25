@@ -570,7 +570,16 @@ function drawWalls(){
           if (shH > 2) {
             var sw = Math.max(8, shH * (SP.naturalWidth / SP.naturalHeight));
             var xa2 = Math.min(xN, xF), xb2 = Math.max(xN, xF);
+            ctx.save(); ctx.filter = 'brightness(0.66) contrast(1.12)';
             for (var dx3 = xa2; dx3 < xb2; dx3 += sw) ctx.drawImage(SP, dx3, shopTop, sw, shH);
+            ctx.restore();
+            // the video's ground floors are big dark openings, not a pale band
+            ctx.fillStyle = 'rgba(16,22,30,0.62)';
+            ctx.fillRect(xa2, shopTop + shH * 0.16, xb2 - xa2, shH * 0.74);
+            ctx.fillStyle = 'rgba(150,178,200,0.10)';
+            for (var gx = xa2 + sw * 0.18; gx < xb2; gx += sw) {
+              ctx.fillRect(gx, shopTop + shH * 0.18, Math.max(1, sw * 0.10), shH * 0.70);
+            }
           }
         }
         ctx.fillStyle = 'rgba(56,66,104,0.26)';
