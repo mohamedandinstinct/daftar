@@ -387,13 +387,13 @@ function drawRider(){
 var WALL_IN = ROADW / 2 + 150;      // inner face, beyond the shoulder
 function hash1(n){ n = (n << 13) ^ n; return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff; }
 function blockInfo(idx){
-  var b = Math.floor(idx / 7);
+  var b = Math.floor(idx / 3);
   var r = hash1(b + 11), r2 = hash1(b * 3 + 7);
-  var tall = r2 < 0.55;
-  var h = tall ? 520 + r * 620 : 180 + r * 160;
+  var tall = r2 < 0.78;
+  var h = tall ? 620 + r * 900 : 220 + r * 190;
   var col = tall
-    ? ['#6e6a63', '#7b746b', '#67635e', '#847b70'][Math.floor(r * 4)]
-    : ['#5f6a52', '#6b7358', '#59634e'][Math.floor(r * 3)];
+    ? ['#8d8175', '#9b8f80', '#7c7268', '#a08d7c', '#6f6a66', '#96887a'][Math.floor(r * 6)]
+    : ['#6f7a5e', '#7b8668', '#65705a'][Math.floor(r * 3)];
   return { h: h, col: col, win: tall ? '#242a31' : '#3c4438', tall: tall };
 }
 function drawWalls(){
@@ -419,7 +419,7 @@ function drawWalls(){
         var ww = Math.max(1.5, 46 * rN.ppu), wh = Math.max(2, 62 * rN.ppu);
         var cxw = (xN + xF) / 2;
         ctx.fillStyle = bi.win;
-        for (var row = 0; row < (bi.tall ? 3 : 1); row++) {
+        for (var row = 0; row < (bi.tall ? 5 : 2); row++) {
           var wy = tN + (rN.y - tN) * (0.20 + row * 0.24);
           ctx.fillRect(cxw - ww / 2, wy, ww, wh);
         }
