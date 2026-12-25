@@ -278,13 +278,13 @@ function drawWorld(){
       ctx.fillRect(xl - kw, y, kw + 0.6, 1);
       ctx.fillRect(xr, y, kw + 0.6, 1);
       ctx.drawImage(TEX, 0, row, 256, 1, xl, y, xr - xl, 1);
-      ctx.fillStyle = 'rgba(150,125,105,0.26)';
+      ctx.fillStyle = 'rgba(150,125,105,0.32)';
       ctx.fillRect(xl, y, xr - xl, 1);
 
       // markings: outer edge lines, dashed lane lines, double yellow centre
       var span = xr - xl;
-      var wEdge = Math.max(1.2, 10 * ppu), wLane = Math.max(1.4, 12 * ppu), wYel = Math.max(1.2, 8 * ppu);
-      ctx.fillStyle = '#e8e6dd';
+      var wEdge = Math.max(2.0, 16 * ppu), wLane = Math.max(2.4, 20 * ppu), wYel = Math.max(1.8, 12 * ppu);
+      ctx.fillStyle = '#f2efe4';
       ctx.fillRect(xl + span * 0.022 - wEdge/2, y, wEdge, 1);
       ctx.fillRect(xl + span * 0.978 - wEdge/2, y, wEdge, 1);
       var dashOn = (d % 900) < 470;
@@ -301,7 +301,7 @@ function drawWorld(){
       // the far road sinks into shadow the way the video's does
       var fade = Math.min(0.66, Math.max(0, (z - 600) / 4200));
       if (fade > 0.01) { ctx.fillStyle = 'rgba(10,16,26,' + fade + ')'; ctx.fillRect(xl, y, xr - xl, 1); }
-      ctx.fillStyle = '#e0c040';
+      ctx.fillStyle = '#d8c765';
       ctx.fillRect(xl + span * 0.5 - wYel*1.6, y, wYel, 1);
       ctx.fillRect(xl + span * 0.5 + wYel*0.6, y, wYel, 1);
     }
