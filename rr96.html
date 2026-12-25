@@ -401,14 +401,15 @@ function drawRider(){
    The original's sections carry walls each side (road_types.h: wall[] = left
    x0, x1, height / right x0, x1, height). They are drawn as a strip of quads
    between consecutive segments, so they rise, fall and turn with the road. */
-var WALL_IN = ROADW / 2 + 150;      // inner face, beyond the shoulder
+var WALL_IN = ROADW / 2 + 200;      // inner face, set back across the pavement
 function hash1(n){ n = (n << 13) ^ n; return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff; }
 function blockInfo(idx){
   var b = Math.floor(idx / 3);
   var r = hash1(b + 11), r2 = hash1(b * 3 + 7);
-  var tall = r2 < 0.97;
   var step = hash1(b * 7 + 3);
-  var h = tall ? 900 + r * 1500 + (step < 0.32 ? 650 : 0) : 260 + r * 220;
+  var tall = r2 < 0.97;
+  // three height tiers so the skyline steps down the street the way the video's does
+  var h = step < 0.34 ? 210 + r * 240 : (step < 0.74 ? 560 + r * 320 : 900 + r * 780);
   var col = tall
     ? ['#8d8175', '#9b8f80', '#7c7268', '#a08d7c', '#6f6a66', '#96887a'][Math.floor(r * 6)]
     : ['#6f7a5e', '#7b8668', '#65705a'][Math.floor(r * 3)];
