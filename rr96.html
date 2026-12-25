@@ -465,7 +465,7 @@ function drawRider(){
    The original's sections carry walls each side (road_types.h: wall[] = left
    x0, x1, height / right x0, x1, height). They are drawn as a strip of quads
    between consecutive segments, so they rise, fall and turn with the road. */
-var WALL_IN = ROADW / 2 + 200;      // inner face, set back across the pavement
+var WALL_IN = ROADW / 2 + 85;       // inner face, on the kerb strip: the video's buildings stand at the pavement edge
 function hash1(n){ n = (n << 13) ^ n; return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 0x7fffffff; }
 function blockInfo(idx){
   var b = Math.floor(idx / 3);
