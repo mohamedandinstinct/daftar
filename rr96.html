@@ -1051,11 +1051,20 @@ var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTim
 
 function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
 
+/* traffic keeps to lane centres, not to the kerb: four lanes across the road,
+   with a little jitter so two cars are never in the same groove */
+var LANES = [-0.36, -0.12, 0.12, 0.36];
+function laneLat(near){
+  var set = near ? LANES.slice(0, 2) : LANES;
+  var L = set[Math.floor(Math.random() * set.length)];
+  return (L + (Math.random() - 0.5) * 0.05) * ROADW;
+}
+
 function spawnFoe(f, ahead, forceKind){
   var kind = forceKind || (Math.random() < 0.30 ? 'rival' : 'car');
   f.kind = kind;
   f.dist = travelled + (ahead ? SEG * (7 + Math.random() * 22) : SEG * (6 + Math.random() * 16));
-  f.lat = (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 260) * RWK;
+  f.lat = laneLat(false);
   f.baseLat = f.lat;
   f.car = CARS[Math.floor(Math.random() * CARS.length)];
   // two fifths of the traffic is seen at an angle, so the road is not a row of square backs
@@ -1066,7 +1075,18 @@ function spawnFoe(f, ahead, forceKind){
   f.speed = kind === 'car' ? 0.34 + Math.random() * 0.24 : 0.74 + Math.random() * 0.22;
   f.oncoming = kind === 'car' && Math.random() < 0.30;
   if (f.oncoming) {                       // the far lanes carry traffic towards you
-    f.lat = -(140 + Math.random() * 330) * RWK; f.baseLat = f.lat; f.speed = -(0.22 + Math.random() * 0.20);
+    f.lat = laneLat(true); f.baseLat = f.lat; f.speed = -(0.22 + Math.random() * 0.20);
+  }
+  // cars keep their distance: a fresh car is placed clear of the ones already out
+  if (kind === 'car') {
+    for (var t = 0; t < 8; t++) {
+      var cand = travelled + SEG * (16 + Math.random() * 40), clear = true;
+      for (var q = 0; q < foes.length; q++) {
+        if (foes[q] !== f && foes[q].kind === 'car' && Math.abs(foes[q].dist - cand) < SEG * 11) { clear = false; break; }
+      }
+      f.dist = cand;
+      if (clear) break;
+    }
   }
   f.wobble = Math.random() * 6.28;
   f.hitTimer = 0; f.down = 0; f.lean = 0;
@@ -1079,11 +1099,12 @@ function resetFoes(){
   // twelve racers ahead of you and four lots of traffic that keeps coming
   for (var i = 0; i < 12; i++) {
     var f = spawnFoe({}, true, 'rival');
-    f.dist = travelled + SEG * (3 + i * 2.4 + Math.random() * 2);
+    f.dist = travelled + SEG * (4 + i * 4.6 + Math.random() * 3);
     f.speed = 0.72 + Math.random() * 0.26;
+    f.laneBias = laneLat(false) * 0.7;   // each rival keeps its own lane, so the pack strings out
     foes.push(f);
   }
-  for (var j = 0; j < 4; j++) foes.push(spawnFoe({}, true, 'car'));
+  for (var j = 0; j < 3; j++) foes.push(spawnFoe({}, true, 'car'));
 }
 
 function updateFoes(dt){
@@ -1092,7 +1113,7 @@ function updateFoes(dt){
     if (f === demoRival) { f.dist = travelled + SEG * 0.55; f.lat = riderLat + 130 * RWK; f.speed = 1; }
     f.wobble += dt * 2.2;
     if (f.kind === 'rival') {
-      var target = riderLat * 0.8 + Math.sin(f.wobble) * 90;
+      var target = riderLat * 0.55 + (f.laneBias || 0) + Math.sin(f.wobble) * 90;
       f.lat += (target - f.lat) * Math.min(1, 0.9 * dt);
       f.lean = Math.max(-0.35, Math.min(0.35, (target - f.lat) * 0.004));
     } else {
