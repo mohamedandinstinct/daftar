@@ -214,7 +214,7 @@ function makeCloud(){
 }
 
 /* ---------------- draw --------------------------------------------------- */
-var GRASS = '#3f5c33', CURB = '#8b8b86';
+var GRASS = '#3f5c33', CURB = '#7d7260';
 
 function drawWorld(){
   var base = Math.floor(camPos), frac = camPos - base;
@@ -278,6 +278,8 @@ function drawWorld(){
       ctx.fillRect(xl - kw, y, kw + 0.6, 1);
       ctx.fillRect(xr, y, kw + 0.6, 1);
       ctx.drawImage(TEX, 0, row, 256, 1, xl, y, xr - xl, 1);
+      ctx.fillStyle = 'rgba(150,125,105,0.26)';
+      ctx.fillRect(xl, y, xr - xl, 1);
 
       // markings: outer edge lines, dashed lane lines, double yellow centre
       var span = xr - xl;
@@ -502,13 +504,13 @@ function drawWalls(){
       // the pavement between the road edge and the buildings
       var xeN = CX + (rN.xv + side * (ROADW / 2) - camLateral) * rN.ppu;
       var xeF = CX + (rF.xv + side * (ROADW / 2) - camLateral) * rF.ppu;
-      ctx.fillStyle = '#8f8a7e';
+      ctx.fillStyle = '#6a5a42';
       var pwN = CX + (rN.xv + side * (WALL_IN + 140) - camLateral) * rN.ppu;
       var pwF = CX + (rF.xv + side * (WALL_IN + 140) - camLateral) * rF.ppu;
       ctx.beginPath();
       ctx.moveTo(xeN, rN.y); ctx.lineTo(pwN, rN.y); ctx.lineTo(pwF, rF.y); ctx.lineTo(xeF, rF.y);
       ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#b5b0a2';
+      ctx.fillStyle = '#8c7a55';
       ctx.beginPath();
       ctx.moveTo(xeN, rN.y); ctx.lineTo(xeN + side * 12 * rN.ppu, rN.y);
       ctx.lineTo(xeF + side * 12 * rF.ppu, rF.y); ctx.lineTo(xeF, rF.y);
@@ -517,6 +519,7 @@ function drawWalls(){
       ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xF, tF); ctx.lineTo(xF, rF.y);
       ctx.closePath();
       var FAC = FAC2[bi.fam];
+      ctx.save(); ctx.filter = 'brightness(0.60) saturate(0.72)';
       ctx.fillStyle = FAC2_BASE[bi.fam] || '#8f8a7e'; ctx.fill();
       var hh = rN.y - tN;
       var SHOPH = Math.min(300, bi.h * 0.42);           // ground floor, world units
@@ -541,10 +544,13 @@ function drawWalls(){
             for (var dx3 = xa2; dx3 < xb2; dx3 += sw) ctx.drawImage(SP, dx3, shopTop, sw, shH);
           }
         }
+        ctx.fillStyle = 'rgba(56,66,104,0.26)';
+        ctx.fillRect(Math.min(xN, xF) - 4, tN - 4, Math.abs(xF - xN) + 8, rN.y - tN + 8);
         ctx.restore();
       } else {
         ctx.fillStyle = '#8f8a7e'; ctx.fill();
       }
+      ctx.restore();
       // where two blocks meet at different depths, the return face of the step shows
       var prevB = blockInfo(idx - 1);
       if (prevB.setback !== bi.setback) {
@@ -567,11 +573,11 @@ function drawWalls(){
         var ov = Math.min(40 * rN.ppu, 22);
         var cx0 = Math.min(xN, xF), cw = Math.abs(xF - xN) + 1;
         var ox = side < 0 ? cx0 : cx0 - ov, ow = cw + ov;
-        ctx.fillStyle = 'rgba(222,215,197,0.94)';
+        ctx.fillStyle = 'rgba(104,99,90,0.94)';
         ctx.fillRect(ox, tN, ow, parH);
         ctx.fillStyle = 'rgba(18,16,14,0.45)';
         ctx.fillRect(ox, tN + parH, ow, Math.max(1.5, 11 * rN.ppu));
-        ctx.fillStyle = 'rgba(255,250,236,0.22)';
+        ctx.fillStyle = 'rgba(210,204,190,0.20)';
         ctx.fillRect(ox, tN, ow, Math.max(1, 3 * rN.ppu));
       }
       // a bay window stack projecting from the facade, so the wall has depth in the near field
