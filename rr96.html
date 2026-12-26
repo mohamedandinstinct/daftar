@@ -532,7 +532,7 @@ function drawRider(){
   ctx.save();
   ctx.translate(x, base);                 // pivot at the contact patch
   if (raceState === 'crash') {
-    var ct = Math.max(0, Math.min(1, (2.2 - crashTimer) / 0.55));
+    var ct = Math.max(0, Math.min(1, (2.6 - crashTimer) / 0.28));   // he goes down at the hit, not half a second later
     ctx.rotate(ct * 0.85);
     ctx.translate(ct * h * 0.16, -h * 0.10);
   } else {
@@ -831,7 +831,7 @@ function drawFoes(){
     var f = foes[i];
     var d = foeDepth(f);
     if (d > 34) continue;
-    if (d < (f.kind === 'car' ? 1.95 : 0.72)) continue;   // a car that close is contact, not scenery
+    if (d < (f.kind === 'car' ? 0.30 : 0.72)) continue;   // a car is drawn right through the hit: no blink before impact
     list.push({ f: f, d: d });
   }
   list.sort(function(a, b){ return b.d - a.d; });        // far first
@@ -860,8 +860,9 @@ function drawFoes(){
         ctx.stroke();
       }
     }
-    if (isCar) {                       // traffic passing right beside the camera fades out
-      ctx.globalAlpha = Math.min(1, Math.max(0, (d - 1.45) / 0.55));
+    if (isCar) {                       // traffic you have already passed fades out at the camera;
+      // traffic still ahead of you stays solid, so the car you hit is there in the contact frame
+      ctx.globalAlpha = (f.dist - travelled < 0) ? Math.min(1, Math.max(0, (d - 1.45) / 0.55)) : 1;
       drawCar(ctx, ww, hh, f.car, f.down > 0, f.oncoming);
       ctx.globalAlpha = 1;
     }
