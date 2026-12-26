@@ -59,6 +59,7 @@ window.addEventListener('error', function(e){ window.__err = (e.message||'') + '
    No code is copied; the projection is reimplemented in JS from those facts.
    ========================================================================== */
 
+var TRAFFIC_ON = /[?&]traffic=1/.test(location.search);   // cars are off unless ?traffic=1 asks for them
 var SEG      = 662.4;   // world units per road segment        (W3_L)
 var EYE      = 1.02;    // eye distance past the view start     (W3_EYE)
 var VIEWSEG  = 33;      // segments in view                     (rr_rvCount)
@@ -1409,7 +1410,9 @@ function hitVoice(ac, dest, kind, when, level){
     break; }
   }
 }
+var sfxLog = [];
 function sfxHit(kind, strength){
+  if (kind) { sfxLog.push(kind); if (sfxLog.length > 6) sfxLog.shift(); }
   if (!AC || !strength) return;
   try { hitVoice(AC, AC.destination, kind || 'punch', AC.currentTime, strength); } catch (e) {}
 }
@@ -1462,6 +1465,11 @@ function laneLat(near){
 
 function spawnFoe(f, ahead, forceKind){
   var kind = forceKind || (Math.random() < 0.30 ? 'rival' : 'car');
+  // THE ONE PLACE THE TRAFFIC SWITCH IS READ. With traffic off nothing is ever
+  // spawned as a car, so the road carries riders only; everything behind this -
+  // lanes, sprites, the closing-speed contact, the crash grades - stays intact
+  // and ?traffic=1 brings all of it back.
+  if (kind === 'car' && !TRAFFIC_ON) return null;
   f.kind = kind;
   f.dist = travelled + (ahead ? SEG * (kind === 'rival' ? 3 + Math.random() * 10 : 7 + Math.random() * 22) : SEG * (6 + Math.random() * 16));
   f.lat = laneLat(false);
@@ -1525,7 +1533,7 @@ function resetFoes(){
     f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
     foes.push(f);
   }
-  for (var j = 0; j < 4; j++) foes.push(spawnFoe({}, true, 'car'));
+  for (var j = 0; j < 4; j++) { var cf = spawnFoe({}, true, 'car'); if (cf) foes.push(cf); }
 }
 
 function updateFoes(dt){
@@ -1554,7 +1562,7 @@ function updateFoes(dt){
     }
     if (f.hitTimer > 0) f.hitTimer -= dt;
     if (f.down > 0) { f.down -= dt; if (f.kind !== 'rival') f.dist += speed * 0.5 * dt * SEG; }
-    if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') spawnFoe(f, true, 'car');
+    if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') { if (!spawnFoe(f, true, 'car')) { foes.splice(i, 1); i--; } }
     var dd = f.dist - travelled, dl = f.lat - riderLat;
     if (f.down <= 0 && dd > -SEG * 0.85 && dd < SEG * 0.85 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
       if (f.kind === 'car') {
@@ -1783,7 +1791,9 @@ window.__rr96 = {
     return { state: raceState, place: place, of: placeTotal, mph: +mph().toFixed(1),
              miles: +(travelled / UNITS_PER_MILE).toFixed(3),
              gapMi: +((lead - travelled) / UNITS_PER_MILE).toFixed(3), damage: +damage.toFixed(2), hits: hits,
-             punch: nPunch, brush: nBrush, car: nCar, crashes: nCrash };
+             punch: nPunch, brush: nBrush, car: nCar, crashes: nCrash,
+             cars: foes.filter(function(f){ return f.kind === 'car'; }).length,
+             sfx: sfxLog.slice(), traffic: TRAFFIC_ON };
   },
   pause: function(v){ paused = !!v; },
   order: function(){
@@ -1883,7 +1893,7 @@ if (q.get('hit') === '1') setTimeout(function(){ attack('punch'); }, 700);
 
 resetFoes();
 if (q.get('rival') === '1') {          // a rival alongside, for checking the attack
-  var rf = spawnFoe({}, true); rf.kind = 'rival'; rf.dist = travelled + SEG * 0.55;
+  var rf = spawnFoe({}, true, 'rival'); rf.dist = travelled + SEG * 0.55;
   rf.lat = 130 * RWK; rf.speed = 1; foes[0] = rf; demoRival = rf;
 }
 resize();
