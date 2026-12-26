@@ -1330,7 +1330,7 @@ function crash(why){
     t: 0.9 + Math.random() * 0.8, r: 0.02 + Math.random() * 0.03 });
 }
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
-var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0;
+var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
 /* the result is the real finishing order: every rider sorted by the distance he had
    actually covered when the flag came, with the player's own row marked */
 var finishBoard = [];
@@ -1472,8 +1472,10 @@ function updateFoes(dt){
     // a rival alongside throws a punch at you
     if (f.kind === 'rival' && f.down <= 0 && raceState === 'race') {
       f.atkCd -= dt;
-      if (f.atkCd <= 0 && Math.abs(dd) < SEG * 0.30 && Math.abs(dl) < 210 * RWK) {
-        f.atkCd = 3.4 + hash1(f.wobble * 7) * 3.2;
+      // one swing at a time across the whole pack, so a crowd alongside cannot
+      // machine-gun him off the bike; the rider who swings is the one in reach
+      if (f.atkCd <= 0 && atkGap <= 0 && Math.abs(dd) < SEG * 0.30 && Math.abs(dl) < 210 * RWK) {
+        f.atkCd = 3.4 + hash1(f.wobble * 7) * 3.2; atkGap = 1.15;
         damage = Math.min(1, damage + 0.067); nPunch++;
         jolt(0.8); sfxHit(0.8);
         if (damage >= 1) crash('damage');
@@ -1520,6 +1522,7 @@ function step(dt){
       raceState = 'race'; damage = 0.55; speed = 0; riderLat = 0; lean = 0;
     }
   }
+  if (atkGap > 0) atkGap -= dt;
   updateFoes(dt);
   var ahead = 0, racers = 0;
   for (var i = 0; i < foes.length; i++) {
@@ -1634,7 +1637,7 @@ window.addEventListener('keyup', function(e){
 function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
   raceTime = 0; damage = 0; hits = 0; place = 1; countdown = 0.9; raceState = 'countdown';
-  crashTimer = 0; rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0;
+  crashTimer = 0; rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
   resetFoes();
 }
 
