@@ -125,12 +125,13 @@ var OFFLINE_HTML = ' '
  + ' This page is not stored on your phone. Check your connection and try again. '
  + ' Open the app ';
 
-var CACHE = 'daftar-v160';
+var CACHE = 'daftar-v161';
 var ASSETS = [
  './',
  'index.html',
  'notes.html',
  'game.html',
+ 'rr96.html',
  'btc.html',
  'crypto.html',
  'crypto-engine.js',
