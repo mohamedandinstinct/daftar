@@ -831,7 +831,7 @@ function drawFoes(){
     var f = foes[i];
     var d = foeDepth(f);
     if (d > 34) continue;
-    if (d < (f.kind === 'car' ? 1.45 : 0.72)) continue;   // rivals ride at your shoulder, not off at distance
+    if (d < (f.kind === 'car' ? 1.95 : 0.72)) continue;   // a car that close is contact, not scenery
     list.push({ f: f, d: d });
   }
   list.sort(function(a, b){ return b.d - a.d; });        // far first
@@ -1136,7 +1136,7 @@ function drawOverlay(){
   for (var i = 0; i < dust.length; i++) {
     var p2 = dust[i];
     if (p2.t <= 0) continue;
-    ctx.fillStyle = 'rgba(168,156,132,' + Math.min(0.72, p2.t * 0.62) + ')';
+    ctx.fillStyle = 'rgba(172,160,136,' + Math.min(0.55, p2.t * 0.5) + ')';
     ctx.beginPath();
     var dr = Math.max(0.5, p2.r * W * (1.7 - p2.t));
     ctx.arc((0.5 + p2.x) * W, p2.y * H, dr, 0, 6.2832);
@@ -1326,10 +1326,10 @@ function crash(why){
   if (raceState !== 'race') return;
   nCrash++;
   raceState = 'crash'; crashTimer = 2.6; speed *= 0.10;
-  jolt(1.5); flash(0.75); sfxHit(1.6);
+  jolt(1.5); flash(0.42); sfxHit(1.6);
   for (var i = 0; i < 22; i++) dust.push({ x: (Math.random() - 0.5) * 0.22, y: 0.82 + (Math.random() - 0.5) * 0.08,
     vx: (Math.random() - 0.5) * 0.55, vy: -0.25 - Math.random() * 0.5,
-    t: 0.9 + Math.random() * 0.8, r: 0.02 + Math.random() * 0.03 });
+    t: 0.9 + Math.random() * 0.8, r: 0.014 + Math.random() * 0.02 });
 }
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
 var finishPlace = 1, finishGap = 0, lastBars = [{ name: '-', hp: 1 }, { name: '-', hp: 1 }];
@@ -1462,7 +1462,7 @@ function updateFoes(dt){
     if (f.down > 0) { f.down -= dt; if (f.kind !== 'rival') f.dist += speed * 0.5 * dt * SEG; }
     if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') spawnFoe(f, true, 'car');
     var dd = f.dist - travelled, dl = f.lat - riderLat;
-    if (f.down <= 0 && dd > -SEG * 0.6 && dd < SEG * 0.6 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
+    if (f.down <= 0 && dd > -SEG * 0.85 && dd < SEG * 0.85 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
       if (f.kind === 'car') {
         // riding into traffic ends your race, the way it does on the original
         if (raceState === 'race' && speed > SPEED_MAX * 0.5) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic'); }
