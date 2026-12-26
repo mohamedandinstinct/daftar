@@ -898,10 +898,18 @@ function attack(kind){
     target.hp = Math.max(0, (target.hp == null ? 1 : target.hp) - 0.34);
     target.down = target.hp <= 0 ? 2.6 : 1.1;    // he goes down where you can see him
     target.dist -= SEG * 0.12;
-    jolt(0.35); flash(0.22); sfxHit(1.0);
+    jolt(0.35); flash(0.22); sfxHit(hitSound(kind), 1.0);
   } else {
-    sfxHit(0.25);
+    sfxHit('swish', 0.45);
   }
+}
+
+/* the source queues a different sound id per attack (AISTATE.C), and a kick
+   alternates between its own sample and the punch's on successive frames */
+var frameNo = 0;
+function hitSound(kind){
+  if (kind === 'kick') return (frameNo & 1) ? 'kick' : 'punch';
+  return 'punch';        // a punch and a backhand both take the punch slot
 }
 
 /* the fist or boot going out to the side the attack is aimed at */
@@ -1310,24 +1318,109 @@ var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdo
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
 function flash(a){ flashT = Math.max(flashT, a); }
 function jolt(a){ shakeT = 0.30; shakeAmp = Math.max(shakeAmp, a); }
-function sfxHit(strength){
-  if (!AC || !strength) return;
-  try {
-    var n = AC.createBufferSource(), buf = AC.createBuffer(1, 2400, AC.sampleRate), d = buf.getChannelData(0);
-    for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * (1 - i / d.length);
-    n.buffer = buf;
-    var g = AC.createGain(), f = AC.createBiquadFilter();
-    f.type = 'lowpass'; f.frequency.value = 1100;
-    g.gain.value = Math.min(0.30, 0.13 * strength);
-    g.gain.exponentialRampToValueAtTime(0.0008, AC.currentTime + 0.22);
-    n.connect(f); f.connect(g); g.connect(AC.destination); n.start();
-  } catch (e) {}
+/* ---------------- hit audio ----------------------------------------------
+   The original keeps a separate sample for every attack, not one sample at
+   different gains: its race audio service plays a different slot for each queued
+   id - chain impact, club impact, kick, punch, three crash grades and a swish for
+   a miss (RACESOUND.C's ProcessAudioEvents). We have no original sample files, so
+   each slot is built here from noise and tones that differ in body, length and
+   band, not only in level. Every one-shot also takes the source's random pitch
+   and random level, so repeated punches do not sound like a drum machine. */
+var hitSeed = 12345;
+function hitRand(){ hitSeed = (hitSeed * 1103515245 + 12345) & 0x7fffffff; return hitSeed / 0x7fffffff; }
+
+function hitVoice(ac, dest, kind, when, level){
+  var t = when || 0;
+  var pitch = 0.85 + hitRand() * 0.30;        // the source's random pitch per one-shot
+  var lvl = level * (0.82 + hitRand() * 0.18);
+  function noise(dur){
+    var n = Math.max(1, Math.round(ac.sampleRate * dur));
+    var b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1);
+    var s = ac.createBufferSource(); s.buffer = b; return s;
+  }
+  function env(g, peak, dur, attack){
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, peak), t + (attack || 0.002));
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  }
+  function band(type, freq, q){ var f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq * pitch; f.Q.value = q || 1; return f; }
+  function tone(type, f0, f1, dur, peak){
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0 * pitch, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * pitch), t + dur);
+    env(g, peak, dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.03);
+  }
+  function burst(dur, type, freq, q, peak, attack){
+    var s = noise(dur), f = band(type, freq, q), g = ac.createGain();
+    env(g, peak, dur, attack);
+    s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + dur + 0.03);
+  }
+  switch (kind) {
+  case 'punch':                       // a slap with a little body
+    burst(0.070, 'bandpass', 1600, 1.3, 0.62 * lvl);
+    tone('sine', 300, 150, 0.060, 0.20 * lvl);
+    break;
+  case 'club':                        // heavier: low body, long tail, a crack on the front
+    burst(0.050, 'bandpass', 2200, 1.4, 0.22 * lvl);
+    burst(0.170, 'lowpass', 520, 0.9, 0.60 * lvl);
+    tone('sine', 110, 52, 0.190, 0.55 * lvl);
+    break;
+  case 'chain':                       // metal: two high bands ringing down, no low body
+    burst(0.230, 'bandpass', 2700, 6, 0.55 * lvl);
+    burst(0.200, 'bandpass', 3900, 8, 0.42 * lvl);
+    tone('square', 1300, 900, 0.045, 0.10 * lvl);
+    break;
+  case 'kick':                        // lighter and quicker than a punch
+    burst(0.042, 'bandpass', 2400, 1.6, 0.42 * lvl);
+    tone('sine', 300, 150, 0.038, 0.12 * lvl);
+    break;
+  case 'crashL':
+    burst(0.180, 'lowpass', 900, 0.9, 0.55 * lvl);
+    tone('sine', 150, 80, 0.160, 0.30 * lvl);
+    break;
+  case 'crashM':
+    burst(0.100, 'bandpass', 2600, 2, 0.20 * lvl);
+    burst(0.340, 'lowpass', 700, 0.9, 0.62 * lvl);
+    tone('sine', 120, 60, 0.320, 0.45 * lvl);
+    break;
+  case 'crashH':
+    burst(0.140, 'bandpass', 2400, 2, 0.26 * lvl);
+    burst(0.560, 'lowpass', 480, 0.8, 0.92 * lvl);
+    burst(0.300, 'lowpass', 200, 0.7, 0.35 * lvl);
+    tone('sine', 95, 45, 0.560, 0.60 * lvl);
+    break;
+  case 'grunt': {                     // the heavier impacts carry a voice
+    var o = ac.createOscillator(), g = ac.createGain(), f1 = band('bandpass', 700, 3), f2 = band('bandpass', 1150, 4);
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(150 * pitch, t);
+    o.frequency.exponentialRampToValueAtTime(95 * pitch, t + 0.16);
+    env(g, 0.30 * lvl, 0.180);
+    o.connect(f1); o.connect(f2); f1.connect(g); f2.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.20);
+    break; }
+  case 'swish': {                     // a miss is air, not impact
+    var sn = noise(0.140), f = band('bandpass', 900, 2.2), g2 = ac.createGain();
+    f.frequency.setValueAtTime(700, t);
+    f.frequency.linearRampToValueAtTime(2600 * pitch, t + 0.060);
+    f.frequency.linearRampToValueAtTime(700, t + 0.140);
+    env(g2, 0.50 * lvl, 0.140, 0.010);
+    sn.connect(f); f.connect(g2); g2.connect(dest); sn.start(t); sn.stop(t + 0.17);
+    break; }
+  }
 }
-function crash(why){
+function sfxHit(kind, strength){
+  if (!AC || !strength) return;
+  try { hitVoice(AC, AC.destination, kind || 'punch', AC.currentTime, strength); } catch (e) {}
+}
+function crash(why, impulse){
   if (raceState !== 'race') return;
   nCrash++;
   raceState = 'crash'; crashTimer = 2.6; speed *= 0.10;
-  jolt(1.5); flash(0.42); sfxHit(1.6);
+  var imp = impulse == null ? 0.7 : impulse;
+  jolt(1.5); flash(0.42);
+  sfxHit(imp > 0.60 ? 'crashH' : (imp > 0.25 ? 'crashM' : 'crashL'), 1.0);
+  if (imp > 0.25) sfxHit('grunt', 0.85);
   for (var i = 0; i < 22; i++) dust.push({ x: (Math.random() - 0.5) * 0.22, y: 0.82 + (Math.random() - 0.5) * 0.08,
     vx: (Math.random() - 0.5) * 0.55, vy: -0.25 - Math.random() * 0.5,
     t: 0.9 + Math.random() * 0.8, r: 0.014 + Math.random() * 0.02 });
@@ -1472,13 +1565,15 @@ function updateFoes(dt){
         // reaching a slow rider costs him damage and speed instead of passing through him.
         var closing = speed - speed * f.speed;
         if (raceState === 'race') {
-          if (closing > SPEED_MAX * 0.20) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic'); }
+          if (closing > SPEED_MAX * 0.20) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic', closing / SPEED_MAX); }
           else if (f.hitTimer <= 0) {
             var rr = Math.max(0, Math.min(1, closing / SPEED_MAX));
             damage = Math.min(1, damage + 0.45 * rr);
             speed = Math.max(0, speed - closing * 0.25);   // a quarter of the impulse, as the source does
             f.hitTimer = 0.8; nCar++;
-            jolt(0.9); flash(0.25); sfxHit(1.0);
+            jolt(0.9); flash(0.25);
+            sfxHit(rr > 0.12 ? 'crashM' : 'crashL', 1.0);
+            if (rr > 0.12) sfxHit('grunt', 0.7);
             if (damage >= 1) crash('damage');
           }
         }
@@ -1486,7 +1581,7 @@ function updateFoes(dt){
       } else {
         riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
         speed *= 0.985;
-        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.035); f.hitTimer = 1.4; jolt(0.5); sfxHit(0.5); nBrush++; }
+        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.035); f.hitTimer = 1.4; jolt(0.5); sfxHit('crashL', 0.55); nBrush++; }
         if (damage >= 1 && raceState === 'race') crash('damage');
       }
     }
@@ -1498,7 +1593,7 @@ function updateFoes(dt){
       if (f.atkCd <= 0 && atkGap <= 0 && Math.abs(dd) < SEG * 0.30 && Math.abs(dl) < 210 * RWK) {
         f.atkCd = 3.4 + hash1(f.wobble * 7) * 3.2; atkGap = 1.15;
         damage = Math.min(1, damage + 0.067); nPunch++;
-        jolt(0.8); sfxHit(0.8);
+        jolt(0.8); sfxHit('punch', 0.85);
         if (damage >= 1) crash('damage');
       }
     }
@@ -1591,6 +1686,7 @@ function frame(now){
   drawFoes();
   drawAttack();
   drawPad(); drawStick();
+  frameNo++;
   drawOverlay();
   if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
   if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) { shakeAmp = 0; cv.style.transform = ''; }
@@ -1707,6 +1803,29 @@ window.__rr96 = {
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3) }; },
   crashNow: function(){ crash('test'); },
+  measureHit: function(kind){
+    return new Promise(function(res){
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      var oac = new OAC(1, 48000, 48000);
+      hitVoice(oac, oac.destination, kind, 0, 1.0);
+      oac.startRendering().then(function(buf){
+        var d = buf.getChannelData(0), peak = 0, last = 0, i, sum = 0, zc = 0, prev = 0;
+        for (i = 0; i < d.length; i++) { var a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i];
+          if ((d[i] >= 0) !== (prev >= 0)) zc++; prev = d[i]; }
+        for (i = d.length - 1; i >= 0; i--) if (Math.abs(d[i]) > peak * 0.05) { last = i; break; }
+        var bands = {}, cen = [80, 160, 320, 640, 1280, 2560, 5120], tot = 0, wsum = 0;
+        for (var b = 0; b < cen.length; b++) {
+          var f = cen[b], w = 2 * Math.PI * f / 48000, cr = 2 * Math.cos(w), s0 = 0, s1 = 0, s2 = 0;
+          for (i = 0; i < 7200; i++) { s0 = d[i] + cr * s1 - s2; s2 = s1; s1 = s0; }
+          var mag = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - cr * s1 * s2));
+          bands[f] = +mag.toFixed(2); tot += mag; wsum += mag * f;
+        }
+        res({ kind: kind, durMs: +(last / 48).toFixed(1), peak: +peak.toFixed(3),
+              zcr: Math.round(zc / (last / 48000 || 1)),
+              centroidHz: Math.round(wsum / (tot || 1)), bands: bands });
+      });
+    });
+  },
   putCar: function(dd, lat, spd){
     for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'car') {
       var f = foes[i];
