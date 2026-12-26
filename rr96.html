@@ -1465,8 +1465,23 @@ function updateFoes(dt){
     var dd = f.dist - travelled, dl = f.lat - riderLat;
     if (f.down <= 0 && dd > -SEG * 0.85 && dd < SEG * 0.85 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
       if (f.kind === 'car') {
-        // riding into traffic ends your race, the way it does on the original
-        if (raceState === 'race' && speed > SPEED_MAX * 0.5) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic'); }
+        // The source tests the CLOSING speed between the two bodies, not the player's own:
+        // HandleBikeCollisionResponse throws the rider only when the bike's forward speed
+        // less the other body's forward speed passes 6000, one fifth of the 30000 ceiling
+        // (BIKEDAMAGE.C). Below that the bike is knocked and slowed, never thrown, so a car
+        // reaching a slow rider costs him damage and speed instead of passing through him.
+        var closing = speed - speed * f.speed;
+        if (raceState === 'race') {
+          if (closing > SPEED_MAX * 0.20) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic'); }
+          else if (f.hitTimer <= 0) {
+            var rr = Math.max(0, Math.min(1, closing / SPEED_MAX));
+            damage = Math.min(1, damage + 0.45 * rr);
+            speed = Math.max(0, speed - closing * 0.25);   // a quarter of the impulse, as the source does
+            f.hitTimer = 0.8; nCar++;
+            jolt(0.9); flash(0.25); sfxHit(1.0);
+            if (damage >= 1) crash('damage');
+          }
+        }
         riderLat += (dl > 0 ? -1 : 1) * 40 * dt * 12;
       } else {
         riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
@@ -1691,7 +1706,14 @@ window.__rr96 = {
   board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3) }; },
-  crashNow: function(){ crash('test'); }
+  crashNow: function(){ crash('test'); },
+  putCar: function(dd, lat, spd){
+    for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'car') {
+      var f = foes[i];
+      f.dist = travelled + dd; f.lat = lat; f.baseLat = lat; f.hitTimer = 0;
+      if (spd != null) { f.speed = spd; f.oncoming = spd < 0; }
+      return true; }
+    return false; },
 };
 
 /* ---------------- pause --------------------------------------------------- */
