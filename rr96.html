@@ -60,6 +60,10 @@ window.addEventListener('error', function(e){ window.__err = (e.message||'') + '
    ========================================================================== */
 
 var TRAFFIC_ON = /[?&]traffic=1/.test(location.search);   // cars are off unless ?traffic=1 asks for them
+// THE TRAFFIC SWITCH. Read here and nowhere else; the traffic spawner and the cars
+// parked against the kerb both ask this one question, so no parameter means no car
+// of any kind on the road, and ?traffic=1 brings every one of them back.
+function carsAllowed(){ return TRAFFIC_ON; }
 var SEG      = 662.4;   // world units per road segment        (W3_L)
 var EYE      = 1.02;    // eye distance past the view start     (W3_EYE)
 var VIEWSEG  = 33;      // segments in view                     (rr_rvCount)
@@ -768,7 +772,7 @@ function drawWalls(){
       }
       // a car parked against the kerb on some blocks
       var pr = hash1(idx * 7 + (side > 0 ? 3 : 5));
-      if (pr < 0.075 && rN.ppu > 0.018 && rN.ppu < 0.10) {
+      if (carsAllowed() && pr < 0.075 && rN.ppu > 0.018 && rN.ppu < 0.10) {
         var pc = CARS[Math.floor(pr * 40) % 4];
         var px2 = CX + (rN.xv + side * (ROADW / 2 + 235) - camLateral) * rN.ppu;
         var pw2 = pc.w * rN.ppu, ph2 = pc.h * rN.ppu;
@@ -1469,7 +1473,7 @@ function spawnFoe(f, ahead, forceKind){
   // spawned as a car, so the road carries riders only; everything behind this -
   // lanes, sprites, the closing-speed contact, the crash grades - stays intact
   // and ?traffic=1 brings all of it back.
-  if (kind === 'car' && !TRAFFIC_ON) return null;
+  if (kind === 'car' && !carsAllowed()) return null;
   f.kind = kind;
   f.dist = travelled + (ahead ? SEG * (kind === 'rival' ? 3 + Math.random() * 10 : 7 + Math.random() * 22) : SEG * (6 + Math.random() * 16));
   f.lat = laneLat(false);
