@@ -1074,6 +1074,8 @@ function drawDash(){
              .sort(function(a, b){ return Math.abs(a.dist - travelled) - Math.abs(b.dist - travelled); });
   rival(W * 0.215, rv[0] ? rv[0].name : '—', rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0);
   rival(W * 0.785, rv[1] ? rv[1].name : '—', rv[1] ? (rv[1].hp == null ? 1 : rv[1].hp) : 0);
+  lastBars = [ { name: rv[0] ? rv[0].name : '-', hp: rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0 },
+               { name: rv[1] ? rv[1].name : '-', hp: rv[1] ? (rv[1].hp == null ? 1 : rv[1].hp) : 0 } ];
 
   // player health: the short segmented bar on the binnacle, and the gap readout
   var bw = Math.min(W * 0.10, dh * 0.95), bx = W * 0.50 - bw / 2, by = y0 + dh * 0.105, bh = Math.max(4, dh * 0.075);
@@ -1115,7 +1117,7 @@ function drawOverlay(){
     ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.075) + 'px ui-monospace,Menlo,monospace';
     ctx.fillText('FINISH', W / 2, H * 0.175);
     ctx.fillStyle = '#cfc7b2'; ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + place + '/' + placeTotal + '    HITS ' + hits, W / 2, H * 0.245);
+    ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + finishPlace + '/' + placeTotal + '    HITS ' + hits, W / 2, H * 0.245);
     var fsz = Math.round(H * 0.036), lh = H * 0.042, top = H * 0.305;
     ctx.font = 'bold ' + fsz + 'px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left';
@@ -1330,6 +1332,7 @@ function crash(why){
     t: 0.9 + Math.random() * 0.8, r: 0.02 + Math.random() * 0.03 });
 }
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
+var finishPlace = 1, finishGap = 0, lastBars = [{ name: '-', hp: 1 }, { name: '-', hp: 1 }];
 var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
 /* the result is the real finishing order: every rider sorted by the distance he had
    actually covered when the flag came, with the player's own row marked */
@@ -1352,6 +1355,7 @@ function buildBoard(){
 }
 
 function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
+function boardLead(){ var l = travelled; for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'rival' && foes[i].dist > l) l = foes[i].dist; return l; }
 
 /* traffic keeps to lane centres, not to the kerb: four lanes across the road,
    with a little jitter so two cars are never in the same groove */
@@ -1431,6 +1435,7 @@ function resetFoes(){
 }
 
 function updateFoes(dt){
+  if (raceState === 'finish') return;   // the field is frozen with the result
   for (var i = 0; i < foes.length; i++) {
     var f = foes[i];
     if (f === demoRival) { f.dist = travelled + SEG * 0.55; f.lat = riderLat + 130 * RWK; f.speed = 1; }
@@ -1491,7 +1496,8 @@ var last = 0, running = true;
 
 function step(dt){
   // gas drives, brake bites, and a released throttle coasts down instead of holding a cruise
-  if (brake) speed = Math.max(0, speed - 3.4 * dt);
+  if (raceState === 'finish') speed = 0;
+  else if (brake) speed = Math.max(0, speed - 3.4 * dt);
   else if (throttle) speed = Math.min(SPEED_MAX, speed + SPEED_ACC * dt);
   else speed = Math.max(0, speed - 0.75 * dt);
   camPos    += speed * dt;
@@ -1532,6 +1538,7 @@ function step(dt){
   }
   place = 1 + ahead;
   placeTotal = racers + 1;
+  if (raceState === 'finish') { finishPlace = place; finishGap = (boardLead() - travelled) / UNITS_PER_MILE; }
   if (camPos > RING - 300) camPos -= RING - 600;
 }
 
@@ -1636,8 +1643,9 @@ window.addEventListener('keyup', function(e){
 
 function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
-  raceTime = 0; damage = 0; hits = 0; place = 1; countdown = 0.9; raceState = 'countdown';
+  raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'countdown';
   crashTimer = 0; rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
+  finishBoard = [];
   resetFoes();
 }
 
@@ -1680,6 +1688,8 @@ window.__rr96 = {
       dd: r.me ? 0 : +(r.dist - travelled).toFixed(0) }; });
   },
   board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
+  bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
+  finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3) }; },
   crashNow: function(){ crash('test'); }
 };
 
