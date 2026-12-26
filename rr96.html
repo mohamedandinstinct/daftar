@@ -8,6 +8,11 @@
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{display:block;width:100vw;height:100vh}
+#pause{position:fixed;right:10px;top:10px;z-index:15;width:42px;height:42px;border-radius:11px;
+  border:1px solid rgba(226,190,96,.45);background:rgba(10,10,12,.55);color:#efe8d8;cursor:pointer;
+  font:700 15px ui-monospace,Menlo,monospace;display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent}
+#pause:active{background:rgba(226,190,96,.28)}
 #rot{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:12px;padding:24px;text-align:center;background:rgba(3,3,4,.94)}
 #rot[hidden]{display:none}
@@ -21,6 +26,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 </head>
 <body>
 <canvas id="c"></canvas>
+<button id="pause" aria-label="pause">II</button>
 <div id="hud"></div>
 <div id="rot" hidden>
   <div class="ricon" aria-hidden="true"></div>
@@ -512,8 +518,8 @@ function riderGeom(){
   // frame height, standing on the road with road visible between it and the dash
   // measured off the reference frame: the player's bike stands about 0.37 of the
   // frame height, with its contact patch behind the dash, so only the upper body shows
-  var h = H * 0.484;
-  return { h: h, w: h * 0.47, base: H * 0.752,
+  var h = H * 0.420;
+  return { h: h, w: h * 0.47, base: H * 0.845,
            x: CX + (riderLat - camLateral) * 0.055 + lean * 12 };
 }
 function drawRider(){
@@ -879,14 +885,21 @@ function attack(kind){
     var f = foes[i];
     if (f.kind !== 'rival' || f.down > 0) continue;
     var dd = Math.abs(f.dist - travelled), dl = f.lat - riderLat;
-    if (dd < SEG * 0.85 && Math.abs(dl) < 150 && dd < best) { best = dd; target = f; side = dl > 0 ? 1 : -1; }
+    // the rider alongside is exactly who you punch, so the reach covers the shoulder lane
+    var cost = dd + Math.abs(dl) * 0.55;
+    if (dd < SEG * 0.9 && Math.abs(dl) < 470 * RWK && cost < best) { best = cost; target = f; side = dl > 0 ? 1 : -1; }
   }
   if (kind === 'punch')      { punchTimer = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
   else if (kind === 'back')  { backTimer  = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
   else                       { kickTimer  = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
   if (target) {
-    target.down = 1.8; target.hitTimer = 1.0; hits++;
-    target.dist -= SEG * 0.15;
+    target.hitTimer = 1.0; hits++;
+    target.hp = Math.max(0, (target.hp == null ? 1 : target.hp) - 0.34);
+    target.down = target.hp <= 0 ? 2.6 : 1.1;    // he goes down where you can see him
+    target.dist -= SEG * 0.12;
+    jolt(0.35); flash(0.22); sfxHit(1.0);
+  } else {
+    sfxHit(0.25);
   }
 }
 
@@ -1059,8 +1072,8 @@ function drawDash(){
   }
   var rv = foes.filter(function(f){ return f.kind === 'rival' && f.down <= 0; })
              .sort(function(a, b){ return Math.abs(a.dist - travelled) - Math.abs(b.dist - travelled); });
-  rival(W * 0.215, rv[0] ? rv[0].name : '—', rv[0] ? 1 - (rv[0].down > 0 ? 0.7 : 0) : 0);
-  rival(W * 0.785, rv[1] ? rv[1].name : '—', rv[1] ? 1 - (rv[1].down > 0 ? 0.7 : 0) : 0);
+  rival(W * 0.215, rv[0] ? rv[0].name : '—', rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0);
+  rival(W * 0.785, rv[1] ? rv[1].name : '—', rv[1] ? (rv[1].hp == null ? 1 : rv[1].hp) : 0);
 
   // player health: the short segmented bar on the binnacle, and the gap readout
   var bw = Math.min(W * 0.10, dh * 0.95), bx = W * 0.50 - bw / 2, by = y0 + dh * 0.105, bh = Math.max(4, dh * 0.075);
@@ -1085,19 +1098,59 @@ function drawDash(){
   ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(gt, gx, gy);
 
-  // countdown and finish
+}
+
+/* the race's own words: countdown, finish, crash dust and the impact flash. Drawn
+   last of all, so a rider's back can never cover the result line. */
+function drawOverlay(){
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (raceState === 'countdown') {
-    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.20) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(String(Math.ceil(countdown)), W / 2, H * 0.38);
+    ctx.font = 'bold ' + Math.round(H * 0.20) + 'px ui-monospace,Menlo,monospace';
+    ctx.lineWidth = Math.max(4, H * 0.016); ctx.strokeStyle = 'rgba(8,8,12,0.88)';
+    ctx.strokeText(String(Math.ceil(countdown)), W / 2, H * 0.34);
+    ctx.fillStyle = '#f2ead6';
+    ctx.fillText(String(Math.ceil(countdown)), W / 2, H * 0.34);
   } else if (raceState === 'finish') {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, H * 0.22, W, H * 0.30);
-    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.10) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('FINISH', W / 2, H * 0.31);
-    ctx.font = 'bold ' + Math.round(H * 0.055) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(raceTime.toFixed(1) + 's   PLACE ' + place + '/' + placeTotal + '   HITS ' + hits, W / 2, H * 0.42);
-    ctx.font = 'bold ' + Math.round(H * 0.040) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('tap to race again', W / 2, H * 0.47);
+    ctx.fillStyle = 'rgba(4,4,8,0.82)'; ctx.fillRect(0, H * 0.08, W, H * 0.78);
+    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.075) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('FINISH', W / 2, H * 0.175);
+    ctx.fillStyle = '#cfc7b2'; ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + place + '/' + placeTotal + '    HITS ' + hits, W / 2, H * 0.245);
+    var fsz = Math.round(H * 0.036), lh = H * 0.042, top = H * 0.305;
+    ctx.font = 'bold ' + fsz + 'px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'left';
+    for (var k = 0; k < finishBoard.length; k++) {
+      var r = finishBoard[k];
+      var col = k < 7 ? 0 : 1, row = k < 7 ? k : k - 7;
+      var x = W * 0.13 + col * W * 0.40, y = top + row * lh;
+      ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
+      var gtxt = r.place === 1 ? 'leader' : '+' + r.gap.toFixed(3);
+      ctx.fillText((r.me ? '>' : ' ') + String(r.place).padStart(2, ' ') + '  ' + r.name.padEnd(8, ' ') + gtxt, x, y);
+    }
+    ctx.textAlign = 'center'; ctx.fillStyle = '#9a958a';
+    ctx.font = 'bold ' + Math.round(H * 0.038) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('tap to race again', W / 2, H * 0.80);
+  }
+  for (var i = 0; i < dust.length; i++) {
+    var p2 = dust[i];
+    if (p2.t <= 0) continue;
+    ctx.fillStyle = 'rgba(168,156,132,' + Math.min(0.72, p2.t * 0.62) + ')';
+    ctx.beginPath();
+    var dr = Math.max(0.5, p2.r * W * (1.7 - p2.t));
+    ctx.arc((0.5 + p2.x) * W, p2.y * H, dr, 0, 6.2832);
+    ctx.fill();
+  }
+  if (paused) {
+    ctx.fillStyle = 'rgba(4,4,6,0.55)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.11) + 'px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('PAUSED', W / 2, H * 0.42);
+    ctx.fillStyle = '#9a958a'; ctx.font = 'bold ' + Math.round(H * 0.045) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('tap II to resume', W / 2, H * 0.53);
+  }
+  if (flashT > 0) {
+    ctx.fillStyle = 'rgba(255,238,214,' + Math.min(0.55, flashT) + ')';
+    ctx.fillRect(0, 0, W, H);
   }
 }
 
@@ -1247,10 +1300,56 @@ var CARS = [
   { w: 430, h: 400, body: '#b8b2a2', roof: '#a29c8d', truck: true, spr: 'T1' },
   { w: 400, h: 370, body: '#8a6f52', roof: '#755c43', truck: true, spr: 'T2' }
 ];
-var RIVAL_NAMES = ['REX', 'DUKE', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE'];
+var RIVAL_NAMES = ['REX', 'DUKE', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE', 'NATASHA', 'VIPER', 'BONGO', 'KAT', 'JAX'];
+var GRID_NAMES  = ['KAT', 'VIPER', 'BONGO', 'REX', 'DUKE', 'NATASHA', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE'];
 var rivalSeq = 0;
 var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 0.9;
+var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
+function flash(a){ flashT = Math.max(flashT, a); }
+function jolt(a){ shakeT = 0.30; shakeAmp = Math.max(shakeAmp, a); }
+function sfxHit(strength){
+  if (!AC || !strength) return;
+  try {
+    var n = AC.createBufferSource(), buf = AC.createBuffer(1, 2400, AC.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * (1 - i / d.length);
+    n.buffer = buf;
+    var g = AC.createGain(), f = AC.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 1100;
+    g.gain.value = Math.min(0.30, 0.13 * strength);
+    g.gain.exponentialRampToValueAtTime(0.0008, AC.currentTime + 0.22);
+    n.connect(f); f.connect(g); g.connect(AC.destination); n.start();
+  } catch (e) {}
+}
+function crash(why){
+  if (raceState !== 'race') return;
+  nCrash++;
+  raceState = 'crash'; crashTimer = 2.6; speed *= 0.10;
+  jolt(1.5); flash(0.75); sfxHit(1.6);
+  for (var i = 0; i < 22; i++) dust.push({ x: (Math.random() - 0.5) * 0.22, y: 0.82 + (Math.random() - 0.5) * 0.08,
+    vx: (Math.random() - 0.5) * 0.55, vy: -0.25 - Math.random() * 0.5,
+    t: 0.9 + Math.random() * 0.8, r: 0.02 + Math.random() * 0.03 });
+}
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
+var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0;
+/* the result is the real finishing order: every rider sorted by the distance he had
+   actually covered when the flag came, with the player's own row marked */
+var finishBoard = [];
+function buildBoard(){
+  var rows = [];
+  for (var i = 0; i < foes.length; i++) {
+    var f = foes[i];
+    if (f.kind !== 'rival') continue;
+    rows.push({ name: f.name, dist: f.dist, me: false });
+  }
+  rows.push({ name: 'YOU', dist: travelled, me: true });
+  rows.sort(function(a, b){ return b.dist - a.dist; });
+  var lead = rows[0].dist;
+  for (var k = 0; k < rows.length; k++) {
+    rows[k].place = k + 1;
+    rows[k].gap = (lead - rows[k].dist) / UNITS_PER_MILE;
+  }
+  finishBoard = rows;
+}
 
 function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
 
@@ -1296,6 +1395,7 @@ function spawnFoe(f, ahead, forceKind){
   f.jacket = ['#2f5fa8', '#2f8f4a', '#8a3fa8', '#b8892a'][Math.floor(Math.random() * 4)];
   f.spriteIdx = Math.floor(Math.random() * 4);
   f.name = RIVAL_NAMES[(rivalSeq++) % RIVAL_NAMES.length];
+  f.rivalIdx = rivalSeq - 1;
   return f;
 }
 function resetFoes(){
@@ -1308,16 +1408,23 @@ function resetFoes(){
     // distance from the player and steers back to it, so the pack never drifts away
     // two at the shoulder, one close ahead and off to a side, the rest strung up the
     // road and out wide, so the road ahead stays open
-    var st = [0.0, 0.0, 0.66, 1.75, 2.7, 3.9, 5.2, 6.8, 8.6, 10.8, 13.2, 16.0];
-    f.station = SEG * st[i % st.length];
-    f.dist = travelled + f.station;
+    // the opening grid only: two alongside, the rest up the road. After the flag
+    // every rival rides his own pace and his own line, so he can be passed and can
+    // get away - the field is not tethered to the player.
+    var st = [0.9, 1.3, 1.8, 0.25, 0.25, 2.6, 3.4, 4.3, 5.4, 6.8, 8.4, 10.4];
+    f.dist = travelled + SEG * st[i % st.length];
     f.speed = 1;
-    f.shoulder = i < 2 ? (i ? -1 : 1) : 0;    // the pair that rides at your shoulder
+    f.shoulder = (i === 3 || i === 4) ? (i === 3 ? 1 : -1) : 0;   // the pair that rides at your shoulder
+    f.name = GRID_NAMES[i % GRID_NAMES.length];
     if (f.shoulder) f.laneBias = f.shoulder * 265 * RWK;
     else {
       f.laneBias = laneLat(false) * 0.8;
       if (Math.abs(f.laneBias) < 190 * RWK) f.laneBias = (i % 2 ? -1 : 1) * (190 + 90 * ((i * 37) % 3)) * RWK;
     }
+    f.lat = f.laneBias;
+    f.vmax = SPEED_MAX * (0.80 + i * 0.019 + (hash1(i * 7 + 3) - 0.5) * 0.05);   // 0.78 - 1.03 of the player's
+    f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
+    f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
     foes.push(f);
   }
   for (var j = 0; j < 4; j++) foes.push(spawnFoe({}, true, 'car'));
@@ -1329,26 +1436,48 @@ function updateFoes(dt){
     if (f === demoRival) { f.dist = travelled + SEG * 0.55; f.lat = riderLat + 130 * RWK; f.speed = 1; }
     f.wobble += dt * 2.2;
     if (f.kind === 'rival') {
-      if (f.station !== undefined && f.down <= 0) {
-        var err = (f.dist - travelled) - f.station;
-        f.speed = Math.max(0.82, Math.min(1.18, 1 - err / (SEG * 0.9)));
-      }
-      var target = (f.shoulder ? riderLat + f.laneBias : riderLat * 0.55 + (f.laneBias || 0)) + Math.sin(f.wobble) * (f.shoulder ? 22 : 90);
-      f.lat += (target - f.lat) * Math.min(1, 0.9 * dt);
+      // his own pace, a constant of his own and never the player's speed
+      if (f.vnow == null) f.vnow = 0;
+      if (raceState !== 'countdown') f.vnow = Math.min(f.vmax, f.vnow + SPEED_ACC * 0.92 * dt);
+      var pace = f.vnow * (0.985 + 0.015 * Math.sin(f.wobble * 0.8 + f.seed));
+      if (f.down > 0) pace *= 0.22;
+      f.dist += pace * dt * SEG;
+      // his own line: he drifts in his lane and picks a new one now and then
+      f.lineT -= dt;
+      if (f.lineT <= 0) { f.lineT = 3 + hash1(f.wobble * 29) * 5; f.lineTarget = laneLat(false) * 0.85; }
+      f.line += (f.lineTarget - f.line) * Math.min(1, 0.45 * dt);
+      var target = f.line + Math.sin(f.wobble * 0.5 + f.seed) * 26 * RWK;
+      f.lat += (target - f.lat) * Math.min(1, 1.2 * dt);
       f.lean = Math.max(-0.35, Math.min(0.35, (target - f.lat) * 0.004));
     } else {
       f.lat = f.baseLat + Math.sin(f.wobble * 0.6) * 40 * RWK;
+      f.dist += speed * f.speed * dt * SEG;
     }
-    f.dist += speed * f.speed * dt * SEG;
     if (f.hitTimer > 0) f.hitTimer -= dt;
-    if (f.down > 0) { f.down -= dt; f.dist += speed * 0.5 * dt * SEG; }
+    if (f.down > 0) { f.down -= dt; if (f.kind !== 'rival') f.dist += speed * 0.5 * dt * SEG; }
     if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') spawnFoe(f, true, 'car');
     var dd = f.dist - travelled, dl = f.lat - riderLat;
-    if (f.down <= 0 && dd > -SEG * 0.6 && dd < SEG * 0.6 && Math.abs(dl) < 95) {
-      riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
-      speed *= 0.985;
-      if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.05); f.hitTimer = 0.6; }
-      if (damage >= 1 && raceState === 'race') { raceState = 'crash'; crashTimer = 2.2; speed *= 0.45; }
+    if (f.down <= 0 && dd > -SEG * 0.6 && dd < SEG * 0.6 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
+      if (f.kind === 'car') {
+        // riding into traffic ends your race, the way it does on the original
+        if (raceState === 'race' && speed > SPEED_MAX * 0.5) { damage = Math.min(1, damage + 0.30); nCar++; crash('traffic'); }
+        riderLat += (dl > 0 ? -1 : 1) * 40 * dt * 12;
+      } else {
+        riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
+        speed *= 0.985;
+        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.035); f.hitTimer = 1.4; jolt(0.5); sfxHit(0.5); nBrush++; }
+        if (damage >= 1 && raceState === 'race') crash('damage');
+      }
+    }
+    // a rival alongside throws a punch at you
+    if (f.kind === 'rival' && f.down <= 0 && raceState === 'race') {
+      f.atkCd -= dt;
+      if (f.atkCd <= 0 && Math.abs(dd) < SEG * 0.30 && Math.abs(dl) < 210 * RWK) {
+        f.atkCd = 3.4 + hash1(f.wobble * 7) * 3.2;
+        damage = Math.min(1, damage + 0.067); nPunch++;
+        jolt(0.8); sfxHit(0.8);
+        if (damage >= 1) crash('damage');
+      }
     }
   }
 }
@@ -1359,11 +1488,10 @@ var SHOW_HUD = /[?&]hud=1/.test(location.search);   // telemetry panel is off in
 var last = 0, running = true;
 
 function step(dt){
-  var target = throttle ? SPEED_MAX : (brake ? 0 : SPEED_CRUISE);
-  if (speed < target) speed += SPEED_ACC * dt;
-  else if (speed > target) speed -= SPEED_ACC * 1.6 * dt;
-  if (speed > SPEED_MAX) speed = SPEED_MAX;
-  if (speed < 0) speed = 0;
+  // gas drives, brake bites, and a released throttle coasts down instead of holding a cruise
+  if (brake) speed = Math.max(0, speed - 3.4 * dt);
+  else if (throttle) speed = Math.min(SPEED_MAX, speed + SPEED_ACC * dt);
+  else speed = Math.max(0, speed - 0.75 * dt);
   camPos    += speed * dt;
   travelled += speed * dt * SEG;
   // the rider slides across the road; steering bites harder with speed
@@ -1380,16 +1508,16 @@ function step(dt){
   camLateral += (riderLat * 0.75 - camLateral) * Math.min(1, 12 * dt);
   if (raceState === 'countdown') {
     countdown -= dt;
-    speed = SPEED_CRUISE * 0.5;
+    speed = 0;
     if (countdown <= 0) { raceState = 'race'; countdown = 0; }
   } else if (raceState === 'race') {
     raceTime += dt;
-    if (travelled / UNITS_PER_MILE >= finishMiles) raceState = 'finish';
+    if (travelled / UNITS_PER_MILE >= finishMiles) { raceState = 'finish'; buildBoard(); }
   } else if (raceState === 'crash') {
     crashTimer -= dt;
-    speed *= 0.93;
+    speed *= 0.90;
     if (crashTimer <= 0) {
-      raceState = 'race'; damage = 0.35; speed = SPEED_CRUISE * 0.6; riderLat = 0; lean = 0;
+      raceState = 'race'; damage = 0.55; speed = 0; riderLat = 0; lean = 0;
     }
   }
   updateFoes(dt);
@@ -1424,7 +1552,7 @@ function frame(now){
   if (!last) last = now;
   var dt = (now - last) / 1000; last = now;
   if (dt > 0.5) dt = 0.5;     // a real stall must not teleport the field
-  if (running) {
+  if (running && !paused && !isPortrait()) {
     acc += dt;
     var steps = 0;
     while (acc >= STEP && steps < 30) { step(STEP); acc -= STEP; steps++; }
@@ -1437,6 +1565,14 @@ function frame(now){
   drawFoes();
   drawAttack();
   drawPad(); drawStick();
+  drawOverlay();
+  if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
+  if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) { shakeAmp = 0; cv.style.transform = ''; }
+    else { var a = shakeAmp * 6 * (shakeT / 0.30);
+      cv.style.transform = 'translate(' + ((Math.random() - 0.5) * a).toFixed(1) + 'px,' +
+                           ((Math.random() - 0.5) * a).toFixed(1) + 'px)'; } }
+  for (var di = 0; di < dust.length; di++) { var dq = dust[di];
+    if (dq.t > 0) { dq.t -= dt; dq.x += dq.vx * dt; dq.y += dq.vy * dt; dq.vy += 0.5 * dt; } }
   audioTick();
   hud.textContent = SHOW_HUD ? hudText() : '';
   requestAnimationFrame(frame);
@@ -1498,7 +1634,7 @@ window.addEventListener('keyup', function(e){
 function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
   raceTime = 0; damage = 0; hits = 0; place = 1; countdown = 0.9; raceState = 'countdown';
-  crashTimer = 0; rivalSeq = 0;
+  crashTimer = 0; rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0;
   resetFoes();
 }
 
@@ -1507,7 +1643,7 @@ window.__rr96 = {
   state: function(){ return { miles: +(travelled / UNITS_PER_MILE).toFixed(4), seg: +camPos.toFixed(2),
                               travelled: +travelled.toFixed(1), mph: +mph().toFixed(1),
                               speed: +speed.toFixed(3), horizon: HORIZON, w: W, h: H }; },
-  set: function(o){ if (o.speed != null) speed = o.speed; if (o.seg != null) camPos = o.seg;
+  set: function(o){ if (o.speed != null) speed = o.speed; if (o.seg != null) camPos = o.seg; if (o.finish != null) finishMiles = o.finish;
                     if (o.throttle != null) throttle = o.throttle; if (o.pause != null) running = !o.pause; },
   full: function(){ return { race: raceState, place: place, placeTotal: placeTotal, damage: +damage.toFixed(2), hits: hits,
                              crash: +crashTimer.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(4),
@@ -1517,8 +1653,40 @@ window.__rr96 = {
   lat: function(v){ riderLat = v; camLateral = v * 0.35; },
   hurt: function(v){ damage = v; },
   foes: function(){ return foes.map(function(f){ return { kind: f.kind, dd: +(f.dist - travelled).toFixed(0), lat: +f.lat.toFixed(0), down: +f.down.toFixed(1) }; }); },
-  resume: function(){ last = 0; }
+  resume: function(){ last = 0; },
+  race: function(){
+    var lead = -1e9;
+    for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'rival' && foes[i].dist > lead) lead = foes[i].dist;
+    return { state: raceState, place: place, of: placeTotal, mph: +mph().toFixed(1),
+             miles: +(travelled / UNITS_PER_MILE).toFixed(3),
+             gapMi: +((lead - travelled) / UNITS_PER_MILE).toFixed(3), damage: +damage.toFixed(2), hits: hits,
+             punch: nPunch, brush: nBrush, car: nCar, crashes: nCrash };
+  },
+  pause: function(v){ paused = !!v; },
+  order: function(){
+    var rows = [];
+    for (var i = 0; i < foes.length; i++) { var f = foes[i];
+      if (f.kind !== 'rival') continue;
+      rows.push({ name: f.name, dist: f.dist, hp: f.hp == null ? 1 : f.hp, down: f.down, lat: f.lat }); }
+    rows.push({ name: 'YOU', dist: travelled, me: true, lat: riderLat });
+    rows.sort(function(a, b){ return b.dist - a.dist; });
+    var lead = rows[0].dist;
+    return rows.map(function(r, k){ return { place: k + 1, name: r.name, me: !!r.me,
+      gap: +((lead - r.dist) / UNITS_PER_MILE).toFixed(3), hp: r.hp == null ? 1 : +r.hp.toFixed(2),
+      down: +(r.down || 0).toFixed(1), lat: r.me ? +riderLat.toFixed(0) : +r.lat.toFixed(0),
+      dd: r.me ? 0 : +(r.dist - travelled).toFixed(0) }; });
+  },
+  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
+  crashNow: function(){ crash('test'); }
 };
+
+/* ---------------- pause --------------------------------------------------- */
+var pauseBtn = document.getElementById('pause');
+pauseBtn.addEventListener('pointerdown', function(e){
+  e.preventDefault(); e.stopPropagation();
+  paused = !paused; last = 0;
+  pauseBtn.textContent = paused ? '\u25B6' : 'II';
+});
 
 /* ---------------- landscape only ------------------------------------------ */
 var rotEl = document.getElementById('rot');
