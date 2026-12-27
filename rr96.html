@@ -25,6 +25,46 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 </style>
 </head>
 <body>
+<script>
+/* ---- build stamp + update handshake (C1) -----------------------------------
+   The stamp is written into this file when it is built: a build id and the
+   file's own byte count. version.json is the one file the worker never serves
+   from the cache, so it is what tells a running page it is behind. If the two
+   disagree the page says so on one line and reloads once with ?v=<build>. The
+   reload is remembered per remote build in sessionStorage, so a page that
+   reloads and is still behind stays put instead of reloading for ever. */
+var RR96_BUILD = { id: 'rr96-20261227T2320', bytes: 390676 };
+(function(){
+  var KEY = 'rr96_reloaded_for';
+  function say(){
+    if (document.getElementById('upd')) return;
+    var d = document.createElement('div');
+    d.id = 'upd';
+    d.textContent = 'Updating to the new build...';
+    d.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99;' +
+      'background:rgba(10,10,12,.92);color:#e2be60;border:1px solid rgba(226,190,96,.5);' +
+      'border-radius:10px;padding:8px 14px;font:700 13px -apple-system,system-ui,sans-serif';
+    (document.body || document.documentElement).appendChild(d);
+  }
+  function check(){
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        var want = j && j.rr96 && j.rr96.build;
+        if (!want || want === RR96_BUILD.id) return;
+        var already = '';
+        try { already = sessionStorage.getItem(KEY) || ''; } catch (e) {}
+        if (already === want) return;          // reloaded once for this build: stay, never loop
+        try { sessionStorage.setItem(KEY, want); } catch (e) {}
+        say();
+        location.replace(location.pathname + '?v=' + encodeURIComponent(want));
+      })
+      .catch(function(){});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check);
+  else check();
+})();
+</script>
 <canvas id="c"></canvas>
 <button id="pause" aria-label="pause">II</button>
 <div id="hud"></div>
@@ -1775,6 +1815,7 @@ function restartRace(){
 
 /* ---------------- capture / debug hooks ---------------------------------- */
 window.__rr96 = {
+  build: function(){ return RR96_BUILD; },
   state: function(){ return { miles: +(travelled / UNITS_PER_MILE).toFixed(4), seg: +camPos.toFixed(2),
                               travelled: +travelled.toFixed(1), mph: +mph().toFixed(1),
                               speed: +speed.toFixed(3), horizon: HORIZON, w: W, h: H }; },

@@ -125,7 +125,7 @@ var OFFLINE_HTML = ' '
  + ' This page is not stored on your phone. Check your connection and try again. '
  + ' Open the app ';
 
-var CACHE = 'daftar-v161';
+var CACHE = 'daftar-v162';
 var ASSETS = [
  './',
  'index.html',
@@ -188,6 +188,30 @@ self.addEventListener('fetch', function(e){
  e.respondWith(
  fetch(e.request, { cache: 'no-store' }).catch(function(){
  return new Response('{"cache":""}', { status: 503, headers: { 'Content-Type': 'application/json' } });
+ })
+ );
+ return;
+ }
+ // rr96.html: الشبكة الأول، والكاش بس لما النت يقع. الملف ده هو اللي البناء بيتغيّر فيه،
+ // فمطابقة من الكاش هنا هي اللي كانت بتسلّم متصفح رجع قبل كده نسخة امبارح.
+ if (path.slice(-9) === 'rr96.html') {
+ e.respondWith(
+ fetch(new Request(e.request.url, { cache: 'no-store', credentials: 'same-origin', mode: 'same-origin', redirect: 'follow' })).then(function(res){
+ if (res && res.ok) {
+ var copy = res.clone();
+ caches.open(CACHE).then(function(c){ return c.put('rr96.html', copy); }).catch(function(){});
+ }
+ return res;
+ }).catch(function(){
+ return caches.match('rr96.html', { ignoreSearch: true }).then(function(hit){
+ if (hit) return hit;
+ if (e.request.mode === 'navigate') {
+ return caches.match('offline.html').then(function(off){
+ return off || new Response(OFFLINE_HTML, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+ });
+ }
+ return new Response('', { status: 504, statusText: 'offline' });
+ });
  })
  );
  return;
