@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0012', bytes: 404726 };
+var RR96_BUILD = { id: 'rr96-20261228T0030', bytes: 409763 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -664,7 +664,10 @@ function drawRider(){
   } else if (raceState === 'wreck') {
     ctx.rotate(0.95); ctx.translate(h * 0.18, -h * 0.12);
   } else {
-    ctx.rotate(lean * 0.30);
+    // a hit rocks the bike: added here and nowhere else, so it can never steer the
+    // player - it is what the contact looks like, not what it does
+    var wob = leanWobT > 0 ? Math.sin((0.34 - leanWobT) * 46) * leanWob * (leanWobT / 0.34) : 0;
+    ctx.rotate(lean * 0.30 + wob);
   }
   // drawBike needs the sprite, not a colour: passing PLAYER_JACKET here made its
   // readiness check fail, so the player's own bike was never drawn
@@ -977,6 +980,12 @@ function drawFoes(){
     var ww = (isCar ? f.car.w : RIVAL_H * 0.833 * f.buildW) * r.ppu;
     if (hh < 2) continue;
     ctx.save(); ctx.translate(x, r.y);
+    if (f.bumpT > 0) {                    // he is the one who just hit you: the body flashes
+      var bk = Math.max(0, f.bumpT / 0.30);
+      ctx.strokeStyle = 'rgba(255,232,180,' + (0.9 * bk).toFixed(2) + ')';
+      ctx.lineWidth = Math.max(2, hh * 0.05);
+      ctx.beginPath(); ctx.ellipse(0, -hh * 0.48, ww * 0.58, hh * 0.60, 0, 0, 6.2832); ctx.stroke();
+    }
     if (f.hitTimer > 0.70) {
       var sp = hh * 0.30 * (f.hitTimer - 0.70) / 0.30;
       ctx.strokeStyle = '#f4e08a'; ctx.lineWidth = Math.max(1.5, hh * 0.03);
@@ -1217,6 +1226,10 @@ function drawDash(){
     ctx.fillStyle = i / 10 < hp ? (i < 4 ? '#3fa63a' : (i < 7 ? '#d8c53a' : '#c02a1e')) : '#20202a';
     ctx.fillRect(bx + i * seg + 1, by + 1, seg - 2, bh - 2);
   }
+  if (barFlash > 0) {
+    ctx.strokeStyle = 'rgba(255,120,90,' + (0.9 * Math.min(1, barFlash / 0.30)).toFixed(2) + ')';
+    ctx.lineWidth = 3; ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
+  }
   ctx.strokeStyle = 'rgba(210,205,190,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
   var lead = travelled;
   for (var i = 0; i < foes.length; i++) if (foes[i].dist > lead) lead = foes[i].dist;
@@ -1275,6 +1288,24 @@ function drawOverlay(){
     ctx.textAlign = 'center'; ctx.fillStyle = '#9a958a';
     ctx.font = 'bold ' + Math.round(H * 0.038) + 'px ui-monospace,Menlo,monospace';
     ctx.fillText('tap to race again', W / 2, H * 0.80);
+  }
+  if (contactT > 0) {
+    var cg = riderGeom(), ck = Math.max(0, contactT / 0.26);
+    var cx0 = cg.x + contactSide * cg.w * 0.62, cy0 = cg.base - cg.h * 0.52;
+    ctx.save();
+    ctx.globalAlpha = 0.9 * ck;
+    ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = Math.max(2, W * 0.004);
+    for (var ci = 0; ci < 5; ci++) {
+      var ca = (-0.9 + ci * 0.45) + contactSide * 0.5;
+      var r0 = cg.w * (0.22 + 0.18 * (1 - ck)), r1 = r0 + cg.w * 0.34 * ck + 3;
+      ctx.beginPath();
+      ctx.moveTo(cx0 + Math.cos(ca) * r0, cy0 + Math.sin(ca) * r0);
+      ctx.lineTo(cx0 + Math.cos(ca) * r1, cy0 + Math.sin(ca) * r1);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,240,200,' + (0.6 * ck).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(cx0, cy0, Math.max(3, cg.w * 0.16 * ck + 2), 0, 6.2832); ctx.fill();
+    ctx.restore();
   }
   for (var i = 0; i < dust.length; i++) {
     var p2 = dust[i];
@@ -1465,6 +1496,22 @@ var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdo
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
 function flash(a){ flashT = Math.max(flashT, a); }
 function jolt(a){ shakeT = 0.30; shakeAmp = Math.max(shakeAmp, a); }
+/* P8b - the contact has to arrive. A hit shoves the frame in the direction it came
+   from: full travel for the first 120 ms, then it decays away. The lean wobble is
+   presentation only - it never touches the steering the player owns. */
+var impX = 0, impY = 0, impT = 0, impDur = 0.25, impPx = 0;
+var contactT = 0, contactSide = 1;
+var leanWob = 0, leanWobT = 0, barFlash = 0, contactLog = [];
+function impulse(dirX, px, ms){
+  var d = dirX === 0 ? 0 : (dirX > 0 ? 1 : -1);
+  impX = d; impY = 0.30;
+  impPx = px; impDur = (ms || 240) / 1000; impT = impDur;
+}
+function noteContact(cls, who, side, dmg0){
+  contactLog.push({ t: +raceTime.toFixed(2), cls: cls, who: who || '', side: side,
+                    dmg0: +dmg0.toFixed(3), dmg1: +damage.toFixed(3), cam: [], lean: [] });
+  if (contactLog.length > 80) contactLog.shift();
+}
 /* ---------------- hit audio ----------------------------------------------
    The original keeps a separate sample for every attack, not one sample at
    different gains: its race audio service plays a different slot for each queued
@@ -1518,6 +1565,15 @@ function hitVoice(ac, dest, kind, when, level){
     burst(0.230, 'bandpass', 2700, 6, 0.55 * lvl);
     burst(0.200, 'bandpass', 3900, 8, 0.42 * lvl);
     tone('square', 1300, 900, 0.045, 0.10 * lvl);
+    break;
+  case 'bump':                        // a brush: a short dull thud with body, not the crash sample
+    burst(0.090, 'lowpass', 300, 0.9, 0.90 * lvl);
+    tone('sine', 155, 68, 0.115, 0.60 * lvl);
+    break;
+  case 'scrape':                      // the wall: metal grinding, wide band, longer tail
+    burst(0.260, 'bandpass', 1750, 1.2, 0.55 * lvl);
+    burst(0.200, 'highpass', 3100, 0.7, 0.30 * lvl);
+    tone('square', 700, 420, 0.150, 0.10 * lvl);
     break;
   case 'kick':                        // lighter and quicker than a punch
     burst(0.042, 'bandpass', 2400, 1.6, 0.42 * lvl);
@@ -1752,6 +1808,7 @@ function updateFoes(dt){
       f.dist += speed * f.speed * dt * SEG;
     }
     if (f.hitTimer > 0) f.hitTimer -= dt;
+    if (f.bumpT > 0) f.bumpT -= dt;
     if (f.down > 0) { f.down -= dt; if (f.kind !== 'rival') f.dist += speed * 0.5 * dt * SEG; }
     if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') { if (!spawnFoe(f, true, 'car')) { foes.splice(i, 1); i--; } }
     var dd = f.dist - travelled, dl = f.lat - riderLat;
@@ -1770,7 +1827,10 @@ function updateFoes(dt){
             damage = Math.min(1, damage + 0.45 * rr);
             speed = Math.max(0, speed - closing * 0.25);   // a quarter of the impulse, as the source does
             f.hitTimer = 0.8; nCar++;
-            jolt(0.9); flash(0.25);
+            flash(0.25);
+            impulse(dl > 0 ? -1 : 1, 12, 280); leanWob = 0.30 * (dl > 0 ? -1 : 1); leanWobT = 0.36;
+            contactT = 0.26; contactSide = dl > 0 ? -1 : 1; barFlash = 0.30;
+            noteContact('traffic', 'TRAFFIC', dl > 0 ? -1 : 1, damage);
             sfxHit(rr > 0.12 ? 'crashM' : 'crashL', 1.0);
             if (rr > 0.12) sfxHit('grunt', 0.7);
             if (damage >= 1) crash('damage');
@@ -1784,7 +1844,16 @@ function updateFoes(dt){
         // faster than the field could not ride through it: he was pinned inside the pack
         // at their pace. It now costs one knock of speed and one slice of damage per
         // contact, and the two bikes push apart.
-        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.030); f.hitTimer = 1.4; speed *= 0.97; hurtT = 0.30; flash(0.20); jolt(0.5); sfxHit('crashL', 0.55); nBrush++; }
+        if (f.hitTimer <= 0) {
+          var dmg0 = damage, sd = dl > 0 ? -1 : 1;         // shoved away from him
+          damage = Math.min(1, damage + 0.030); f.hitTimer = 1.4; speed *= 0.97;
+          hurtT = 0.30; flash(0.20); nBrush++;
+          f.bumpT = 0.30;                                   // the body that hit you is marked
+          impulse(sd, 8, 240); leanWob = 0.26 * sd; leanWobT = 0.34;
+          contactT = 0.26; contactSide = sd; barFlash = 0.30;
+          sfxHit('bump', 1.0);
+          noteContact('brush', f.name, sd, dmg0);
+        }
         if (damage >= 1 && raceState === 'race') wreck('damage');
       }
     }
@@ -1797,8 +1866,13 @@ function updateFoes(dt){
         // his own temper: a rider you have hit swings sooner and swings at your line
         var temper = f.grudge > 0 ? 0.55 : 1;
         f.atkCd = (4.2 + hash1(f.wobble * 7) * 4.0) * temper; atkGap = f.grudge > 0 ? 1.6 : 2.6;
+        var pd0 = damage, psd = dl > 0 ? -1 : 1;
         damage = Math.min(1, damage + 0.035); hurtT = 0.35; flash(0.26); nPunch++;
-        jolt(0.8); sfxHit('punch', 0.85);
+        f.bumpT = 0.30;
+        impulse(psd, 11, 280); leanWob = 0.34 * psd; leanWobT = 0.38;
+        contactT = 0.28; contactSide = psd; barFlash = 0.34;
+        sfxHit('punch', 1.0);
+        noteContact('punch', f.name, psd, pd0);
         if (damage >= 1) wreck('damage');
       }
     }
@@ -1882,10 +1956,14 @@ function mph(){ return speed * SEG * 3600 / UNITS_PER_MILE; }
 function wallScrape(side){
   if (raceState !== 'race' || wallT > 0) return;
   wallT = 0.45;
+  var wd0 = damage;
   speed = Math.max(0, speed - 0.30);
   damage = Math.min(1, damage + 0.020);
-  jolt(0.7); flash(0.18); hurtT = 0.25;
-  sfxHit('crashL', 0.6);
+  flash(0.18); hurtT = 0.25;
+  impulse(-side, 9, 220); leanWob = -0.24 * side; leanWobT = 0.34;
+  contactT = 0.24; contactSide = -side; barFlash = 0.28;
+  sfxHit('scrape', 0.95);
+  noteContact('wall', 'WALL', -side, wd0);
   for (var i = 0; i < 8; i++) dust.push({ x: (0.5 + side * 0.28) + (Math.random() - 0.5) * 0.06, y: 0.84,
     vx: -side * (0.2 + Math.random() * 0.4), vy: -0.2 - Math.random() * 0.3, t: 0.5 + Math.random() * 0.5, r: 0.012 + Math.random() * 0.014 });
   if (mph() > 80) crash('wall', 0.9);
@@ -1926,10 +2004,20 @@ function frame(now){
   frameNo++;
   drawOverlay();
   if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
-  if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) { shakeAmp = 0; cv.style.transform = ''; }
+  if (impT > 0) {
+    impT -= dt;
+    var hold = Math.max(0.05, impDur - 0.12);
+    var k = impT > hold ? 1 : Math.max(0, impT / hold);                    // full travel, then decay
+    var amp = impPx * k * (1 + 0.10 * Math.sin(impT * 70));                // a shudder, not a slide
+    cv.style.transform = 'translate(' + (impX * amp).toFixed(1) + 'px,' + (impY * amp * 0.35).toFixed(1) + 'px)';
+    if (impT <= 0) cv.style.transform = '';
+  } else if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) { shakeAmp = 0; cv.style.transform = ''; }
     else { var a = shakeAmp * 6 * (shakeT / 0.30);
       cv.style.transform = 'translate(' + ((Math.random() - 0.5) * a).toFixed(1) + 'px,' +
                            ((Math.random() - 0.5) * a).toFixed(1) + 'px)'; } }
+  if (leanWobT > 0) leanWobT -= dt;
+  if (barFlash > 0) barFlash -= dt;
+  if (contactT > 0) contactT -= dt;
   for (var di = 0; di < dust.length; di++) { var dq = dust[di];
     if (dq.t > 0) { dq.t -= dt; dq.x += dq.vx * dt; dq.y += dq.vy * dt; dq.vy += 0.5 * dt; } }
   audioTick();
@@ -1995,6 +2083,7 @@ function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
   raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'countdown';
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
+  impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
   rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
   gear = 0; shiftLog = []; tacho = 1;
   finishBoard = [];
@@ -2063,6 +2152,10 @@ window.__rr96 = {
                              mph: +mph().toFixed(1), lat: +riderLat.toFixed(0), topMph: +(bike.vmax * SURF[surfZone].grip * SEG * 3600 / UNITS_PER_MILE).toFixed(1) }; },
   rivalLog: function(){ return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
     return { name: f.name, dd: +(f.dist - travelled).toFixed(0), down: +f.down.toFixed(1), grudge: +(f.grudge || 0).toFixed(1), atkCd: +f.atkCd.toFixed(1) }; }); },
+  contacts: function(){ return contactLog.slice(); },
+  wob: function(){ return { w: +leanWob.toFixed(3), t: +leanWobT.toFixed(3), impT: +impT.toFixed(3), px: impPx, x: impX }; },
+  cam: function(){ return cv.style.transform || ''; },
+  eng: function(){ return { gain: engGain ? +engGain.gain.value.toFixed(4) : null, osc: engOsc ? +engOsc.frequency.value.toFixed(1) : null }; },
   crashState: function(){ return { state: raceState, pose: crashPose, len: +crashLen.toFixed(2), left: +crashTimer.toFixed(2), dmg: +damage.toFixed(3), hits: hits }; },
   hurtNow: function(v){ damage = v; },
   crashNow: function(){ crash('test'); },
