@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0100', bytes: 416253 };
+var RR96_BUILD = { id: 'rr96-20261228T0126', bytes: 416992 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1043,6 +1043,15 @@ function drawFoes(){
 
 /* ---------------- attack -------------------------------------------------- */
 var punchTimer = 0, punchSide = 0, kickTimer = 0, backTimer = 0;
+/* THE PLAYER'S SWING REACH. At 0.9 of a road segment (596 units) the punch only reached
+   a rider you were already level with: at racing speed that window is open about a fifth
+   of a second either way, so a swing thrown while closing on a rival missed, and the
+   measured land rate was 10 of 23 in the pack. 1.6 segments (1,060 units, about four bike
+   lengths) is the rider you are closing on - still a swing at someone beside you, not one
+   up the road. The pack's own swing keeps the reach P7 and P8 tuned (SEG*0.55): giving
+   them the wider one too raised the player's damage intake from 0.008 to 0.011 a second
+   and wrecked a race that otherwise finished second. */
+var ATK_ALONG = 1.6 * SEG, ATK_LANE = 470 * RWK;
 function attack(kind){
   if (raceState !== 'race') return;
   var side = 0, best = 1e9, target = null;
@@ -1052,7 +1061,7 @@ function attack(kind){
     var dd = Math.abs(f.dist - travelled), dl = f.lat - riderLat;
     // the rider alongside is exactly who you punch, so the reach covers the shoulder lane
     var cost = dd + Math.abs(dl) * 0.55;
-    if (dd < SEG * 0.9 && Math.abs(dl) < 470 * RWK && cost < best) { best = cost; target = f; side = dl > 0 ? 1 : -1; }
+    if (Math.abs(dd) < ATK_ALONG && Math.abs(dl) < ATK_LANE && cost < best) { best = cost; target = f; side = dl > 0 ? 1 : -1; }
   }
   if (kind === 'punch')      { punchTimer = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
   else if (kind === 'back')  { backTimer  = 0.26; punchSide = side || (riderLat >= 0 ? 1 : -1); }
