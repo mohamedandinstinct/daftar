@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0048', bytes: 416314 };
+var RR96_BUILD = { id: 'rr96-20261228T0100', bytes: 416253 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -657,9 +657,10 @@ function drawRider(){
   // the fall travels: the bike and rider slide across the frame as one object
   var fdx = 0, fdy = 0;
   if (raceState === 'crash' || raceState === 'wreck') {
-    var ff = raceState === 'wreck' ? 1 : crashFall;
-    fdx = crashSide * W * 0.105 * ff;
-    fdy = -H * 0.14 * ff;
+    var ff = raceState === 'wreck' ? 1 : Math.min(1, (crashLen - crashTimer) / 0.12);   // thrown up at the hit
+    var fx = raceState === 'wreck' ? 1 : crashFall;                                     // and carried across the frame over the slide
+    fdx = crashSide * W * 0.105 * fx;
+    fdy = -H * 0.20 * ff;
   }
   ctx.translate(x + fdx, base + fdy);     // pivot at the contact patch
   if (raceState === 'crash') {
@@ -2001,8 +2002,8 @@ function step(dt){
     var dec = crashV0 / Math.max(0.12, crashSlideT);
     speed = Math.max(0, speed - dec * dt);
     crashFall = Math.min(1, (crashLen - crashTimer) / Math.max(0.30, crashSlideT));
-    crashRollNow += ((crashRollDeg * crashSide * Math.PI / 180) * Math.min(1, (crashLen - crashTimer) / 0.18) - crashRollNow) * Math.min(1, 8 * dt);
-    dashDrop = Math.min(0.30, dashDrop + dt * 4);   // the cockpit recedes a quarter, it does not move house
+    crashRollNow = 0;                              // the source's projection has no rotation term
+    dashDrop = 0;                                  // the panel is static; the fall is placed above it instead
     if (!crashScrape && (crashLen - crashTimer) > 0.15) { crashScrape = true; sfxHit('scrape', 0.9); }
     if (!crashSettled && speed <= 0.02) { crashSettled = true; sfxHit('settle', 0.95); }
     if (crashTimer <= 0) {
@@ -2073,19 +2074,15 @@ function frame(now){
     if (steps >= 30) acc = 0;
   } else { acc = 0; }
   var crashCamY = (raceState === 'crash' ? crashFall : (raceState === 'wreck' ? 1 : 0)) * H * 0.04;
-  if (crashRollNow || crashCamY) {
+  if (crashCamY) {
     ctx.save();
-    ctx.translate(0, -crashCamY);                  // the camera follows the fall down
-    ctx.translate(W / 2, H * 0.52);
-    ctx.rotate(crashRollNow);
-    ctx.scale(1.10, 1.10);                 // cover the corners the roll opens up
-    ctx.translate(-W / 2, -H * 0.52);
+    ctx.translate(0, -crashCamY);                  // the camera follows the fall down the frame
   }
   drawWorld();
   drawWalls();
   drawHaze();
   drawFoes();
-  if (crashRollNow || crashCamY) ctx.restore();
+  if (crashCamY) ctx.restore();
   drawDash();
   drawAttack();
   drawPad(); drawStick();
