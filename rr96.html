@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0044', bytes: 412529 };
+var RR96_BUILD = { id: 'rr96-20261228T0048', bytes: 416314 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -654,7 +654,14 @@ function drawRider(){
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath(); ctx.ellipse(x, base - h * 0.015, w * 0.42, h * 0.034, 0, 0, 6.2832); ctx.fill();
   ctx.save();
-  ctx.translate(x, base);                 // pivot at the contact patch
+  // the fall travels: the bike and rider slide across the frame as one object
+  var fdx = 0, fdy = 0;
+  if (raceState === 'crash' || raceState === 'wreck') {
+    var ff = raceState === 'wreck' ? 1 : crashFall;
+    fdx = crashSide * W * 0.105 * ff;
+    fdy = -H * 0.14 * ff;
+  }
+  ctx.translate(x + fdx, base + fdy);     // pivot at the contact patch
   if (raceState === 'crash') {
     var el = Math.max(0, crashLen - crashTimer);                    // seconds since the hit
     var ct = Math.max(0, Math.min(1, el / 0.28));                   // he goes down at the hit, not half a second later
@@ -680,6 +687,18 @@ function drawRider(){
   // readiness check fail, so the player's own bike was never drawn
   drawBike(ctx, w, h, RIDER_IMG);   // drawBike draws from the contact patch up
   ctx.restore();
+  // where the rider actually landed on screen this frame, corners and all
+  var ang = raceState === 'crash' ? lastDrawLean : lean;
+  var cs = Math.cos(ang), sn = Math.sin(ang);
+  var corners = [[-w * 0.5, 0], [w * 0.5, 0], [-w * 0.5, -h], [w * 0.5, -h]];
+  var mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+  for (var ci2 = 0; ci2 < 4; ci2++) {
+    var px2 = x + fdx + corners[ci2][0] * cs - corners[ci2][1] * sn;
+    var py2 = base + fdy + corners[ci2][0] * sn + corners[ci2][1] * cs;
+    if (px2 < mnx) mnx = px2; if (px2 > mxx) mxx = px2;
+    if (py2 < mny) mny = py2; if (py2 > mxy) mxy = py2;
+  }
+  lastRiderBox = { x: Math.round(mnx), y: Math.round(mny), w: Math.round(mxx - mnx), h: Math.round(mxy - mny) };
 }
 
 /* ---------------- roadside walls -----------------------------------------
@@ -1091,6 +1110,8 @@ function drawAttack(){
 
 /* ---------------- the dash ------------------------------------------------- */
 function drawDash(){
+  var drop = dashDrop * H * 0.42;         // the cockpit drops out of the way of the fall
+  if (drop) { ctx.save(); ctx.translate(0, drop); }
   var dh = Math.round(H * 0.27);
   var y0 = H - dh;
   // the cockpit: tank and fairing the bars are bolted to, seen from behind
@@ -1260,7 +1281,7 @@ function drawDash(){
   ctx.fillRect(gx - gfs * 0.34, gy - gfs * 0.72, gw + gfs * 0.68, gfs * 1.44);
   ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(gt, gx, gy);
-
+  if (drop) ctx.restore();
 }
 
 /* the race's own words: countdown, finish, crash dust and the impact flash. Drawn
@@ -1584,6 +1605,11 @@ function hitVoice(ac, dest, kind, when, level){
     burst(0.090, 'lowpass', 300, 0.9, 0.90 * lvl);
     tone('sine', 155, 68, 0.115, 0.60 * lvl);
     break;
+  case 'settle':                      // the bike comes to rest: two taps and a low thud
+    burst(0.070, 'bandpass', 900, 1.4, 0.55 * lvl);
+    burst(0.130, 'lowpass', 260, 0.9, 0.50 * lvl);
+    tone('sine', 92, 58, 0.150, 0.35 * lvl);
+    break;
   case 'scrape':                      // the wall: metal grinding, wide band, longer tail
     burst(0.260, 'bandpass', 1750, 1.2, 0.55 * lvl);
     burst(0.200, 'highpass', 3100, 0.7, 0.30 * lvl);
@@ -1636,9 +1662,9 @@ function sfxHit(kind, strength){
    above 70 km/h a long slide that ends in a tumble, 25-70 a tumble, under 25 a
    stumble. A 130 mph crash costs seconds; a walking-pace one is a short stumble. */
 var CRASH_TIERS = [
-  { kmh: 70, t: 4.6, pose: 'slide' },     // POSE_SLIDE chained to POSE_TUMBLE
-  { kmh: 25, t: 3.0, pose: 'tumble' },    // the middle band: a tumble
-  { kmh: 0,  t: 1.6, pose: 'stumble' }    // POSE_FALL_STOP: a short stumble
+  { kmh: 70, t: 4.6, pose: 'slide',  slide: 0.90, roll: 12 },   // POSE_SLIDE chained to POSE_TUMBLE
+  { kmh: 25, t: 3.0, pose: 'tumble', slide: 0.55, roll: 8 },    // the middle band: a tumble
+  { kmh: 0,  t: 1.6, pose: 'stumble', slide: 0.30, roll: 5 }    // POSE_FALL_STOP: a short stumble
 ];
 function crashTier(kmh){
   for (var i = 0; i < CRASH_TIERS.length; i++) if (kmh > CRASH_TIERS[i].kmh) return CRASH_TIERS[i];
@@ -1649,7 +1675,13 @@ function crash(why, impulse){
   nCrash++;
   var kmh = mph() * 1.60934;
   var tier = crashTier(kmh);
-  raceState = 'crash'; crashPose = tier.pose; crashLen = tier.t; crashTimer = tier.t; speed *= 0.10;
+  raceState = 'crash'; crashPose = tier.pose; crashLen = tier.t; crashTimer = tier.t;
+  /* P7b - the impact is an event, not a pose. The speed bleeds off over the slide
+     instead of dropping to a tenth in one frame, the frame rolls with the fall, the
+     bike travels across the frame, and the sound comes in three parts. */
+  crashV0 = speed; crashSlideT = tier.slide; crashRollDeg = tier.roll;
+  crashSide = riderLat >= 0 ? 1 : -1;
+  crashScrape = false; crashSettled = false; crashRollNow = 0;
   // going down costs the bike more the faster it was going, and the bar never comes back up
   damage = Math.min(1, damage + 0.06 + 0.14 * Math.min(1, kmh / 130));
   hurtT = 0.45;
@@ -1679,6 +1711,8 @@ function wreck(why){
 }
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
 var crashLen = 0, crashPose = '', hurtT = 0, finishWreck = false;
+var crashV0 = 0, crashSlideT = 0.6, crashRollDeg = 0, crashRollNow = 0, crashSide = 1;
+var crashScrape = false, crashSettled = false, crashFall = 0, dashDrop = 0, lastRiderBox = null;
 var finishPlace = 1, finishGap = 0, lastBars = [{ name: '-', hp: 1 }, { name: '-', hp: 1 }];
 var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
 /* the result is the real finishing order: every rider sorted by the distance he had
@@ -1919,7 +1953,7 @@ function step(dt){
   var zoneTop = bike.vmax * SURF[surfZone].grip;
   if (raceState === 'finish' || raceState === 'wreck') speed = 0;
   else if (brake) speed = Math.max(0, speed - BRAKE_RATE * dt);
-  else if (thrLevel > 0) {
+  else if (thrLevel > 0 && raceState !== 'crash') {
     // the gear decides the pull: hard and short low down, soft and long up top.
     // Off the tarmac the wheel only gets the grip the surface gives it, so the same
     // throttle makes less speed there - the surface never adds drive.
@@ -1963,10 +1997,19 @@ function step(dt){
     if (travelled / UNITS_PER_MILE >= finishMiles) { raceState = 'finish'; buildBoard(); }
   } else if (raceState === 'crash') {
     crashTimer -= dt;
-    speed *= 0.90;
+    // the slide: speed bleeds off at a steady rate over the tier's slide time
+    var dec = crashV0 / Math.max(0.12, crashSlideT);
+    speed = Math.max(0, speed - dec * dt);
+    crashFall = Math.min(1, (crashLen - crashTimer) / Math.max(0.30, crashSlideT));
+    crashRollNow += ((crashRollDeg * crashSide * Math.PI / 180) * Math.min(1, (crashLen - crashTimer) / 0.18) - crashRollNow) * Math.min(1, 8 * dt);
+    dashDrop = Math.min(0.30, dashDrop + dt * 4);   // the cockpit recedes a quarter, it does not move house
+    if (!crashScrape && (crashLen - crashTimer) > 0.15) { crashScrape = true; sfxHit('scrape', 0.9); }
+    if (!crashSettled && speed <= 0.02) { crashSettled = true; sfxHit('settle', 0.95); }
     if (crashTimer <= 0) {
+      crashRollNow = 0; crashFall = 0;
       // recovery keeps the bar exactly where the fall left it: a crash never heals
       raceState = 'race'; speed = 0; riderLat = 0; lean = 0;
+      dashDrop = 0;
       if (damage >= 1) wreck('damage');
     }
   }
@@ -2029,11 +2072,21 @@ function frame(now){
     while (acc >= STEP && steps < 30) { step(STEP); acc -= STEP; steps++; }
     if (steps >= 30) acc = 0;
   } else { acc = 0; }
+  var crashCamY = (raceState === 'crash' ? crashFall : (raceState === 'wreck' ? 1 : 0)) * H * 0.04;
+  if (crashRollNow || crashCamY) {
+    ctx.save();
+    ctx.translate(0, -crashCamY);                  // the camera follows the fall down
+    ctx.translate(W / 2, H * 0.52);
+    ctx.rotate(crashRollNow);
+    ctx.scale(1.10, 1.10);                 // cover the corners the roll opens up
+    ctx.translate(-W / 2, -H * 0.52);
+  }
   drawWorld();
   drawWalls();
   drawHaze();
-  drawDash();
   drawFoes();
+  if (crashRollNow || crashCamY) ctx.restore();
+  drawDash();
   drawAttack();
   drawPad(); drawStick();
   frameNo++;
@@ -2120,6 +2173,7 @@ function restartRace(){
   raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'ready';
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
   impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
+  crashV0 = 0; crashSlideT = 0.6; crashRollDeg = 0; crashRollNow = 0; crashFall = 0; dashDrop = 0; lastRiderBox = null;
   rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
   gear = 0; shiftLog = []; tacho = 1;
   finishBoard = [];
@@ -2192,6 +2246,9 @@ window.__rr96 = {
                              mph: +mph().toFixed(1), lat: +riderLat.toFixed(0), topMph: +(bike.vmax * SURF[surfZone].grip * SEG * 3600 / UNITS_PER_MILE).toFixed(1) }; },
   rivalLog: function(){ return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
     return { name: f.name, dd: +(f.dist - travelled).toFixed(0), down: +f.down.toFixed(1), grudge: +(f.grudge || 0).toFixed(1), atkCd: +f.atkCd.toFixed(1) }; }); },
+  crashView: function(){ return { dashTop: Math.round(H * 0.79), state: raceState, pose: crashPose, rollDeg: +(crashRollNow * 57.2958).toFixed(1),
+                                  fall: +crashFall.toFixed(2), dashDrop: +dashDrop.toFixed(2),
+                                  box: lastRiderBox, mph: +mph().toFixed(1), left: +crashTimer.toFixed(2) }; },
   contacts: function(){ return contactLog.slice(); },
   wob: function(){ return { w: +leanWob.toFixed(3), t: +leanWobT.toFixed(3), impT: +impT.toFixed(3), px: impPx, x: impX }; },
   cam: function(){ return cv.style.transform || ''; },
