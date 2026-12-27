@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0149', bytes: 418664 };
+var RR96_BUILD = { id: 'rr96-20261228T0157', bytes: 418664 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1420,7 +1420,7 @@ function audioTick(){
   if (raceState === 'finish' || raceState === 'wreck') { hz = 0; lvl = 0; }   // the engine only stops with the race
   engOsc.frequency.value = hz;
   engGain.gain.value = lvl;
-  engFilter.frequency.value = Math.max(IDLE_CUT, 500 + rev * 500 + thr * 250);
+  engFilter.frequency.value = Math.max(IDLE_CUT, 520 + rev * 580 + thr * 250);
 }
 
 /* ---------------- look back -----------------------------------------------
