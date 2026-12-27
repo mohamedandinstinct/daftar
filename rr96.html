@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261227T2320', bytes: 390676 };
+var RR96_BUILD = { id: 'rr96-20261227T2258', bytes: 392428 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -198,6 +198,14 @@ var SPEED_CRUISE = 2.3;   // the bike rolls on its own; gas and brake move off t
 var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
 var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = false;
+/* The stick is an axis, not a switch. STICK_R is the radius the stick is DRAWN at, and it is also the
+   distance that counts as full deflection, so what the player sees and what the code reads are the same
+   number. Before this the divisor was 70 against a ring drawn at 46, which put the top of the visible
+   ring at 0.66 of full travel and left the middle of the ring doing nothing. */
+var STICK_R = 46;                    // drawn radius, and full deflection
+var STICK_BRAKE_ON = 0.10;           // the lower half brakes past this; a resting thumb does not
+var thrLevel = 0;                    // 0..1 drive level from the stick, continuous
+var BRAKE_RATE = 3.4, SPEED_COAST = 0.75;   // measured: 126 mph to zero in 1.33 s, and about 6 s coasting
 var lean = 0, MAXLEAN = 0.40;              // radians at full lock
 var stickOn = false, stickX = 0, stickY = 0, stickId = null, stickDX = 0, stickDY = 0;
 var padId = null, padNow = null;
@@ -1658,11 +1666,15 @@ var SHOW_HUD = /[?&]hud=1/.test(location.search);   // telemetry panel is off in
 var last = 0, running = true;
 
 function step(dt){
-  // gas drives, brake bites, and a released throttle coasts down instead of holding a cruise
+  // gas drives, brake bites, and a released throttle coasts down instead of holding a cruise.
+  // The deflection sets the speed the bike drives to, and the drive ramps there at the rate already
+  // measured on this build (1.25 up), so half a stick is half speed instead of nothing or everything.
+  // Zero deflection is zero drive: drag alone brings it to a stop and holds it there.
+  var driveTo = SPEED_MAX * thrLevel;
   if (raceState === 'finish') speed = 0;
-  else if (brake) speed = Math.max(0, speed - 3.4 * dt);
-  else if (throttle) speed = Math.min(SPEED_MAX, speed + SPEED_ACC * dt);
-  else speed = Math.max(0, speed - 0.75 * dt);
+  else if (brake) speed = Math.max(0, speed - BRAKE_RATE * dt);
+  else if (speed < driveTo) speed = Math.min(driveTo, speed + SPEED_ACC * dt);
+  else speed = Math.max(0, speed - SPEED_COAST * dt);
   camPos    += speed * dt;
   travelled += speed * dt * SEG;
   // the rider slides across the road; steering bites harder with speed
@@ -1759,7 +1771,7 @@ function down(x, y, id){
   var z = padZone(x, y);
   if (z) { padId = id; setZone(z); return; }
   stickOn = true; stickId = id; stickX = x; stickY = y; stickDX = 0; stickDY = 0;
-  steer = 0; throttle = false; brake = false;
+  steer = 0; throttle = false; brake = false; thrLevel = 0;
 }
 function setZone(z){
   if (z === padNow) return;
@@ -1775,18 +1787,19 @@ function move(x, y, id){
     return;
   }
   if (stickOn && id === stickId) {
-    stickDX = Math.max(-1, Math.min(1, (x - stickX) / 70));
-    stickDY = Math.max(-1, Math.min(1, (y - stickY) / 70));
+    stickDX = Math.max(-1, Math.min(1, (x - stickX) / STICK_R));
+    stickDY = Math.max(-1, Math.min(1, (y - stickY) / STICK_R));
     steer    = stickDX;
-    throttle = stickDY < -0.34;
-    brake    = stickDY >  0.34;
+    thrLevel = stickDY < 0 ? Math.min(1, -stickDY) : 0;   // the whole upper half is gas, continuously
+    brake    = stickDY > STICK_BRAKE_ON;                  // the lower half keeps its measured bite
+    throttle = thrLevel > 0;
   }
 }
 function up(id){
   if (padId === id) { padId = null; padNow = null; }
   if (stickOn && (id === undefined || id === stickId)) {
     stickOn = false; stickId = null; steer = 0; stickDX = 0; stickDY = 0;
-    throttle = false; brake = false;
+    throttle = false; brake = false; thrLevel = 0;
   }
 }
 cv.addEventListener('pointerdown', function(e){ e.preventDefault(); down(e.clientX * SCALE, e.clientY * SCALE, e.pointerId); }, {passive:false});
@@ -1794,13 +1807,13 @@ cv.addEventListener('pointermove', function(e){ e.preventDefault(); move(e.clien
 window.addEventListener('pointerup', function(e){ up(e.pointerId); });
 window.addEventListener('pointercancel', function(e){ up(e.pointerId); });
 window.addEventListener('keydown', function(e){
-  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') { throttle = true; e.preventDefault(); }
+  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') { throttle = true; thrLevel = 1; e.preventDefault(); }
   if (e.key === 'ArrowDown' || e.key === 's') { brake = true; e.preventDefault(); }
   if (e.key === 'ArrowLeft'  || e.key === 'a') { steer = -1; e.preventDefault(); }
   if (e.key === 'ArrowRight' || e.key === 'd') { steer =  1; e.preventDefault(); }
 });
 window.addEventListener('keyup', function(e){
-  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') throttle = false;
+  if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') { throttle = false; thrLevel = 0; }
   if (e.key === 'ArrowDown' || e.key === 's') brake = false;
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'ArrowRight' || e.key === 'd') steer = 0;
 });
@@ -1816,11 +1829,15 @@ function restartRace(){
 /* ---------------- capture / debug hooks ---------------------------------- */
 window.__rr96 = {
   build: function(){ return RR96_BUILD; },
+  stick: function(){ return { on: stickOn, dx: +stickDX.toFixed(3), dy: +stickDY.toFixed(3), r: STICK_R,
+                              thr: +thrLevel.toFixed(3), brake: !!brake, brakeAmt: +(brake ? 1 : 0),
+                              target: +(SPEED_MAX * thrLevel).toFixed(3), speed: +speed.toFixed(3), mph: +mph().toFixed(1) }; },
   state: function(){ return { miles: +(travelled / UNITS_PER_MILE).toFixed(4), seg: +camPos.toFixed(2),
                               travelled: +travelled.toFixed(1), mph: +mph().toFixed(1),
                               speed: +speed.toFixed(3), horizon: HORIZON, w: W, h: H }; },
   set: function(o){ if (o.speed != null) speed = o.speed; if (o.seg != null) camPos = o.seg; if (o.finish != null) finishMiles = o.finish;
-                    if (o.throttle != null) throttle = o.throttle; if (o.pause != null) running = !o.pause; },
+                    if (o.throttle != null) { throttle = !!o.throttle; thrLevel = o.throttle ? 1 : 0; }
+                    if (o.pause != null) running = !o.pause; },
   full: function(){ return { race: raceState, place: place, placeTotal: placeTotal, damage: +damage.toFixed(2), hits: hits,
                              crash: +crashTimer.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(4),
                              mph: +mph().toFixed(1), foes: foes.length, lat: +riderLat.toFixed(0),
@@ -1928,7 +1945,7 @@ document.addEventListener('pointerdown', goLandscape, { once: true });
 var q = new URLSearchParams(location.search);
 if (q.has('speed')) speed = parseFloat(q.get('speed')) || speed;
 if (q.has('seg'))   camPos = parseFloat(q.get('seg')) || camPos;
-if (q.get('auto') === '1') throttle = true;
+if (q.get('auto') === '1') { throttle = true; thrLevel = 1; }
 if (q.has('steer')) steer = parseFloat(q.get('steer')) || 0;   // held stick, for capture only
 if (q.has('lat'))   riderLat = camLateral = parseFloat(q.get('lat')) || 0;
 if (q.get('go') === '1') { raceState = 'race'; countdown = 0; }   // capture only
