@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261227T2312', bytes: 396337 };
+var RR96_BUILD = { id: 'rr96-20261227T2332', bytes: 397620 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -210,7 +210,8 @@ var BIKE_CLASSES = { rat: { topKmh: 190, accel: 1.00 },
 var GEAR_TOP  = [0.16, 0.30, 0.44, 0.58, 0.72, 0.86, 1.00];  // upper bound of each gear, of the bike's top
 var GEAR_PULL = [1.00, 0.82, 0.66, 0.54, 0.44, 0.36, 0.30];  // how hard each gear pulls
 var ACC_BASE = 0.95;                                          // seg/s^2 at the bottom of first gear
-var bike = null, gear = 0, shiftLog = [], tacho = 1, RIVAL_ACC = 0.34;
+var bike = null, gear = 0, shiftLog = [], tacho = 1;
+var RIVAL_TOP_TIME = 12.5;   // every rival reaches his own top in about this long, never the player's
 function speedFromMph(m){
   var v = m * UNITS_PER_MILE / (SEG * 3600);
   // a non-finite top speed used to reach the audio path and kill the frame loop with no message
@@ -224,7 +225,6 @@ function setBike(name, dearer){
            accel: c.accel * (dearer ? 1 / 0.92 : 1) };
   bike.vmax = speedFromMph(bike.vmaxMph);
   SPEED_MAX = bike.vmax;                 // everything that meant "the player's top" follows the bike
-  RIVAL_ACC = bike.vmax / 12.5;          // the field keeps pace with the bike, not with a constant
   gear = 0; shiftLog = []; tacho = 1;
   return bike;
 }
@@ -1415,6 +1415,12 @@ var CARS = [
 ];
 var RIVAL_NAMES = ['REX', 'DUKE', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE', 'NATASHA', 'VIPER', 'BONGO', 'KAT', 'JAX'];
 var GRID_NAMES  = ['KAT', 'VIPER', 'BONGO', 'REX', 'DUKE', 'NATASHA', 'TANK', 'VIC', 'SASHA', 'MEL', 'GRIT', 'ACE'];
+/* The opening grid, in segments ahead of the player, and each rider's top as a fraction
+   of the player's own. The last two start behind him and are quicker than he is: they are
+   the men who reel in a player who only holds the stick. Everyone ahead of him is slower
+   than his maximum, so a clean run closes on the leader instead of losing him. */
+var GRID_STATION = [0.9, 1.3, 1.8, 0.25, 0.25, 2.6, 3.4, 4.3, 5.4, 6.8, -11, -6.5];
+var GRID_TOPFRAC = [0.78, 0.84, 0.72, 0.76, 0.88, 0.80, 0.86, 0.90, 0.93, 0.96, 1.060, 1.020];
 var rivalSeq = 0;
 var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 0.9;
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
@@ -1607,19 +1613,18 @@ function spawnFoe(f, ahead, forceKind){
 }
 function resetFoes(){
   foes.length = 0;
-  // twelve racers ahead of you and four lots of traffic that keeps coming
+  // Twelve racers and four lots of traffic that keeps coming. The field is a spread of
+  // individuals, not one pace: the source gives every opponent its own nMinSpeed and
+  // nMaxSpeed in its spec record (S11 RacerSpec), so each rival's top here is his own
+  // fraction of the player's top - the two at the back of the grid are quicker than the
+  // player, the leaders up the road are not, and the rest fill the gap between.
+  // Two at the player's shoulder and the rest strung up the road, so the road ahead stays
+  // open. The opening grid only: after the flag every rival rides his own pace and his own
+  // line, so he can be passed and can get away - the field is not tethered to the player.
   for (var i = 0; i < 12; i++) {
     var f = spawnFoe({}, true, 'rival');
-    // the reference keeps two rivals at the player's shoulder and the rest close
-    // around him, not strung out down the road: each rival holds a station a fixed
-    // distance from the player and steers back to it, so the pack never drifts away
-    // two at the shoulder, one close ahead and off to a side, the rest strung up the
-    // road and out wide, so the road ahead stays open
-    // the opening grid only: two alongside, the rest up the road. After the flag
-    // every rival rides his own pace and his own line, so he can be passed and can
-    // get away - the field is not tethered to the player.
-    var st = [0.9, 1.3, 1.8, 0.25, 0.25, 2.6, 3.4, 4.3, 5.4, 6.8, 8.4, 10.4];
-    f.dist = travelled + SEG * st[i % st.length];
+    var st = GRID_STATION[i % GRID_STATION.length];
+    f.dist = travelled + SEG * st;
     f.speed = 1;
     f.shoulder = (i === 3 || i === 4) ? (i === 3 ? 1 : -1) : 0;   // the pair that rides at your shoulder
     f.name = GRID_NAMES[i % GRID_NAMES.length];
@@ -1629,7 +1634,9 @@ function resetFoes(){
       if (Math.abs(f.laneBias) < 190 * RWK) f.laneBias = (i % 2 ? -1 : 1) * (190 + 90 * ((i * 37) % 3)) * RWK;
     }
     f.lat = f.laneBias;
-    f.vmax = SPEED_MAX * (0.80 + i * 0.019 + (hash1(i * 7 + 3) - 0.5) * 0.05);   // 0.78 - 1.03 of the player's
+    f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
+    f.vmax = SPEED_MAX * f.topFrac;          // his own top, not the player's
+    f.acc = f.vmax / RIVAL_TOP_TIME;         // and he reaches it at his own rate
     f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
     f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
     foes.push(f);
@@ -1646,7 +1653,7 @@ function updateFoes(dt){
     if (f.kind === 'rival') {
       // his own pace, a constant of his own and never the player's speed
       if (f.vnow == null) f.vnow = 0;
-      if (raceState !== 'countdown') f.vnow = Math.min(f.vmax, f.vnow + RIVAL_ACC * dt);
+      if (raceState !== 'countdown') f.vnow = Math.min(f.vmax, f.vnow + f.acc * dt);
       var pace = f.vnow * (0.985 + 0.015 * Math.sin(f.wobble * 0.8 + f.seed));
       if (f.down > 0) pace *= 0.22;
       f.dist += pace * dt * SEG;
@@ -1689,8 +1696,12 @@ function updateFoes(dt){
         riderLat += (dl > 0 ? -1 : 1) * 40 * dt * 12;
       } else {
         riderLat += (dl > 0 ? -1 : 1) * 26 * dt * 12;
-        speed *= 0.985;
-        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.035); f.hitTimer = 1.4; jolt(0.5); sfxHit('crashL', 0.55); nBrush++; }
+        // A brush is an event, not a drain per frame. The old per-frame `speed *= 0.985`
+        // took 60% of the bike's speed in one second of contact, so a rider who was
+        // faster than the field could not ride through it: he was pinned inside the pack
+        // at their pace. It now costs one knock of speed and one slice of damage per
+        // contact, and the two bikes push apart.
+        if (f.hitTimer <= 0) { damage = Math.min(1, damage + 0.020); f.hitTimer = 1.4; speed *= 0.97; jolt(0.5); sfxHit('crashL', 0.55); nBrush++; }
         if (damage >= 1 && raceState === 'race') crash('damage');
       }
     }
@@ -1701,7 +1712,7 @@ function updateFoes(dt){
       // machine-gun him off the bike; the rider who swings is the one in reach
       if (f.atkCd <= 0 && atkGap <= 0 && Math.abs(dd) < SEG * 0.30 && Math.abs(dl) < 210 * RWK) {
         f.atkCd = 3.4 + hash1(f.wobble * 7) * 3.2; atkGap = 1.15;
-        damage = Math.min(1, damage + 0.067); nPunch++;
+        damage = Math.min(1, damage + 0.045); nPunch++;
         jolt(0.8); sfxHit('punch', 0.85);
         if (damage >= 1) crash('damage');
       }
@@ -1929,6 +1940,11 @@ window.__rr96 = {
       gap: +((lead - r.dist) / UNITS_PER_MILE).toFixed(3), hp: r.hp == null ? 1 : +r.hp.toFixed(2),
       down: +(r.down || 0).toFixed(1), lat: r.me ? +riderLat.toFixed(0) : +r.lat.toFixed(0),
       dd: r.me ? 0 : +(r.dist - travelled).toFixed(0) }; });
+  },
+  field: function(){
+    return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
+      return { name: f.name, topFrac: +f.topFrac.toFixed(3), topMph: +(f.vmax * SEG * 3600 / UNITS_PER_MILE).toFixed(1),
+               startSeg: +((f.dist - travelled) / SEG).toFixed(2) }; });
   },
   board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
