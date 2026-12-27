@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261227T2310', bytes: 395963 };
+var RR96_BUILD = { id: 'rr96-20261227T2312', bytes: 396337 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -211,7 +211,12 @@ var GEAR_TOP  = [0.16, 0.30, 0.44, 0.58, 0.72, 0.86, 1.00];  // upper bound of e
 var GEAR_PULL = [1.00, 0.82, 0.66, 0.54, 0.44, 0.36, 0.30];  // how hard each gear pulls
 var ACC_BASE = 0.95;                                          // seg/s^2 at the bottom of first gear
 var bike = null, gear = 0, shiftLog = [], tacho = 1, RIVAL_ACC = 0.34;
-function speedFromMph(m){ return m * UNITS_PER_MILE / (SEG * 3600); }
+function speedFromMph(m){
+  var v = m * UNITS_PER_MILE / (SEG * 3600);
+  // a non-finite top speed used to reach the audio path and kill the frame loop with no message
+  if (!isFinite(v) || v <= 0) { window.__err = 'bike top speed non-finite for ' + m; return 4.7; }
+  return v;
+}
 function setBike(name, dearer){
   var c = BIKE_CLASSES[name] || BIKE_CLASSES.rat;
   var topKmh = c.topKmh * (dearer ? 1.05 : 1);
@@ -233,7 +238,7 @@ function shiftGear(){
     shiftLog.push({ up: false, to: gear - 1, mph: +mph().toFixed(1), t: +raceTime.toFixed(2) }); gear--;
   }
 }
-setBike('rat', false);
+/* setBike runs once the state block is complete - see UNITS_PER_MILE */
 var SPEED_CRUISE = 2.3;   // the bike rolls on its own; gas and brake move off this  // 4.7 seg/s = 131 mph
 var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
@@ -251,6 +256,7 @@ var stickOn = false, stickX = 0, stickY = 0, stickId = null, stickDX = 0, stickD
 var padId = null, padNow = null;
 var LAT_RATE = 780;                        // world units per second at full stick
 var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
+setBike('rat', false);        // the bike's top speed needs UNITS_PER_MILE and SEG, so it is set here, not above
 var TEXLEN = 256;             // texture repeat length, world units
 
 var NATIVE_W = 900;        // the scene is drawn at this width and the canvas is upscaled by CSS,
