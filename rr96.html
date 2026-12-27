@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0030', bytes: 409763 };
+var RR96_BUILD = { id: 'rr96-20261228T0036', bytes: 410802 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1260,7 +1260,14 @@ function drawDash(){
    last of all, so a rider's back can never cover the result line. */
 function drawOverlay(){
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (raceState === 'countdown') {
+  if (raceState === 'ready') {
+    ctx.fillStyle = 'rgba(4,4,8,0.42)'; ctx.fillRect(0, H * 0.30, W, H * 0.26);
+    ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.085) + 'px ui-monospace,Menlo,monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('TAP TO START', W / 2, H * 0.395);
+    ctx.fillStyle = '#cfc7b2'; ctx.font = 'bold ' + Math.round(H * 0.040) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('stick up to go', W / 2, H * 0.485);
+  } else if (raceState === 'countdown') {
     ctx.font = 'bold ' + Math.round(H * 0.20) + 'px ui-monospace,Menlo,monospace';
     ctx.lineWidth = Math.max(4, H * 0.016); ctx.strokeStyle = 'rgba(8,8,12,0.88)';
     ctx.strokeText(String(Math.ceil(countdown)), W / 2, H * 0.34);
@@ -1492,7 +1499,7 @@ var GRID_TOPFRAC = [0.78, 0.84, 0.72, 0.76, 0.88, 0.80, 0.86, 0.90, 0.93, 0.94, 
 var GRID_WINDUP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 18];
 var WINDUP_HOLD = 0.68;
 var rivalSeq = 0;
-var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'countdown', countdown = 0.9;
+var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'ready', countdown = 0.9;
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
 function flash(a){ flashT = Math.max(flashT, a); }
 function jolt(a){ shakeT = 0.30; shakeAmp = Math.max(shakeAmp, a); }
@@ -1885,6 +1892,18 @@ var SHOW_HUD = /[?&]hud=1/.test(location.search);   // telemetry panel is off in
 var last = 0, running = true;
 
 function step(dt){
+  /* S1 - the race must not start without the player. Until he touches the screen the
+     clock, the countdown and every rival stand still: the grid waits at the line. */
+  if (raceState === 'ready') {
+    speed = 0;
+    var ah = 0, rc = 0;
+    for (var qi = 0; qi < foes.length; qi++) {
+      if (foes[qi].kind !== 'rival') continue;
+      rc++; if (foes[qi].dist > travelled) ah++;
+    }
+    place = 1 + ah; placeTotal = rc + 1;
+    return;
+  }
   // gas drives, brake bites, and a released throttle coasts down instead of holding a cruise.
   // The deflection sets the speed the bike drives to, and the drive ramps there at the rate already
   // measured on this build (1.25 up), so half a stick is half speed instead of nothing or everything.
@@ -2028,7 +2047,8 @@ function frame(now){
 /* ---------------- input -------------------------------------------------- */
 function down(x, y, id){
   audioStart();
-  if (raceState === 'finish' || raceState === 'wreck') { restartRace(); return; }
+  if (raceState === 'finish' || raceState === 'wreck') restartRace();
+  if (raceState === 'ready') { raceState = 'countdown'; countdown = 0.9; }   // the first touch starts it
   var z = padZone(x, y);
   if (z) { padId = id; setZone(z); return; }
   stickOn = true; stickId = id; stickX = x; stickY = y; stickDX = 0; stickDY = 0;
@@ -2081,7 +2101,7 @@ window.addEventListener('keyup', function(e){
 
 function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
-  raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'countdown';
+  raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'ready';
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
   impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
   rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
