@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0036', bytes: 410802 };
+var RR96_BUILD = { id: 'rr96-20261228T0044', bytes: 412529 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -269,8 +269,14 @@ function zoneAt(lat){
   if (a <= h * 0.87) return 2;      // the rough verge
   return 3;                          // the outer strip under the wall
 }
-var BRAKE_RATE = 3.4, SPEED_COAST = 0.75;   // measured: 126 mph to zero in 1.33 s, and about 6 s coasting
+var BRAKE_RATE = 3.4, SPEED_COAST = 0.75, STEER_DRAG = 0.55;   // seg/s^2 at full lock   // measured: 126 mph to zero in 1.33 s, and about 6 s coasting
 var lean = 0, MAXLEAN = 0.40;              // radians at full lock
+/* P3 - the lean is the source's own triangle, not a flat cap: atan2(steerLean/256, 74)
+   with the fixed leg 74 and the per-bike steering cap 0x2E00, which is 31.8 degrees at
+   full lock. It is halved below 40 km/h and lifted 12.5% above 80, as BIKEPHYSICS.C does. */
+var LEAN_LEG = 74, LEAN_CAP = 0x2E00, lastDrawLean = 0, balanceT = 0;
+function leanAngle(amt){ return Math.atan2(amt * (LEAN_CAP / 256), LEAN_LEG); }
+function leanSpeedFactor(kmh){ return kmh < 40 ? 0.5 : (kmh > 80 ? 1.125 : 1.0); }
 var stickOn = false, stickX = 0, stickY = 0, stickId = null, stickDX = 0, stickDY = 0;
 var padId = null, padNow = null;
 var LAT_RATE = 780;                        // world units per second at full stick
@@ -667,7 +673,8 @@ function drawRider(){
     // a hit rocks the bike: added here and nowhere else, so it can never steer the
     // player - it is what the contact looks like, not what it does
     var wob = leanWobT > 0 ? Math.sin((0.34 - leanWobT) * 46) * leanWob * (leanWobT / 0.34) : 0;
-    ctx.rotate(lean * 0.30 + wob);
+    lastDrawLean = lean + wob;
+    ctx.rotate(lastDrawLean);
   }
   // drawBike needs the sprite, not a colour: passing PLAYER_JACKET here made its
   // readiness check fail, so the player's own bike was never drawn
@@ -1932,7 +1939,16 @@ function step(dt){
   if (riderLat >  lim) { riderLat =  lim; wallScrape(1); }
   if (riderLat < -lim) { riderLat = -lim; wallScrape(-1); }
   if (wallT > 0) wallT -= dt;
-  lean += (steer * MAXLEAN - lean) * Math.min(1, 9 * dt);
+  var kmh = mph() * 1.60934;
+  lean += (leanAngle(steer) * leanSpeedFactor(kmh) - lean) * Math.min(1, 9 * dt);
+  /* steering costs speed: the harder the bar is turned the more drive it eats, so a
+     rider working the stick is slower than one holding it straight at the same throttle */
+  if (steer) speed = Math.max(0, speed - STEER_DRAG * Math.abs(steer) * dt);
+  /* and lean past what the surface can hold loses the balance: 25 ticks (0.42 s) at
+     full lock against insufficient grip and the rider is thrown */
+  var grip = SURF[surfZone].grip;
+  if (Math.abs(steer) > grip + 0.02) balanceT += dt; else balanceT = Math.max(0, balanceT - dt * 2.0);
+  if (balanceT >= 0.42 && raceState === 'race') { balanceT = 0; crash('grip', 0.85); }
   if (punchTimer > 0) punchTimer -= dt;
   if (kickTimer  > 0) kickTimer  -= dt;
   if (backTimer  > 0) backTimer  -= dt;
@@ -2168,6 +2184,10 @@ window.__rr96 = {
   board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3), wreck: !!finishWreck, state: raceState }; },
+  lean: function(){ return { physDeg: +(lean * 57.2958).toFixed(2), drawDeg: +(lastDrawLean * 57.2958).toFixed(2),
+                             steer: +steer.toFixed(2), kmh: +(mph() * 1.60934).toFixed(1), balanceT: +balanceT.toFixed(3),
+                             rivalMaxDeg: +(foes.filter(function(f){ return f.kind === 'rival'; })
+                               .reduce(function(a, f){ return Math.max(a, Math.abs(f.lean || 0)); }, 0) * 57.2958).toFixed(2) }; },
   surf: function(){ return { zone: surfZone, name: SURF[surfZone].name, grip: SURF[surfZone].grip,
                              mph: +mph().toFixed(1), lat: +riderLat.toFixed(0), topMph: +(bike.vmax * SURF[surfZone].grip * SEG * 3600 / UNITS_PER_MILE).toFixed(1) }; },
   rivalLog: function(){ return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
