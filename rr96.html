@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0138', bytes: 418302 };
+var RR96_BUILD = { id: 'rr96-20261228T0144', bytes: 418445 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1381,8 +1381,9 @@ function drawOverlay(){
    the throttle lifts pitch and level the instant the bar moves, the brake drops
    both, and the machine keeps running while the rider is on the ground. */
 var AC = null, engOsc = null, engGain = null, engFilter = null;
-var GEAR_HZ = [70, 75, 80, 85, 90, 95, 100];   // each gear's base note, Hz
-var REV_SPAN = 95;                            // how far the revs sweep the note inside a gear
+var GEAR_HZ = [140, 141, 142, 143, 144, 145, 146];  // each gear's base note, Hz
+var REV_SPAN = 40;                            // how far the revs sweep the note inside a gear
+var IDLE_CUT = 800;                           // the filter floor: the low end has to live where a phone speaker does
 /* a context that is suspended plays nothing: resume it whenever a sound is asked
    for, not once at load. A synthetic tap creates it suspended and a single resume
    at creation is not the gesture that matters. */
@@ -1417,7 +1418,7 @@ function audioTick(){
   if (raceState === 'finish' || raceState === 'wreck') { hz = 0; lvl = 0; }   // the engine only stops with the race
   engOsc.frequency.value = hz;
   engGain.gain.value = lvl;
-  engFilter.frequency.value = 400 + rev * 900 + thr * 500;
+  engFilter.frequency.value = Math.max(IDLE_CUT, 400 + rev * 900 + thr * 500);
 }
 
 /* ---------------- look back -----------------------------------------------
