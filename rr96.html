@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0126', bytes: 416992 };
+var RR96_BUILD = { id: 'rr96-20261228T0136', bytes: 418212 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1376,11 +1376,22 @@ function drawOverlay(){
 }
 
 /* ---------------- engine note ---------------------------------------------
-   A single sawtooth through a lowpass, its pitch and level tied to road speed.
-   It starts on the first touch, which is when the browser allows audio. */
+   A single sawtooth through a lowpass, but the note is the ENGINE, not the
+   speedometer: every gear has its own base pitch, the revs sweep up inside it,
+   the throttle lifts pitch and level the instant the bar moves, the brake drops
+   both, and the machine keeps running while the rider is on the ground. */
 var AC = null, engOsc = null, engGain = null, engFilter = null;
+var GEAR_HZ = [88, 104, 120, 136, 152, 168, 184];   // each gear's base note, Hz
+/* a context that is suspended plays nothing: resume it whenever a sound is asked
+   for, not once at load. A synthetic tap creates it suspended and a single resume
+   at creation is not the gesture that matters. */
+function audioWake(){
+  if (!AC) return false;
+  if (AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
+  return AC.state === 'running';
+}
 function audioStart(){
-  if (AC) return;
+  if (AC) { audioWake(); return; }
   try {
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -1390,14 +1401,22 @@ function audioStart(){
     engGain = AC.createGain(); engGain.gain.value = 0.0;
     engOsc.connect(engFilter); engFilter.connect(engGain); engGain.connect(AC.destination);
     engOsc.start();
+    audioWake();
   } catch (e) { AC = null; }
 }
 function audioTick(){
-  if (!AC) return;
-  var t = Math.max(0, Math.min(1, speed / SPEED_MAX));
-  engOsc.frequency.value = 40 + t * 145;
-  engGain.gain.value = raceState === 'crash' ? 0.0 : 0.030 + t * 0.045;
-  engFilter.frequency.value = 350 + t * 1500;
+  if (!AC || !engOsc || !engGain) return;
+  audioWake();
+  var g   = Math.max(0, Math.min(6, gear | 0));
+  var rev = Math.max(0, Math.min(1.15, gearRpm()));
+  var thr = Math.max(0, Math.min(1, thrLevel));
+  var hz  = GEAR_HZ[g] + rev * 26 + thr * 18;        // gear base + revs + the throttle's own lift
+  var lvl = 0.020 + 0.022 * thr + 0.026 * Math.min(1, rev);
+  if (brake) { hz *= 0.86; lvl *= 0.80; }            // a lower, quieter note under the brake than coasting
+  if (raceState === 'finish' || raceState === 'wreck') { hz = 0; lvl = 0; }   // the engine only stops with the race
+  engOsc.frequency.value = hz;
+  engGain.gain.value = lvl;
+  engFilter.frequency.value = 400 + rev * 900 + thr * 500;
 }
 
 /* ---------------- look back -----------------------------------------------
@@ -1666,6 +1685,7 @@ var sfxLog = [];
 function sfxHit(kind, strength){
   if (kind) { sfxLog.push(kind); if (sfxLog.length > 6) sfxLog.shift(); }
   if (!AC || !strength) return;
+  audioWake();                                        // a suspended context is silence, so wake it first
   try { hitVoice(AC, AC.destination, kind || 'punch', AC.currentTime, strength); } catch (e) {}
 }
 /* The fall is timed by the speed at the hit, as the source's pose machine is:
