@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1249', bytes: 458882 };
+var RR96_BUILD = { id: 'rr96-20261228T1319', bytes: 460545 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1445,14 +1445,14 @@ function drawDash(){
     ctx.fillStyle = gi <= gear ? '#f0e6bd' : '#31313d';
     ctx.fillRect(gx0 + gi * (gw2 + ggap), gy0, gw2, gh2);
   }
-  if (raceState !== 'finish' && raceState !== 'wreck') { ctx.fillStyle = 'rgba(6,6,9,0.80)';
+  if (raceState === 'race') { ctx.fillStyle = 'rgba(6,6,9,0.80)';   // L10a: nothing before the flag
   ctx.fillRect(gx - gfs * 0.30, gy, gbw, dh * 0.30); }
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#9c9a90'; ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
-  if (raceState !== 'finish' && raceState !== 'wreck') ctx.fillText(glab, gx, gy + dh * 0.072);
+  if (raceState === 'race') ctx.fillText(glab, gx, gy + dh * 0.072);
   ctx.fillStyle = gap <= 0.1 ? '#f0e6bd' : '#efe9d8';
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
-  if (raceState !== 'finish' && raceState !== 'wreck') ctx.fillText(gtxt, gx, gy + dh * 0.198);
+  if (raceState === 'race') ctx.fillText(gtxt, gx, gy + dh * 0.198);
   if (drop) ctx.restore();
 }
 
@@ -1867,7 +1867,7 @@ var RIVAL_REF_TOP = speedFromMph(BIKE_CLASSES.rat.topKmh / KMH_PER_MPH);
    has no rival wind-up - nothing gates the field, every opponent rides its own pace from the
    flag - so there is no replacement here and nothing that responds to the player. */
 var rivalSeq = 0;
-var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'ready', countdown = 0.9;
+var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'ready', countdown = 3.0;   // L10a: three seconds, 3 / 2 / 1
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
 function flash(a){ flashT = Math.max(flashT, a); }
 function jolt(a){ shakeT = 0.30; shakeAmp = Math.max(shakeAmp, a); }
@@ -2012,6 +2012,7 @@ function crashTier(kmh){
   return CRASH_TIERS[CRASH_TIERS.length - 1];
 }
 function crash(why, impulse){
+  window.__lastCrash = why;   // L10a instrument: which crash fired, and when
   if (raceState !== 'race') return;
   nCrash++;
   var kmh = mph() * 1.60934;
@@ -2518,7 +2519,13 @@ function step(dt){
   /* and lean past what the surface can hold loses the balance: 25 ticks (0.42 s) at
      full lock against insufficient grip and the rider is thrown */
   var grip = SURF[surfZone].grip;
-  if (Math.abs(steerLean) > grip + 0.02) balanceT += dt; else balanceT = Math.max(0, balanceT - dt * 2.0);
+  /* L10a - YOU CANNOT LOSE THE FRONT AT ZERO MILES AN HOUR. The threshold rises as the bike
+     slows, so a remount in the grass has to be MOVING before it can lose grip again; from about
+     0.9 seg/s (25 mph) the threshold is the surface's own grip and nothing about a ridden race
+     changes. The grip values, the damage numbers and the lateral position a remount keeps are
+     untouched. OURS: the shape, and the 0.9 seg/s knee. */
+  var gripNeed = grip + 0.02 + Math.max(0, 1.25 * (1 - speed / 0.9));
+  if (Math.abs(steerLean) > gripNeed) balanceT += dt; else balanceT = Math.max(0, balanceT - dt * 2.0);
   if (balanceT >= 0.42 && raceState === 'race') { balanceT = 0; crash('grip', 0.85); }
   if (punchTimer > 0) punchTimer -= dt;
   if (kickTimer  > 0) kickTimer  -= dt;
@@ -2596,9 +2603,13 @@ function wallScrape(side){
   if (raceState !== 'race' || wallT > 0) return;
   wallT = 0.45;
   var wd0 = damage;
-  speed = Math.max(0, speed - 0.30);
-  damage = Math.min(1, damage + 0.020);
-  flash(0.18); hurtT = 0.25;
+  /* L10a - A BIKE HELD AGAINST A WALL AT A STANDSTILL IS NOT SCRAPING IT. Below about 7 mph the
+     contact still pushes the rider off the wall but costs no speed and no damage, so a cold player
+     who comes to rest against the barrier can ride away instead of being wrecked by it. At speed
+     the scrape is exactly what it was. OURS: the 0.25 seg/s knee. */
+  var scraping = speed > 0.25;
+  speed = Math.max(0, speed - (scraping ? 0.30 : 0));
+  if (scraping) { damage = Math.min(1, damage + 0.020); flash(0.18); hurtT = 0.25; }
   impulse(-side, 9, 220); leanWob = -0.24 * side; leanWobT = 0.34;
   contactT = 0.24; contactSide = -side; barFlash = 0.28;
   sfxHit('scrape', 0.95);
@@ -2607,7 +2618,7 @@ function wallScrape(side){
     vx: -side * (0.2 + Math.random() * 0.4), vy: -0.2 - Math.random() * 0.3, t: 0.5 + Math.random() * 0.5, r: 0.012 + Math.random() * 0.014 });
   /* W1 - a wall contact is not a crash at any speed. It has already cost speed and damage
      above; the throw comes from the balance path if the rider keeps leaning past the grip. */
-  if (damage >= 1) wreck('wall');
+  if (scraping && damage >= 1) wreck('wall');
 }
 
 function hudText(){
@@ -2684,9 +2695,13 @@ function frame(now){
   if (crashCamY) ctx.restore();
   drawDash();
   drawAttack();
-  drawPad(); drawStick();
+  /* L10a - on the finish and wreck screens the pad and the stick are not usable, and at 844x390
+     their labels land across the results board ("GRIT GAS", "SASHA BRAKE" over the winner's
+     name). They are not drawn there. */
+  var controlsLive = raceState !== 'finish' && raceState !== 'wreck';
+  if (controlsLive) { drawPad(); drawStick(); }
   drawBars();
-  drawStickLabels();
+  if (controlsLive) drawStickLabels();
   frameNo++;
   drawOverlay();
   if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
@@ -2725,7 +2740,7 @@ function down(x, y, id){
     if (resetRect && x >= resetRect.x && x <= resetRect.x + resetRect.w && y >= resetRect.y && y <= resetRect.y + resetRect.h) { careerReset(); return; }
     restartRace();
   }
-  if (raceState === 'ready') { raceState = 'countdown'; countdown = 0.9; }   // the first touch starts it
+  if (raceState === 'ready') { raceState = 'countdown'; countdown = 3.0; }   // L10a: the first touch starts a readable count
   var z = padZone(x, y);
   if (z) { padId = id; setZone(z); return; }
   stickOn = true; stickId = id; stickX = x; stickY = y; stickDX = 0; stickDY = 0;
@@ -2778,7 +2793,7 @@ window.addEventListener('keyup', function(e){
 
 function restartRace(){
   travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0; shove = null;
-  raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'ready';
+  raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 3.0; raceState = 'ready';
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
   impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
   crashV0 = 0; crashSlideT = 0.6; crashRollDeg = 0; crashRollNow = 0; crashFall = 0; dashDrop = 0; lastRiderBox = null;
@@ -2884,6 +2899,8 @@ window.__rr96 = {
   crashState: function(){ return { state: raceState, pose: crashPose, len: +crashLen.toFixed(2), left: +crashTimer.toFixed(2), dmg: +damage.toFixed(3), hits: hits }; },
   hurtNow: function(v){ damage = v; },
   crashNow: function(){ crash('test'); },
+  lastCrash: function(){ return window.__lastCrash || null; },
+  grip: function(){ return { speed: +speed.toFixed(3), steer: +steer.toFixed(1), steerLean: +steerLean.toFixed(1), balanceT: +balanceT.toFixed(3), zone: surfZone, grip: SURF[surfZone].grip, lat: +riderLat.toFixed(0) }; },
   measureHit: function(kind){
     return new Promise(function(res){
       var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
