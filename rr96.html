@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0425', bytes: 431891 };
+var RR96_BUILD = { id: 'rr96-20261228T0435', bytes: 432056 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1383,15 +1383,16 @@ function drawBars(){
     if (hpv > 0 && nf < 1) nf = 1;             // a rider who is alive always shows one
     if (nf > 5) nf = 5;
     /* the fills are snapped to whole device pixels: the rects sit on fractional coordinates, and
-       a fractional edge between cream and blue-grey anti-aliases into a third colour, which the
-       brief's "no other colour anywhere in the bar" rules out. The rect's nominal position and
-       size are unchanged; only the rasterisation is snapped. */
+       a fractional edge between cream and blue-grey anti-aliases into a third colour nobody chose.
+       The rect's nominal position and size are unchanged; only the rasterisation is snapped. */
     var ix = Math.round(sx0), iy = Math.round(sy), iw = Math.round(sx0 + sw) - ix, ih = Math.round(sy + sh) - iy;
-    ctx.fillStyle = EMPTY; ctx.fillRect(ix, iy, iw, ih);
+    /* each of the five cells is painted - cream when it is filled, blue-grey when it is empty -
+       and the gaps between them are left unpainted so the dash shows through, as the reference
+       does. At full health there is no blue-grey in the bar at all. */
     var period = iw / 5, segLen = period * (2 / 3);   // five side by side, filling from the left
-    ctx.fillStyle = FILL;
-    for (var i = 0; i < nf; i++) {
+    for (var i = 0; i < 5; i++) {
       var bx0 = Math.round(ix + i * period), bx1 = Math.round(ix + i * period + segLen);
+      ctx.fillStyle = i < nf ? FILL : EMPTY;
       ctx.fillRect(bx0, iy, bx1 - bx0, ih);
     }
     if (flash > 0) {
