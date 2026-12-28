@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1010', bytes: 445896 };
+var RR96_BUILD = { id: 'rr96-20261228T1041', bytes: 446922 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2019,24 +2019,33 @@ function boardRowsNow(){
      +7940.2s, and in a wreck three riders behind read +6025.9s. No row may show a number the
      race cannot produce. `gap` is kept as the seconds chain for the chip, which is a different
      surface and has its own unit. */
-  var cum = 0;
+  /* L6c - THE CHAIN IS ONLY VALID ABOVE THE FIRST OUT ROW. The seconds term for a pair is the
+     distance between them divided by the speed of the row above, and an out rider's speed is
+     zero, so Math.max(1, ...) made the divisor 1 world unit per second - a number the race
+     cannot produce. On the loop-5 wreck board a row 0.007 mi behind read gap 589.088, and an
+     earlier build read +6025.9s for three riders behind a stopped player. So the chain now
+     stops at the first out row: every row from there down carries gap null and its distance in
+     miles, which is a measurement, and no row carries a seconds figure derived from a rider who
+     is not moving. Finishers are untouched: a time row keeps its t and its cumulative interval. */
+  var cum = 0, broken = false;
   for (var k = 0; k < rows.length; k++) {
     var r = rows[k];
     r.place = k + 1;
     if (k === 0) {
       r.gap = 0;
       if (r.fin) { r.kind = 'time'; r.disp = r.t; }
-      else if (r.out) { r.kind = 'out'; r.disp = null; }
+      else if (r.out) { r.kind = 'out'; r.disp = null; broken = true; }
       else { r.kind = 'dist'; r.disp = 0; }
       continue;
     }
     var ah = rows[k - 1];
     if (r.fin && ah.fin) cum += Math.max(0, r.t - ah.t);
-    else cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
-    r.gap = cum;
+    else if (!ah.out) cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
+    r.gap = broken ? null : cum;
     if (r.fin) { r.kind = 'time'; r.disp = cum; }
     else if (r.out) { r.kind = 'out'; r.disp = null; }
     else { r.kind = 'dist'; r.disp = Math.max(0, ah.dist - r.dist) / UNITS_PER_MILE; }
+    if (r.out) broken = true;
   }
   return rows;
 }
@@ -2050,8 +2059,11 @@ function buildBoard(){ finishBoard = boardRowsNow(); }
    and at the flag it is exactly his race time minus the winner's. A rider who leads has no row
    above him and reads LEADER. */
 function leaderGap(){
-  var rows = boardRowsNow();
-  for (var k = 0; k < rows.length; k++) if (rows[k].me) return rows[k].gap;
+  var rows = boardRowsNow(), last = 0;
+  for (var k = 0; k < rows.length; k++) {
+    if (rows[k].gap != null) last = rows[k].gap;
+    if (rows[k].me) return rows[k].gap == null ? last : rows[k].gap;   // L6c: null below an out row
+  }
   return -1;
 }
 
@@ -2678,8 +2690,8 @@ window.__rr96 = {
       return { name: f.name, topFrac: +f.topFrac.toFixed(3), topMph: +(f.vmax * SEG * 3600 / UNITS_PER_MILE).toFixed(1),
                startSeg: +((f.dist - travelled) / SEG).toFixed(2) }; });
   },
-  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
-  boardNow: function(){ buildBoard(); return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
+  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: r.gap == null ? null : +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
+  boardNow: function(){ buildBoard(); return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: r.gap == null ? null : +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
   exits: function(){ return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
              return { name: f.name, fin: !!f.finished, exit: +((f.exit || 0) / SEG).toFixed(2),
                       depth: +foeDepth(f).toFixed(2), ddSeg: +((f.dist - travelled) / SEG).toFixed(2),
