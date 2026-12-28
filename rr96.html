@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0140', bytes: 467206 };
+var RR96_BUILD = { id: 'rr96-20261229T0152', bytes: 467442 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -312,7 +312,7 @@ var surfZone = 0, wallT = 0;
    the road lands on the rough verge (the road ends at 450, the painted edge at 555, the
    outer strip starts at 652.5), so a brush costs a moment on the dirt and never a whole
    race. Contact is an event now, so this is the whole of its lateral cost. */
-var SHOVE_UNITS = 600;
+var SHOVE_UNITS = 300;
 /* L5b - THE LANDING IS BOUNDED, NOT THE SHOVE. 600 units from the road's centre reaches the
    rough verge (the road ends at 450, the painted edge at 555, the outer strip starts at 652.5),
    and PC1b sized it there. From a normal racing line the same 600 overshoots the strip and puts
@@ -2350,8 +2350,8 @@ function resetFoes(){
     f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
     f.vmax = RIVAL_REF_TOP * f.topFrac * levelMul(level);   // L8a: off the field's reference; L9a: and up with the level
     f.acc = f.vmax / RIVAL_TOP_TIME;         // and he reaches it at his own rate
-    f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
-    f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
+    f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + chash(i * 5 + 1) * 4;
+    f.hp = 1; f.atkCd = 1.2 + chash(i * 11 + 5) * 2.5; f.seed = chash(i * 17 + 9) * 6.28;
     foes.push(f);
   }
   for (var j = 0; j < 4; j++) { var cf = spawnFoe({}, true, 'car'); if (cf) foes.push(cf); }
@@ -2394,9 +2394,13 @@ function updateFoes(dt){
       // his own line: he drifts in his lane and picks a new one now and then
       f.lineT -= dt;
       if (f.lineT <= 0) {
-        f.lineT = 3 + hash1(f.wobble * 29) * 5;
+        f.lineT = 3 + chash(f.wobble * 29) * 5;
         // near you or holding a grudge, he picks YOUR line instead of a lane of his own
-        f.lineTarget = (Math.abs(f.dist - travelled) < SEG * 2.5 || f.grudge > 0) ? riderLat * 0.9 : laneLat(false) * 0.85;
+        var fside = f.lat - riderLat;
+        if (fside === 0) fside = (i % 2) ? 1 : -1;          // exactly on you: pick a side by parity
+        f.lineTarget = (Math.abs(f.dist - travelled) < SEG * 2.5 || f.grudge > 0)
+          ? Math.max(-430, Math.min(430, riderLat + (fside > 0 ? 130 : -130)))   // alongside, not onto
+          : laneLat(false) * 0.85;
       }
       if (f.grudge > 0) f.grudge -= dt;
       f.line += (f.lineTarget - f.line) * Math.min(1, 0.45 * dt);
@@ -2481,7 +2485,7 @@ function updateFoes(dt){
       if (f.atkCd <= 0 && atkGap <= 0 && Math.abs(dd) < SEG * 0.55 && Math.abs(dl) < 300 * RWK) {
         // his own temper: a rider you have hit swings sooner and swings at your line
         var temper = f.grudge > 0 ? 0.55 : 1;
-        f.atkCd = (4.2 + hash1(f.wobble * 7) * 4.0) * temper; atkGap = f.grudge > 0 ? 1.6 : 2.6;
+        f.atkCd = (4.2 + chash(f.wobble * 7) * 4.0) * temper; atkGap = f.grudge > 0 ? 1.6 : 2.6;
         var pd0 = damage, psd = dl > 0 ? -1 : 1;
         damage = Math.min(1, damage + 0.035); hurtT = 0.35; flash(0.26); nPunch++;
         f.bumpT = 0.30;
