@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0805', bytes: 442517 };
+var RR96_BUILD = { id: 'rr96-20261228T0810', bytes: 442562 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1509,7 +1509,7 @@ function drawOverlay(){
       else gtxt = '+' + r.disp.toFixed(3) + 'mi';
       /* L5c - the break where the unit changes, so the column is never read as one progression
          across the boundary between measured times and measured distances. */
-      if (k === splitK) {
+      if (k === splitK && splitK > 0 && finishBoard[splitK - 1].fin) {
         ctx.strokeStyle = '#6a675e'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x, y - lh * 0.52); ctx.lineTo(x + W * 0.30, y - lh * 0.52); ctx.stroke();
         ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
