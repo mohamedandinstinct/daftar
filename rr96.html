@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1419', bytes: 465089 };
+var RR96_BUILD = { id: 'rr96-20261228T1425', bytes: 465800 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2130,7 +2130,8 @@ function boardRowsNow(){
     if (f.kind !== 'rival') continue;
     rows.push({ name: f.name, dist: Math.min(f.dist, line), me: false,
                 fin: !!f.finished, t: f.finishTime == null ? null : f.finishTime,
-                spd: Math.max(1, (f.vnow == null ? (f.vmax || RIVAL_REF_TOP) * 0.9 : f.vnow) * SEG) });   // L8a: the divisor follows the rival's own top
+                spd: Math.max(1, (f.vnow == null ? (f.vmax || RIVAL_REF_TOP) * 0.9 : f.vnow) * SEG),   // L8a: the divisor follows the rival's own top
+                vmaxS: (f.vmax || RIVAL_REF_TOP) * SEG });   // L10d: the same rider's own top, units/s
   }
   rows.push({ name: 'YOU', dist: Math.min(travelled, line), me: true,
               fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime,
@@ -2226,7 +2227,13 @@ function leaderGapEx(){
      (speed * SEG), so 20 mph is 475.6 of them; no SEG is applied again here. Gated on raceState
      because the boot frame carries a speed before the race initialises (2.0 seg/s, 56 mph) and
      flipped the mode on the start line. */
-  if (chipMode === 'm' && raceState === 'race' && idx >= 0 && rows[idx].spd >= 475.6) chipMode = 's';
+  /* L10d - DO NOT DIVIDE BY A SPEED THAT IS STILL RAMPING. The metres read was true and the
+     first seconds figure still fell from 26.7 s to 3.5 s, because the leader was at 11 mph and
+     climbing when the flip landed. Seconds begin when he has stopped accelerating - at 0.9 of
+     his own top, which removes the ramp by construction rather than by a constant - and the
+     player's own 20 mph is the second gate, so neither condition alone can flip it. */
+  if (chipMode === 'm' && raceState === 'race' && idx >= 0 && rows[idx].spd >= 475.6 &&
+      rows[0].vmaxS && rows[0].spd >= 0.9 * rows[0].vmaxS) chipMode = 's';
   if (chipMode === 'm') {
     var m = Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34);
     return { v: m > 0 ? m : 0, unit: 'm' };
@@ -2921,7 +2928,8 @@ window.__rr96 = {
   chipDbg: function(){ var rows = boardRowsNow(); var idx = -1; for (var q = 0; q < rows.length; q++) if (rows[q].me) { idx = q; break; }
     var g = leaderGapEx();
     return { mode: chipMode, leadM: Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34),
-             leadSpd: rows[0] ? +rows[0].spd.toFixed(1) : null, mySpd: idx >= 0 ? +rows[idx].spd.toFixed(1) : null,
+             leadSpd: rows[0] ? +rows[0].spd.toFixed(1) : null, leadVmax: rows[0] && rows[0].vmaxS ? +rows[0].vmaxS.toFixed(1) : null,
+             mySpd: idx >= 0 ? +rows[idx].spd.toFixed(1) : null,
              mph: +mph().toFixed(1), v: (g.unit === 'm' ? Math.round(g.v) : +g.v.toFixed(2)), unit: g.unit, txt: chipText(g) }; },
   career: function(){ var o = buyOffer(); return { level: level, balance: balance, bike: bike.name, topKmh: +bike.topKmh.toFixed(1),
                               offer: o ? o.name : null, price: o ? o.price : null, afford: o ? o.afford : false,
