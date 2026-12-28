@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0248', bytes: 426361 };
+var RR96_BUILD = { id: 'rr96-20261228T0305', bytes: 428264 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -716,22 +716,35 @@ function drawRider(){
   var fdx = 0, fdy = 0;
   if (raceState === 'crash' || raceState === 'wreck') {
     var ff = raceState === 'wreck' ? 1 : Math.min(1, (crashLen - crashTimer) / 0.12);   // thrown up at the hit
-    var fx = raceState === 'wreck' ? 1 : crashFall;                                     // and carried across the frame over the slide
-    fdx = crashSide * W * 0.105 * fx;
-    fdy = -H * 0.20 * ff;
+    if (raceState === 'wreck') {
+      fdx = crashSide * W * 0.105;
+      fdy = -H * 0.20;
+    } else {
+      // F1: the carry across the frame is the bike's own slide distance, not a fraction of the
+      // frame, and it keeps growing for the whole tier because the bike keeps moving.
+      var elc = Math.max(0, crashLen - crashTimer);
+      fdx = crashSide * Math.min(W * 0.42, crashSlide * 0.031 + elc * 6);
+      fdy = -H * 0.20 * ff;
+      if (crashPose === 'tumble' || crashPose === 'fall_stop') {
+        var elb = Math.max(0, crashLen - crashTimer);
+        fdy -= H * 0.045 * Math.abs(Math.sin(elb * 5.4)) * Math.max(0, 1 - elb / crashLen);
+      }
+    }
   }
   ctx.translate(x + fdx, base + fdy);     // pivot at the contact patch
+  lastRiderAnchor = { x: Math.round(x + fdx), y: Math.round(base + fdy) };
   if (raceState === 'crash') {
     var el = Math.max(0, crashLen - crashTimer);                    // seconds since the hit
     var ct = Math.max(0, Math.min(1, el / 0.28));                   // he goes down at the hit, not half a second later
     ctx.rotate(ct * 0.85);
     ctx.translate(ct * h * 0.16, -h * 0.10);
-    if (crashPose === 'slide') {
-      // a long slide, then the tumble at the end of it
-      var tm = Math.max(0, Math.min(1, (el - Math.max(0.4, crashLen - 1.3)) / 1.3));
-      if (tm > 0) { ctx.rotate(tm * 2.4); ctx.translate(0, -Math.sin(tm * Math.PI) * h * 0.10); }
-    } else if (crashPose === 'tumble') {
-      ctx.rotate(Math.min(1, el / crashLen) * 2.2);                 // rolls right over
+    // one continuous roll through the tier, so the pose changes without a jump: the bike goes
+    // down at the hit, rolls over through the tumble and stays rolled for the fall-stop
+    if (crashPose !== 'stumble') {
+      var t1 = crashLen * 0.36, t2 = crashLen * 0.86;
+      var rex = Math.max(0, Math.min(1, (el - t1) / Math.max(0.2, t2 - t1)));
+      ctx.rotate(rex * 1.9);
+      ctx.translate(0, -Math.sin(rex * Math.PI) * h * 0.10);
     }
   } else if (raceState === 'wreck') {
     ctx.rotate(0.95); ctx.translate(h * 0.18, -h * 0.12);
@@ -1803,9 +1816,9 @@ function sfxHit(kind, strength){
    above 70 km/h a long slide that ends in a tumble, 25-70 a tumble, under 25 a
    stumble. A 130 mph crash costs seconds; a walking-pace one is a short stumble. */
 var CRASH_TIERS = [
-  { kmh: 70, t: 4.6, pose: 'slide',  slide: 0.90, roll: 12 },   // POSE_SLIDE chained to POSE_TUMBLE
-  { kmh: 25, t: 3.0, pose: 'tumble', slide: 0.55, roll: 8 },    // the middle band: a tumble
-  { kmh: 0,  t: 1.6, pose: 'stumble', slide: 0.30, roll: 5 }    // POSE_FALL_STOP: a short stumble
+  { kmh: 70, t: 4.6, pose: 'slide',  slide: 4.50, roll: 12 },   // POSE_SLIDE chained to POSE_TUMBLE
+  { kmh: 25, t: 3.0, pose: 'tumble', slide: 2.90, roll: 8 },    // the middle band: a tumble
+  { kmh: 0,  t: 1.6, pose: 'stumble', slide: 1.58, roll: 5 }    // POSE_FALL_STOP: a short stumble
 ];
 function crashTier(kmh){
   for (var i = 0; i < CRASH_TIERS.length; i++) if (kmh > CRASH_TIERS[i].kmh) return CRASH_TIERS[i];
@@ -1821,6 +1834,7 @@ function crash(why, impulse){
      instead of dropping to a tenth in one frame, the frame rolls with the fall, the
      bike travels across the frame, and the sound comes in three parts. */
   crashV0 = speed; crashSlideT = tier.slide; crashRollDeg = tier.roll;
+  crashSlide = 0; crashCamLat = camLateral;
   crashSide = riderLat >= 0 ? 1 : -1;
   crashScrape = false; crashSettled = false; crashRollNow = 0;
   // going down costs the bike more the faster it was going, and the bar never comes back up
@@ -1853,6 +1867,11 @@ function wreck(why){
 var place = 1, placeTotal = 13, hits = 0, damage = 0, demoRival = null, crashTimer = 0;
 var crashLen = 0, crashPose = '', hurtT = 0, finishWreck = false;
 var crashV0 = 0, crashSlideT = 0.6, crashRollDeg = 0, crashRollNow = 0, crashSide = 1;
+/* F1 - how far the bike has actually slid, in world units, and where the camera was when it
+   went down. The bike's carry across the frame and the camera's horizontal follow both come
+   from the slide distance, so neither is a fixed fraction of the frame. */
+var crashSlide = 0, crashCamLat = 0;
+var lastRiderAnchor = { x: 0, y: 0 };
 var crashScrape = false, crashSettled = false, crashFall = 0, dashDrop = 0, lastRiderBox = null;
 var finishPlace = 1, finishGap = 0, lastBars = [{ name: '-', hp: 1 }, { name: '-', hp: 1 }];
 var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
@@ -2138,16 +2157,27 @@ function step(dt){
     if (travelled / UNITS_PER_MILE >= finishMiles) { raceState = 'finish'; buildBoard(); }
   } else if (raceState === 'crash') {
     crashTimer -= dt;
-    // the slide: speed bleeds off at a steady rate over the tier's slide time
-    var dec = crashV0 / Math.max(0.12, crashSlideT);
-    speed = Math.max(0, speed - dec * dt);
-    crashFall = Math.min(1, (crashLen - crashTimer) / Math.max(0.30, crashSlideT));
+    /* F1 - the fall moves for its whole length. The ramp is spread across the tier rather than
+       spent in the first second: speed falls as (1 - p)^1.5 over the tier's ramp time, so it is
+       still above zero well past 1.5 s and reaches rest at the end of the ramp. The distance the
+       bike has slid is integrated from that speed, and the carry across the frame and the
+       camera's horizontal follow are both read off it. */
+    var pRamp = Math.min(1, (crashLen - crashTimer) / Math.max(0.12, crashSlideT));
+    speed = crashV0 * Math.max(0, 1 - pRamp);
+    if (speed < 0.004) speed = 0;
+    crashSlide += speed * SEG * dt;   // world units, not segments
+    crashFall = Math.min(1, (crashLen - crashTimer) / Math.max(0.30, crashLen));
+    // the pose progresses: slide, then tumble, then the fall-stop. The stumble tier is one pose.
+    if (crashPose !== 'stumble') {
+      crashPose = pRamp < 0.36 ? 'slide' : (pRamp < 0.86 ? 'tumble' : 'fall_stop');
+    }
+    camLateral = crashCamLat + crashSide * crashSlide * 0.006;  // the camera follows the slide
     crashRollNow = 0;                              // the source's projection has no rotation term
     dashDrop = 0;                                  // the panel is static; the fall is placed above it instead
     if (!crashScrape && (crashLen - crashTimer) > 0.15) { crashScrape = true; sfxHit('scrape', 0.9); }
     if (!crashSettled && speed <= 0.02) { crashSettled = true; sfxHit('settle', 0.95); }
     if (crashTimer <= 0) {
-      crashRollNow = 0; crashFall = 0;
+      crashRollNow = 0; crashFall = 0; crashSlide = 0; crashCamLat = 0;
       // recovery keeps the bar exactly where the fall left it: a crash never heals
       raceState = 'race'; speed = 0; riderLat = 0; lean = 0;
       dashDrop = 0;
@@ -2357,6 +2387,7 @@ function restartRace(){
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
   impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
   crashV0 = 0; crashSlideT = 0.6; crashRollDeg = 0; crashRollNow = 0; crashFall = 0; dashDrop = 0; lastRiderBox = null;
+  crashSlide = 0; crashCamLat = 0;
   rivalSeq = 0; nPunch = 0; nBrush = 0; nCar = 0; nCrash = 0; atkGap = 0;
   gear = 0; shiftLog = []; tacho = 1;
   finishBoard = [];
@@ -2432,7 +2463,8 @@ window.__rr96 = {
     return { name: f.name, dd: +(f.dist - travelled).toFixed(0), down: +f.down.toFixed(1), grudge: +(f.grudge || 0).toFixed(1), atkCd: +f.atkCd.toFixed(1) }; }); },
   crashView: function(){ return { dashTop: Math.round(H * 0.79), state: raceState, pose: crashPose, rollDeg: +(crashRollNow * 57.2958).toFixed(1),
                                   fall: +crashFall.toFixed(2), dashDrop: +dashDrop.toFixed(2),
-                                  box: lastRiderBox, mph: +mph().toFixed(1), left: +crashTimer.toFixed(2) }; },
+                                  box: lastRiderBox, anchor: lastRiderAnchor,
+                                  mph: +mph().toFixed(1), left: +crashTimer.toFixed(2) }; },
   contacts: function(){ return contactLog.slice(); },
   wob: function(){ return { w: +leanWob.toFixed(3), t: +leanWobT.toFixed(3), impT: +impT.toFixed(3), px: impPx, x: impX }; },
   cam: function(){ return cv.style.transform || ''; },
