@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0505', bytes: 432717 };
+var RR96_BUILD = { id: 'rr96-20261228T0605', bytes: 433739 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -483,13 +483,30 @@ function drawWorld(){
       ctx.fillRect(xl - kw, y, kw + 0.6, 1);
       ctx.fillRect(xr, y, kw + 0.6, 1);
       var cxr = (xl + xr) * 0.5, hs2 = (xr - xl) * 0.5;
-      var xpav = hs2 * 0.74, xrough = hs2 * 0.87;
+      // ED1: the tarmac stops where the road zone stops (|lat| 0.60*ROADW), and the
+      // painted edge is drawn as its own surface - a wide band of worn paint inside the
+      // white line - because a surface that costs 6% has to read as a surface, not as a
+      // line. zoneAt(): road 0.60, edge 0.74, rough 0.87, outer to the clamp.
+      var xpav = hs2 * 0.60, xedge = hs2 * 0.74, xrough = hs2 * 0.87;
       ctx.drawImage(TEX, 0, row, 256, 1, cxr - xpav, y, xpav * 2, 1);
       ctx.fillStyle = 'rgba(150,125,105,0.32)';
       ctx.fillRect(cxr - xpav, y, xpav * 2, 1);
-      if (xrough - xpav >= 0.5) {
-        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr - xrough, y, xrough - xpav, 1);
-        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr + xpav, y, xrough - xpav, 1);
+      if (xedge - xpav >= 0.4) {
+        var bw = xedge - xpav;
+        var wear = ((row * 37) & 63) / 63;      // the paint is worn, not a flat slab
+        ctx.drawImage(TEX, 0, row, 256, 1, cxr - xedge, y, bw, 1);
+        ctx.drawImage(TEX, 0, row, 256, 1, cxr + xpav, y, bw, 1);
+        ctx.fillStyle = 'rgba(226,219,197,' + (0.70 + wear * 0.16).toFixed(3) + ')';
+        ctx.fillRect(cxr - xedge, y, bw, 1);
+        ctx.fillRect(cxr + xpav, y, bw, 1);
+        var seam = Math.max(0.9, 3.5 * ppu);
+        ctx.fillStyle = 'rgba(74,68,60,0.42)';
+        ctx.fillRect(cxr - xpav - seam, y, seam, 1);
+        ctx.fillRect(cxr + xpav, y, seam, 1);
+      }
+      if (xrough - xedge >= 0.5) {
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr - xrough, y, xrough - xedge, 1);
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr + xedge, y, xrough - xedge, 1);
       }
       if (hs2 - xrough >= 0.5) {
         var grow = (row + 128) & 255;
