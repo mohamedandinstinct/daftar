@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0445', bytes: 432474 };
+var RR96_BUILD = { id: 'rr96-20261228T0505', bytes: 432717 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1708,8 +1708,11 @@ var GRID_TOPFRAC = [0.78, 0.84, 0.72, 0.76, 0.88, 0.80, 0.86, 0.90, 0.93, 0.94, 
 /* The wind-up, in seconds off the green, and the fraction of his own top a rider holds at
    while it runs. Only the two quick men have one: GRIT 22 s, ACE 18 s. It is what buys the
    player a lead to ride in - without it they are gone from the light. */
-var GRID_WINDUP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 18];
-var WINDUP_HOLD = 0.68;
+/* F2a - the wind-up hold is gone. It held the two machines faster than the player at 68% of
+   their own top for 18 and 22 seconds, which is the only reason the player ever took the lead:
+   he was not out-pacing them, he was passing them while the game held them back. The reference
+   has no rival wind-up - nothing gates the field, every opponent rides its own pace from the
+   flag - so there is no replacement here and nothing that responds to the player. */
 var rivalSeq = 0;
 var foes = [], finishMiles = 3.0, raceTime = 0, raceState = 'ready', countdown = 0.9;
 var flashT = 0, shakeT = 0, shakeAmp = 0, dust = [], paused = false;
@@ -1998,7 +2001,6 @@ function resetFoes(){
     }
     f.lat = f.laneBias;
     f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
-    f.windup = GRID_WINDUP[i % GRID_WINDUP.length];
     f.vmax = SPEED_MAX * f.topFrac;          // his own top, not the player's
     f.acc = f.vmax / RIVAL_TOP_TIME;         // and he reaches it at his own rate
     f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
@@ -2018,9 +2020,8 @@ function updateFoes(dt){
       // his own pace, a constant of his own and never the player's speed
       if (f.vnow == null) f.vnow = 0;
       if (raceState !== 'countdown') {
-        // while his wind-up runs he rides at his holding pace; when it ends he opens up
-        var vcap = (f.windup > 0 && raceTime < f.windup) ? f.vmax * WINDUP_HOLD : f.vmax;
-        f.vnow = Math.min(vcap, f.vnow + f.acc * dt);
+        // his own top from the flag, reached at his own rate: no plateau below it, ever
+        f.vnow = Math.min(f.vmax, f.vnow + f.acc * dt);
       }
       var pace = f.vnow * (0.985 + 0.015 * Math.sin(f.wobble * 0.8 + f.seed));
       if (f.down > 0) pace *= 0.22;
