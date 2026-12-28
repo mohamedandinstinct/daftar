@@ -125,7 +125,7 @@ var OFFLINE_HTML = ' '
  + ' This page is not stored on your phone. Check your connection and try again. '
  + ' Open the app ';
 
-var CACHE = 'daftar-v162';
+var CACHE = 'daftar-v173';   // the worker's cache name: moves with the app, not with the game
 var ASSETS = [
  './',
  'index.html',

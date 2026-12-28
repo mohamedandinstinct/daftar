@@ -3,7 +3,12 @@
  السحب لأسفل من أول الصفحة = تحديث، وفيه طريق تاني من غير إيماءة:
  زرار «حدّث التطبيق» في درج الإشعارات وفي لوحة «تروح فين؟» (shell.js بينده iaRefreshNow). */
 (function(){
- var BUILD = 'daftar-v162'; // لازم يطابق CACHE في sw.js و version.json
+ // APP_BUILD is the app build id: ordered (YYYY-MM-DDTHHMM) and compared with a real
+ // ordering, never by inequality. Three fields, three meanings: app = the app build
+ // (changes with app.js / sw.js / refresh.js), cache = the service-worker cache name
+ // (changes with the app), rr96.build = the game build (changes with the game alone, and
+ // a game deploy must not touch app, so shipping the game never reloads the app).
+ var APP_BUILD = '2026-12-28T0245';
  var VERSION_URL = 'version.json';
  var CHECK_MS = 6000; // مهلة فحص النسخة
  var PULL_MS = 8000; // سقف «بحدّث…» — بعده فشل
@@ -184,8 +189,11 @@
  }).then(function(data){
  if (done) return;
  done = true; clearTimeout(timer);
- var remote = (data && data.cache) || '';
- resolve({ remote: remote, newer: R.isNewer(BUILD, remote) });
+ // The field compared here is app, not cache: cache is the worker's cache name and it
+ // moves with every deploy, so comparing it claimed an update after every game ship. A
+ // missing or unparseable app field reads as NO update, never as one.
+ var remote = (data && data.app) || '';
+ resolve({ remote: remote, newer: R.isNewer(APP_BUILD, remote) });
  }).catch(function(err){
  if (done) return;
  done = true; clearTimeout(timer);
@@ -533,7 +541,7 @@
  }
 
  // خطّاف للاختبار على الموقع الحقيقي (مش بيظهر في الواجهة)
- window.iaApp = { refresh: refresh, checkVersion: checkVersion, build: BUILD, state: function(){ return state; } };
+ window.iaApp = { refresh: refresh, checkVersion: checkVersion, build: APP_BUILD, state: function(){ return state; } };
 })();
 
 

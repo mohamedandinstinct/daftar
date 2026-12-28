@@ -16,10 +16,19 @@
     return dy >= (Number(i.threshold) || THRESH) ? 'ready' : 'pulling';
   }
 
-  /* نسخة السيرفر مختلفة عن اللي شغال = فيه جديد */
+  /* Real ordering: the id is YYYY-MM-DDTHHMM. What used to be here (any difference in text
+     reads as newer) is what broke it: every game deploy moved cache while the app did not, so
+     every pull or tap claimed an update and reloaded, and "you are on the latest version" was
+     unreachable. An id that is not in that shape is unknown, and unknown means NO update. */
+  function order(id){
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2})(\d{2})$/.exec(String(id == null ? '' : id));
+    if (!m) return null;
+    return (+m[1]) * 1e8 + (+m[2]) * 1e6 + (+m[3]) * 1e4 + (+m[4]) * 1e2 + (+m[5]);
+  }
   function isNewer(local, remote){
-    if (!remote) return false;
-    return String(remote) !== String(local);
+    var a = order(local), b = order(remote);
+    if (a === null || b === null) return false;
+    return b > a;
   }
 
   /* السبب الحقيقي: النت واقف ≠ السيرفر مش بيرد ≠ السيرفر رفض */
