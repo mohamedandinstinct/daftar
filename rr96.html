@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0152', bytes: 467442 };
+var RR96_BUILD = { id: 'rr96-20261229T0211', bytes: 471650 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1000,8 +1000,8 @@ function drawCountry(idx, side, rN, rF){
   }
   /* 4. the hedgerow on the bound's own line, so the eye reads the edge exactly
         where the bike stops; lumpy, so it is a hedge and not a wall */
-  var hh = 135 + 55 * chash(idx * 7 + (side > 0 ? 3 : 5));
-  var hhF = 135 + 55 * chash((idx + 1) * 7 + (side > 0 ? 3 : 5));
+  var hh = 135 + 95 * chash(idx * 7 + (side > 0 ? 3 : 5));
+  var hhF = 135 + 95 * chash((idx + 1) * 7 + (side > 0 ? 3 : 5));
   countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * ppu, hhF * rF.ppu, '#2b4426');
   countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * 0.58 * ppu, hhF * 0.58 * rF.ppu, '#3a5730');
   /* 5. fence posts along the hedge: one every other segment, at the bound */
@@ -1053,6 +1053,75 @@ function drawCountry(idx, side, rN, rF){
         var lat2 = latH + (600 + 300 * chash(site * 47 + side)) * (chash(site * 53 + side) < 0.5 ? 1 : -1);
         var hx2 = CX + (rN.xv + side * lat2 - camLateral) * ppu;
         farmBuilding(hx2, rN.y, fs * (0.78 + 0.30 * chash(site * 59 + side)), fk ? 0 : 1, ppu);
+      }
+    }
+  }
+  /* 7b. CROSS-BOUNDARIES. Every boundary above runs with the road, so the country read
+        as stripes to the horizon. These run away from it: a hedgerow (or a fence, on its
+        own hash) from just behind the road-side hedge out across the near and middle
+        fields, on an irregular pitch so the land is shapes with corners and not a grid.
+        It starts at HEDGE_LAT + 105, 490 clear of the tarmac, so the verge stays clean,
+        and it leans a few degrees off square so it reads as a field edge, not a spoke. */
+  if (ppu > 0.018 && ppu < 0.30) {
+    var cBlk = Math.floor(idx / 10);
+    var cOff = 2 + Math.floor(chash(cBlk * 29 + side * 7) * 6);   // one every 5 to 15 segments
+    if (idx === cBlk * 10 + cOff) {
+      var cL0 = HEDGE_LAT + 105, cL1 = 7000;                      // from behind the bound to the far middle field
+      var cLean = 0.045 * cL1 / SEG;                              // a few degrees off square
+      var cHW = 0.04;                                             // half-width, in segments
+      var cH = 140 + 55 * chash(cBlk * 37 + side * 3);            // 140-195: above 115, still under the road hedge
+      var cD = FOCAL / (ppu * SEG);                              // this segment's depth, in segments
+      var fA = roadAt(cD - cHW), fB = roadAt(cD + cHW);
+      var fD = roadAt(cD + cLean - cHW), fC = roadAt(cD + cLean + cHW);
+      var axA = CX + (fA.xv + side * cL0 - camLateral) * fA.ppu, ayA = fA.y;
+      var axB = CX + (fB.xv + side * cL0 - camLateral) * fB.ppu, ayB = fB.y;
+      var axC = CX + (fC.xv + side * cL1 - camLateral) * fC.ppu, ayC = fC.y;
+      var axD = CX + (fD.xv + side * cL1 - camLateral) * fD.ppu, ayD = fD.y;
+      var cLo = Math.min(axA, axD), cHi = Math.max(axA, axD);
+      if (cHi > -40 && cLo < W + 40) {
+        if (chash(cBlk * 41 + side * 11) < 0.34) {
+          /* a fence: posts along the same line, at their own spacing */
+          for (var ck = 0; ck < 9; ck++) {
+            var cq = ck / 8, cLq = cL0 + (cL1 - cL0) * cq;
+            var fq = roadAt(cD + cLean * cq);
+            var qx = CX + (fq.xv + side * cLq - camLateral) * fq.ppu;
+            var qh = 150 * fq.ppu, qw = Math.max(1, 11 * fq.ppu);
+            if (qx > -10 && qx < W + 10 && qh > 1.5) {
+              ctx.fillStyle = '#6b5a42';
+              ctx.fillRect(qx - qw / 2, fq.y - qh, qw, qh);
+              ctx.fillStyle = 'rgba(0,0,0,0.28)';
+              ctx.fillRect(qx + qw * 0.4, fq.y - qh, Math.max(1, qw * 0.6), qh);
+            }
+          }
+        } else {
+          /* a hedgerow: the same palette family as the bound, a little lower, its top
+             stepped along its own length so it reads as a hedge and not a colour band */
+          var cN = 5;
+          for (var cq = 0; cq < cN; cq++) {
+            var q0 = cq / cN, q1 = (cq + 1) / cN;
+            var g0 = roadAt(cD + cLean * q0), g1 = roadAt(cD + cLean * q1);
+            var gx0 = CX + (g0.xv + side * (cL0 + (cL1 - cL0) * q0) - camLateral) * g0.ppu;
+            var gx1 = CX + (g1.xv + side * (cL0 + (cL1 - cL0) * q1) - camLateral) * g1.ppu;
+            var gh0 = cH * (0.72 + 0.56 * chash(cBlk * 61 + side * 13 + cq)) * g0.ppu;
+            var gh1 = cH * (0.72 + 0.56 * chash(cBlk * 67 + side * 17 + cq + 1)) * g1.ppu;
+            if (Math.max(gx0, gx1) < -30 || Math.min(gx0, gx1) > W + 30) continue;
+            ctx.fillStyle = '#2b4426';
+            ctx.beginPath();
+            ctx.moveTo(gx0, g0.y - gh0); ctx.lineTo(gx1, g1.y - gh1);
+            ctx.lineTo(gx1, g1.y); ctx.lineTo(gx0, g0.y);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#3a5730';
+            ctx.beginPath();
+            ctx.moveTo(gx0, g0.y - gh0 * 0.52); ctx.lineTo(gx1, g1.y - gh1 * 0.52);
+            ctx.lineTo(gx1, g1.y); ctx.lineTo(gx0, g0.y);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(26,36,20,0.50)';                  // the shadow it throws at its own foot
+          ctx.beginPath();
+          ctx.moveTo(axB, ayB); ctx.lineTo(axC, ayC);
+          ctx.lineTo(axC, ayC + Math.max(1, 10 * fC.ppu)); ctx.lineTo(axB, ayB + Math.max(1, 10 * fB.ppu));
+          ctx.closePath(); ctx.fill();
+        }
       }
     }
   }
