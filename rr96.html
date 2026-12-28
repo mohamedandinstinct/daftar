@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0130', bytes: 467204 };
+var RR96_BUILD = { id: 'rr96-20261229T0140', bytes: 467206 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -980,7 +980,7 @@ function drawCountry(idx, side, rN, rF){
   var lat = [HEDGE_LAT, 1500, 2600, 4200, 7000, 40000];
   for (i = 0; i < 5; i++) {
     var tone = i < 2 ? FIELD_NEAR : (i < 4 ? FIELD_MID : FIELD_FAR);
-    t = tone[Math.floor(hash1(patch * 31 + side * 7 + i * 3) * tone.length) % tone.length];
+    t = tone[Math.floor(chash(patch * 31 + side * 7 + i * 3) * tone.length) % tone.length];
     countryBand(rN, rF, side, lat[i] - 0.4, lat[i + 1] + 0.4, 0, 0, t);
     /* the boundary where one field meets the next: a hedge line in the near
        fields, a seam in the far ones - it is what makes a field a field */
@@ -1000,8 +1000,8 @@ function drawCountry(idx, side, rN, rF){
   }
   /* 4. the hedgerow on the bound's own line, so the eye reads the edge exactly
         where the bike stops; lumpy, so it is a hedge and not a wall */
-  var hh = 135 + 55 * hash1(idx * 7 + (side > 0 ? 3 : 5));
-  var hhF = 135 + 55 * hash1((idx + 1) * 7 + (side > 0 ? 3 : 5));
+  var hh = 135 + 55 * chash(idx * 7 + (side > 0 ? 3 : 5));
+  var hhF = 135 + 55 * chash((idx + 1) * 7 + (side > 0 ? 3 : 5));
   countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * ppu, hhF * rF.ppu, '#2b4426');
   countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * 0.58 * ppu, hhF * 0.58 * rF.ppu, '#3a5730');
   /* 5. fence posts along the hedge: one every other segment, at the bound */
@@ -1024,7 +1024,7 @@ function drawCountry(idx, side, rN, rF){
     if (Math.max(xa, xb) > -60 && Math.min(xa, xb) < W + 60) {
       var span = xb - xa;
       for (var k = 0; k < 3; k++) {
-        var hk = hash1(idx * 29 + k * 13 + side * 3);
+        var hk = chash(idx * 29 + k * 13 + side * 3);
         var bx = xa + span * (0.18 + 0.32 * k);
         var bh = (300 + 520 * hk) * ppu;
         var bw = Math.abs(span) * 0.5 + 2;
@@ -1058,11 +1058,11 @@ function drawCountry(idx, side, rN, rF){
   }
   /* 8. roadside trees on the verge, where the street trees used to stand */
   if (TREE_IMG.complete && TREE_IMG.naturalWidth && ppu > 0.03 && ppu < 0.42) {
-    var tr = hash1(idx * 13 + (side > 0 ? 7 : 11));
+    var tr = chash(idx * 13 + (side > 0 ? 7 : 11));
     if (tr < 0.30) {
-      var tl = HEDGE_LAT + 110 + 1500 * hash1(idx * 19 + side * 11);
+      var tl = HEDGE_LAT + 110 + 1500 * chash(idx * 19 + side * 11);
       var tx = CX + (rN.xv + side * tl - camLateral) * ppu;
-      var th = (300 + 620 * hash1(idx * 23 + side * 5)) * ppu;
+      var th = (300 + 620 * chash(idx * 23 + side * 5)) * ppu;
       if (th > 4 && tx > -W * 0.3 && tx < W * 1.3) {
         ctx.drawImage(TREE_IMG, tx - th * 0.33, rN.y - th, th * 0.67, th);
       }
@@ -2341,7 +2341,7 @@ function resetFoes(){
     f.speed = 1;
     f.shoulder = (i === 3 || i === 4) ? (i === 3 ? 1 : -1) : 0;   // the pair that rides at your shoulder
     f.name = GRID_NAMES[i % GRID_NAMES.length];
-    if (f.shoulder) f.laneBias = f.shoulder * 0.12 * ROADW;   // G2: one alongside in each painted lane, not out on the dirt
+    if (f.shoulder) f.laneBias = f.shoulder * 0.18 * ROADW;   // G3: 270 out, clear of a 105 brush plus the rival's own wander
     else {
       f.laneBias = laneLat(false) * 0.8;
       if (Math.abs(f.laneBias) < 0.09 * ROADW) f.laneBias = (i % 2 ? -1 : 1) * (0.09 + 0.025 * ((i * 37) % 3)) * ROADW;   // G2: the grid sits inside the paint
