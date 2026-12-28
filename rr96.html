@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1227', bytes: 455726 };
+var RR96_BUILD = { id: 'rr96-20261228T1234', bytes: 458973 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -371,6 +371,34 @@ var padId = null, padNow = null;
 var LAT_RATE = 780;                        // world units per second at full stick
 var UNITS_PER_MILE = 85600;   // physics.c / gpu_scene.c: 856 per hundredth of a mile
 setBike('rat', false);        // the bike's top speed needs UNITS_PER_MILE and SEG, so it is set here, not above
+
+/* ---------------- the career, remembered ---------------------------------
+   OURS: localStorage under one key, level + balance + bike, read once at init and written on
+   every change (a prize, a purchase, a reset). A stored career must be indistinguishable from
+   playing straight through. Anything missing, empty, unreadable or out of range starts a clean
+   career SILENTLY and never leaves the game unplayable - the same rule as the 4.7 top-speed
+   fallback: a bad entry is dropped, not thrown. */
+var CAREER_KEY = 'rr96.career.v1';
+function careerLoad(){
+  var raw = null;
+  try { raw = localStorage.getItem(CAREER_KEY); } catch (e) { return; }   // storage disabled: clean career
+  if (!raw) return;
+  var o = null;
+  try { o = JSON.parse(raw); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') { try { localStorage.removeItem(CAREER_KEY); } catch (e) {} return; }
+  if (typeof o.level === 'number' && isFinite(o.level) && o.level >= 0) level = Math.min(999, Math.floor(o.level));
+  if (typeof o.balance === 'number' && isFinite(o.balance) && o.balance >= 0) balance = Math.floor(o.balance);
+  if (o.bike === 'rat' || o.bike === 'sport' || o.bike === 'super') setBike(o.bike, false);
+}
+function careerSave(){
+  try { localStorage.setItem(CAREER_KEY, JSON.stringify({ level: level, balance: balance, bike: bike.name })); } catch (e) {}
+}
+function careerReset(){
+  level = 0; balance = 0; lastPrize = 0; lastPaidPlace = 0; paidThisRace = false; lastBought = '';
+  setBike('rat', false);
+  try { localStorage.removeItem(CAREER_KEY); } catch (e) {}
+  restartRace();
+}
 var TEXLEN = 256;             // texture repeat length, world units
 
 var NATIVE_W = 900;        // the scene is drawn at this width and the canvas is upscaled by CSS,
@@ -1564,7 +1592,7 @@ function drawOverlay(){
     var bo = buyOffer();
     buyRect = null;
     if (bo) {
-      var bw = W * 0.40, bh = H * 0.075, bx = W / 2 - bw / 2, by = H * 0.735;
+      var bw = W * 0.40, bh = H * 0.060, bx = W / 2 - bw / 2, by = H * 0.730;
       buyRect = { x: bx, y: by, w: bw, h: bh };
       ctx.strokeStyle = bo.afford ? '#f0c040' : '#5a564e'; ctx.lineWidth = Math.max(1, W * 0.0025);
       ctx.strokeRect(bx, by, bw, bh);
@@ -1572,9 +1600,20 @@ function drawOverlay(){
       ctx.font = 'bold ' + Math.round(H * 0.040) + 'px ui-monospace,Menlo,monospace';
       ctx.fillText(bo.afford ? ('BUY ' + bo.name.toUpperCase() + '  ' + bo.price) : (bo.name.toUpperCase() + '  ' + bo.price + '  - NOT YET'), W / 2, by + bh * 0.62);
     }
+    /* L9b - the career was invisible on the screen that pays it: the level now sits beside the
+       prize and the balance, and the prompt names the level the next race will be. */
+    ctx.fillStyle = '#cfc7b2';
+    ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('LEVEL ' + level, W / 2, H * 0.690);
+    resetRect = { x: W * 0.045, y: H * 0.715, w: W * 0.15, h: H * 0.060 };
+    ctx.strokeStyle = '#5a564e'; ctx.lineWidth = Math.max(1, W * 0.002);
+    ctx.strokeRect(resetRect.x, resetRect.y, resetRect.w, resetRect.h);
+    ctx.fillStyle = '#8a857a';
+    ctx.font = 'bold ' + Math.round(H * 0.030) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText('RESET', resetRect.x + resetRect.w / 2, resetRect.y + resetRect.h * 0.66);
     ctx.fillStyle = '#9a958a';
     ctx.font = 'bold ' + Math.round(H * 0.038) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('tap to race again', W / 2, H * 0.86);
+    ctx.fillText('tap to race again  -  level ' + level, W / 2, H * 0.815);
   }
   if (contactT > 0) {
     var cg = riderGeom(), ck = Math.max(0, contactT / 0.26);
@@ -2054,7 +2093,7 @@ var level = 0, balance = 0, lastPrize = 0, lastPaidPlace = 0, paidThisRace = fal
    level 0 is untouched. */
 var LEVEL_TOP_STEP = 0.03;   // OURS: the field's top rises 3% per level, 6% by level 2
 var PRICES = { sport: 2000, super: 5000 };   // OURS: the reference's prices are on the CD
-var buyRect = null, lastBought = '';
+var buyRect = null, resetRect = null, lastBought = '';
 function levelMul(lv){ return 1 + LEVEL_TOP_STEP * Math.max(0, lv); }
 function buyOffer(){
   var next = bike.name === 'rat' ? 'sport' : (bike.name === 'sport' ? 'super' : null);
@@ -2064,7 +2103,7 @@ function buyOffer(){
 function doBuy(){
   var o = buyOffer();
   if (!o || !o.afford) return;
-  balance -= o.price; lastBought = o.name;
+  balance -= o.price; lastBought = o.name; careerSave();   // L9b: a purchase is a career change
   setBike(o.name, false);      // setBike() calls resetFoes(); the field is parked and the next race resets it again
   buyRect = null;
 }
@@ -2499,7 +2538,7 @@ function step(dt){
       raceState = 'finish'; buildBoard();
       if (!paidThisRace) {   /* paid once, on the place held at the crossing; a rival finishing later has a worse time, so this place does not move */
         paidThisRace = true; lastPaidPlace = place; lastPrize = prizeFor(place, level);
-        balance += lastPrize; level += 1;
+        balance += lastPrize; level += 1; careerSave();   // L9b: a prize is a career change
       }
     }
   } else if (raceState === 'crash') {
@@ -2686,6 +2725,7 @@ function down(x, y, id){
   if (!AC) setTimeout(audioStart, 0); else audioWake();
   if (raceState === 'finish' || raceState === 'wreck') {
     if (buyRect && x >= buyRect.x && x <= buyRect.x + buyRect.w && y >= buyRect.y && y <= buyRect.y + buyRect.h) { doBuy(); return; }
+    if (resetRect && x >= resetRect.x && x <= resetRect.x + resetRect.w && y >= resetRect.y && y <= resetRect.y + resetRect.h) { careerReset(); return; }
     restartRace();
   }
   if (raceState === 'ready') { raceState = 'countdown'; countdown = 0.9; }   // the first touch starts it
@@ -2820,6 +2860,10 @@ window.__rr96 = {
                               offer: o ? o.name : null, price: o ? o.price : null, afford: o ? o.afford : false,
                               bought: lastBought, levelMul: +levelMul(level).toFixed(4) }; },
   setLevel: function(n){ level = Math.max(0, n | 0); resetFoes(); return level; },
+  stored: function(){ try { return localStorage.getItem(CAREER_KEY); } catch (e) { return 'storage unavailable'; } },
+  resetCareer: function(){ careerReset(); return { level: level, balance: balance, bike: bike.name }; },
+  setCareer: function(lv, bal, bk){ if (lv != null) level = Math.max(0, lv | 0); if (bal != null) balance = Math.max(0, bal | 0);
+                                   if (bk) setBike(bk, false); careerSave(); resetFoes(); return { level: level, balance: balance, bike: bike.name }; },
   money: function(){ return { level: level, balance: balance, prize: lastPrize, place: lastPaidPlace,
                               paid: paidThisRace, wreck: !!finishWreck, table: PRIZE.slice() }; },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
@@ -2922,6 +2966,7 @@ if (q.has('miles')) finishMiles = parseFloat(q.get('miles')) || finishMiles;
 
 if (q.get('hit') === '1') setTimeout(function(){ attack('punch'); }, 700);
 
+careerLoad();   // L9b: read the saved career before the first field is built
 resetFoes();
 if (q.get('rival') === '1') {          // a rival alongside, for checking the attack
   var rf = spawnFoe({}, true, 'rival'); rf.dist = travelled + SEG * 0.55;
