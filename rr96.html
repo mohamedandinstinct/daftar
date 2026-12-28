@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0235', bytes: 425774 };
+var RR96_BUILD = { id: 'rr96-20261228T0248', bytes: 426361 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1613,13 +1613,28 @@ function drawStick(){
   ctx.beginPath(); ctx.arc(stickX, stickY, rr, 0, 6.2832);
   ctx.fillStyle = 'rgba(10,10,14,0.26)'; ctx.fill();
   ctx.strokeStyle = 'rgba(232,226,208,0.42)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = 'rgba(232,226,208,0.55)';
-  ctx.font = 'bold 11px ui-monospace,Menlo,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('GAS',   stickX, stickY - rr * 0.66);
-  ctx.fillText('BRAKE', stickX, stickY + rr * 0.66);
   ctx.beginPath(); ctx.arc(stickX + stickDX * rr * 0.72, stickY + stickDY * rr * 0.72, 15, 0, 6.2832);
   ctx.fillStyle = throttle ? 'rgba(214,176,74,0.92)' : (brake ? 'rgba(207,42,28,0.92)' : 'rgba(232,226,208,0.85)');
   ctx.fill();
+  ctx.restore();
+}
+
+/* P11: the stick's own labels are drawn AFTER the health bars. The ruling is that an instrument
+   sits above a control, but its label still has to read over it, so the type is white with a
+   dark outline, the HUD style the spec gives at 3.6. */
+function drawStickLabels(){
+  if (!stickOn) return;
+  var rr = 46;
+  ctx.save();
+  ctx.font = 'bold 11px ui-monospace,Menlo,monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(6,6,10,0.95)';
+  var lab = [['GAS', stickX, stickY - rr * 0.66], ['BRAKE', stickX, stickY + rr * 0.66]];
+  for (var li = 0; li < lab.length; li++) {
+    ctx.strokeText(lab[li][0], lab[li][1], lab[li][2]);
+    ctx.fillStyle = '#f4f1e6';
+    ctx.fillText(lab[li][0], lab[li][1], lab[li][2]);
+  }
   ctx.restore();
 }
 
@@ -2250,6 +2265,7 @@ function frame(now){
   drawAttack();
   drawPad(); drawStick();
   drawBars();
+  drawStickLabels();
   frameNo++;
   drawOverlay();
   if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
