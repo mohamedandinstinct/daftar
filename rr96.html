@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0405', bytes: 430537 };
+var RR96_BUILD = { id: 'rr96-20261228T0425', bytes: 431891 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1371,11 +1371,29 @@ function drawBars(){
   function healthBar(cx, wf, fTop, fBot, nm, hp, down, flash){
     var sw = W * wf, sx0 = W * cx - sw / 2;
     var sy = H - H * fBot, sh = H * (fBot - fTop);
-    ctx.fillStyle = '#141419'; ctx.fillRect(sx0, sy, sw, sh);
-    var hh = sh * Math.max(0, Math.min(1, hp));
-    var hg = ctx.createLinearGradient(0, sy + sh, 0, sy);
-    hg.addColorStop(0, '#c02a1e'); hg.addColorStop(0.45, '#d8c53a'); hg.addColorStop(1, '#3fa63a');
-    ctx.fillStyle = hg; ctx.fillRect(sx0, sy + sh - hh, sw, hh);
+    /* H1 - the bar counts, it does not shout. Five segments of constant colour, filled from
+       health: a filled segment is the dash's cream (191,156,129), an empty one its blue-grey
+       (64,64,96) - the panel drawn in its own palette, not a warning ramp. No gradient, no hue
+       change with the level, no red at any level. The five lie side by side in both bars and
+       fill from the left edge, whatever the rect's shape: the reference's two bars are the same
+       arrangement, the empty segments on the right. The rect itself is unchanged. */
+    var FILL = 'rgb(191,156,129)', EMPTY = 'rgb(64,64,96)';
+    var hpv = Math.max(0, Math.min(1, hp));
+    var nf = Math.ceil(hpv * 5 - 1e-9);        // the 1e-9 keeps 0.6*5 at 3 and not 4
+    if (hpv > 0 && nf < 1) nf = 1;             // a rider who is alive always shows one
+    if (nf > 5) nf = 5;
+    /* the fills are snapped to whole device pixels: the rects sit on fractional coordinates, and
+       a fractional edge between cream and blue-grey anti-aliases into a third colour, which the
+       brief's "no other colour anywhere in the bar" rules out. The rect's nominal position and
+       size are unchanged; only the rasterisation is snapped. */
+    var ix = Math.round(sx0), iy = Math.round(sy), iw = Math.round(sx0 + sw) - ix, ih = Math.round(sy + sh) - iy;
+    ctx.fillStyle = EMPTY; ctx.fillRect(ix, iy, iw, ih);
+    var period = iw / 5, segLen = period * (2 / 3);   // five side by side, filling from the left
+    ctx.fillStyle = FILL;
+    for (var i = 0; i < nf; i++) {
+      var bx0 = Math.round(ix + i * period), bx1 = Math.round(ix + i * period + segLen);
+      ctx.fillRect(bx0, iy, bx1 - bx0, ih);
+    }
     if (flash > 0) {
       ctx.strokeStyle = 'rgba(255,120,90,' + (0.9 * Math.min(1, flash / 0.30)).toFixed(2) + ')';
       ctx.lineWidth = 3; ctx.strokeRect(sx0 - 2, sy - 2, sw + 4, sh + 4);
