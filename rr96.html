@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1425', bytes: 465800 };
+var RR96_BUILD = { id: 'rr96-20261228T1436', bytes: 466526 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2212,7 +2212,15 @@ function leaderGapEx(){
      Before any rival is home the distance/speed chain is the right estimate and stays; once he
      has finished his own cum is a real time gap and stays. One branch, no new state. */
   if (rows.length && rows[0].fin && !rows[0].me && raceState !== 'finish' && raceState !== 'wreck') {
-    var gl = raceTime - rows[0].t;
+    /* L10e - THE CHIP MUST NOT COLLAPSE WHEN THE LEADER CROSSES. This returned raceTime minus the
+       winner's finish time, which is zero at the instant he crosses: a player a mile from the line
+       watched a thirty-five second gap vanish and grow back, because that number is "how long ago
+       the winner crossed", not "how far behind him you are". Project his OWN finish at his own
+       pace and subtract the leader's: at the crossing it reads exactly the time he needs for the
+       distance left, and it holds while he matches the leader's pace and rises when he does not. */
+    var lineE = finishMiles * UNITS_PER_MILE;
+    var remainE = (lineE - travelled) / Math.max(0.25 * SEG, speed * SEG);
+    var gl = (raceTime - rows[0].t) + remainE;
     return { v: gl > 0 ? gl : 0, unit: 's' };
   }
   /* L10b - THE FIRST NUMBER AFTER THE FLAG IS A DISTANCE, NOT A TIME. The chain below divides the
