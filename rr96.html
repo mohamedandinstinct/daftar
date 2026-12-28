@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1133', bytes: 451181 };
+var RR96_BUILD = { id: 'rr96-20261228T1155', bytes: 452387 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1798,6 +1798,17 @@ var GRID_NAMES  = ['KAT', 'VIPER', 'BONGO', 'REX', 'DUKE', 'NATASHA', 'TANK', 'V
    closes on the leader instead of losing him. */
 var GRID_STATION = [0.9, 1.3, 1.8, 0.25, 0.25, 2.6, 3.4, 4.3, 5.4, 6.2, 11, 6.5];
 var GRID_TOPFRAC = [0.78, 0.84, 0.72, 0.76, 0.88, 0.80, 0.86, 0.90, 0.93, 0.94, 1.060, 1.020];
+/* OURS - THE FIELD'S OWN TOPS. The source gives every AI spec record its own nMinSpeed and
+   nMaxSpeed (and anMinSpeedByLevel[5] / anMaxSpeedByLevel[5] on top), so rivals riding their
+   own machines is the reference's own model, not an improvement on it. The absolute numbers
+   live in Data/BikeSpec on the CD we do not have, so the reference top here is OURS: it is the
+   STARTING bike's top (rat, 190 km/h) through the same speedFromMph() the player's bike uses,
+   which makes the default race a no-op by construction - on a plain load RIVAL_REF_TOP is
+   exactly bike.vmax - and leaves the field fixed when the player changes bike.
+   NOTE it must be derived HERE and not up in the bike section: speedFromMph() reads
+   UNITS_PER_MILE, which is declared at line 380, and a top derived above it comes out NaN and
+   silently takes speedFromMph()'s 4.7 fallback - a plausible number, not an error. */
+var RIVAL_REF_TOP = speedFromMph(BIKE_CLASSES.rat.topKmh / KMH_PER_MPH);
 /* The wind-up, in seconds off the green, and the fraction of his own top a rider holds at
    while it runs. Only the two quick men have one: GRIT 22 s, ACE 18 s. It is what buys the
    player a lead to ride in - without it they are gone from the light. */
@@ -2035,7 +2046,7 @@ function boardRowsNow(){
     if (f.kind !== 'rival') continue;
     rows.push({ name: f.name, dist: Math.min(f.dist, line), me: false,
                 fin: !!f.finished, t: f.finishTime == null ? null : f.finishTime,
-                spd: Math.max(1, (f.vnow == null ? SPEED_MAX * 0.9 : f.vnow) * SEG) });
+                spd: Math.max(1, (f.vnow == null ? (f.vmax || RIVAL_REF_TOP) * 0.9 : f.vnow) * SEG) });   // L8a: the divisor follows the rival's own top
   }
   rows.push({ name: 'YOU', dist: Math.min(travelled, line), me: true,
               fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime,
@@ -2184,8 +2195,9 @@ function resetFoes(){
   // Twelve racers and four lots of traffic that keeps coming. The field is a spread of
   // individuals, not one pace: the source gives every opponent its own nMinSpeed and
   // nMaxSpeed in its spec record (S11 RacerSpec), so each rival's top here is his own
-  // fraction of the player's top - the two at the back of the grid are quicker than the
-  // player, the leaders up the road are not, and the rest fill the gap between.
+  // fraction of the FIELD's reference top (L8a - it used to be a fraction of the player's top,
+  // which made every rival faster whenever he bought a faster bike) - the two at the back of the
+  // grid are quicker than the rat, the leaders up the road are not, and the rest fill the gap.
   // Two at the player's shoulder and the rest strung up the road, so the road ahead stays
   // open. The opening grid only: after the flag every rival rides his own pace and his own
   // line, so he can be passed and can get away - the field is not tethered to the player.
@@ -2203,7 +2215,7 @@ function resetFoes(){
     }
     f.lat = f.laneBias;
     f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
-    f.vmax = SPEED_MAX * f.topFrac;          // his own top, not the player's
+    f.vmax = RIVAL_REF_TOP * f.topFrac;      // L8a: his own top, off the field's reference - no longer the player's
     f.acc = f.vmax / RIVAL_TOP_TIME;         // and he reaches it at his own rate
     f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
     f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
