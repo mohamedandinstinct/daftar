@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1234', bytes: 458973 };
+var RR96_BUILD = { id: 'rr96-20261228T1249', bytes: 458882 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1547,7 +1547,7 @@ function drawOverlay(){
     ctx.font = 'bold ' + Math.round(H * 0.075) + 'px ui-monospace,Menlo,monospace';
     ctx.fillText(wrecked ? 'WRECKED' : 'FINISH', W / 2, H * 0.175);
     ctx.fillStyle = '#cfc7b2'; ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + finishPlace + '/' + placeTotal + '    HITS ' + hits, W / 2, H * 0.245);
+    ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + finishPlace + '/' + placeTotal + '    LEVEL ' + level + '    HITS ' + hits, W / 2, H * 0.245);   // L9d: the career on the line a player reads first
     var fsz = Math.round(H * 0.036), lh = H * 0.042, top = H * 0.305;
     var splitK = -1;
     for (var sk = 1; sk < finishBoard.length; sk++) { if (!finishBoard[sk].fin) { splitK = sk; break; } }
@@ -1575,24 +1575,24 @@ function drawOverlay(){
     if (wrecked) {
       ctx.fillStyle = '#e0563c';
       ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-      ctx.fillText('NO PRIZE - DID NOT FINISH', W / 2, H * 0.660);
+      ctx.fillText('NO PRIZE - DID NOT FINISH', W / 2, H * 0.605);
       ctx.fillStyle = '#cfc7b2';
       ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-      ctx.fillText('BALANCE ' + balance, W / 2, H * 0.710);
+      ctx.fillText('BALANCE ' + balance, W / 2, H * 0.658);
     } else {
       ctx.fillStyle = '#f0c040';
       ctx.font = 'bold ' + Math.round(H * 0.045) + 'px ui-monospace,Menlo,monospace';
-      ctx.fillText('PRIZE +' + lastPrize, W / 2, H * 0.660);
+      ctx.fillText('PRIZE +' + lastPrize, W / 2, H * 0.605);
       ctx.fillStyle = '#cfc7b2';
       ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-      ctx.fillText('BALANCE ' + balance, W / 2, H * 0.710);
+      ctx.fillText('BALANCE ' + balance, W / 2, H * 0.658);
     }
     /* the smallest true way to spend the money: the next class up, its price, and whether the
        balance covers it. Nothing else is for sale. */
     var bo = buyOffer();
     buyRect = null;
     if (bo) {
-      var bw = W * 0.40, bh = H * 0.060, bx = W / 2 - bw / 2, by = H * 0.730;
+      var bw = W * 0.40, bh = H * 0.060, bx = W / 2 - bw / 2, by = H * 0.685;
       buyRect = { x: bx, y: by, w: bw, h: bh };
       ctx.strokeStyle = bo.afford ? '#f0c040' : '#5a564e'; ctx.lineWidth = Math.max(1, W * 0.0025);
       ctx.strokeRect(bx, by, bw, bh);
@@ -1602,10 +1602,7 @@ function drawOverlay(){
     }
     /* L9b - the career was invisible on the screen that pays it: the level now sits beside the
        prize and the balance, and the prompt names the level the next race will be. */
-    ctx.fillStyle = '#cfc7b2';
-    ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('LEVEL ' + level, W / 2, H * 0.690);
-    resetRect = { x: W * 0.045, y: H * 0.715, w: W * 0.15, h: H * 0.060 };
+    resetRect = { x: W * 0.030, y: H * 0.685, w: W * 0.140, h: H * 0.060 };
     ctx.strokeStyle = '#5a564e'; ctx.lineWidth = Math.max(1, W * 0.002);
     ctx.strokeRect(resetRect.x, resetRect.y, resetRect.w, resetRect.h);
     ctx.fillStyle = '#8a857a';
@@ -1613,7 +1610,7 @@ function drawOverlay(){
     ctx.fillText('RESET', resetRect.x + resetRect.w / 2, resetRect.y + resetRect.h * 0.66);
     ctx.fillStyle = '#9a958a';
     ctx.font = 'bold ' + Math.round(H * 0.038) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('tap to race again  -  level ' + level, W / 2, H * 0.815);
+    ctx.fillText('tap to race again  -  level ' + level, W / 2, H * 0.775);
   }
   if (contactT > 0) {
     var cg = riderGeom(), ck = Math.max(0, contactT / 0.26);
