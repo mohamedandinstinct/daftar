@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0955', bytes: 443960 };
+var RR96_BUILD = { id: 'rr96-20261228T1010', bytes: 445896 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -316,12 +316,39 @@ var SHOVE_UNITS = 600;
    the shove still carries him further out, to the wall clamp. Riding out there is still a choice
    and being hit out there is still worse. */
 var SHOVE_LAND = ROADW / 2 * 0.87;      // 652.5: the outer edge of the rough verge
-function shoveLand(dir){
+/* L6b - A SHOVE HAS A DURATION. shoveLand() added all 600 units inside one fixed step, so the
+   bike's screen position jumped about 33 px sideways between two drawn frames and the camera then
+   slid the picture back: the player saw the world cut sideways, not a blow land. The same 600
+   units, with the same landing bound, are now carried across a ramp of about a quarter second, so
+   the bike is watched going sideways. No single step may carry more than an eighth of the shove
+   (75 units); the bound is applied to where he ENDS UP, not to each step; and the player's own
+   steering keeps working through it, because a shove is something he fights, not a cutscene.
+   The ramp's length is OURS: the reference's own knock duration has never been measured, so this
+   is chosen to be watchable at 60 Hz - about 13 steps of 45 units, under 3 px of bike per frame. */
+var SHOVE_TIME = 0.24;                 // seconds for the ramp, when the frame rate allows it
+var SHOVE_STEP_MAX = SHOVE_UNITS / 8;  // 75 units: no step may carry more than an eighth
+var shove = null;                      // {left, rate, wasOut} while a ramp is running
+function startShove(dir){
+  var wall = ROADW / 2 - 25;           // the clamp the wall itself applies
   var wasOut = Math.abs(riderLat) > SHOVE_LAND;
-  riderLat += dir * SHOVE_UNITS;
-  if (!wasOut) {
-    if (riderLat >  SHOVE_LAND) riderLat =  SHOVE_LAND;
-    if (riderLat < -SHOVE_LAND) riderLat = -SHOVE_LAND;
+  var target = riderLat + dir * SHOVE_UNITS;
+  target = Math.max(-wall, Math.min(wall, target));
+  if (!wasOut) target = Math.max(-SHOVE_LAND, Math.min(SHOVE_LAND, target));
+  var d = target - riderLat;
+  if (Math.abs(d) < 0.5) return;
+  shove = { left: d, rate: Math.abs(d) / SHOVE_TIME, wasOut: wasOut };
+}
+function stepShove(dt){
+  if (!shove) return;
+  var step = shove.rate * dt;
+  if (step > SHOVE_STEP_MAX) step = SHOVE_STEP_MAX;      // a slow frame may not jump it
+  if (step > Math.abs(shove.left)) step = Math.abs(shove.left);
+  var s = shove.left > 0 ? step : -step;
+  riderLat += s;
+  shove.left -= s;
+  if (Math.abs(shove.left) < 0.5) {
+    if (!shove.wasOut) riderLat = Math.max(-SHOVE_LAND, Math.min(SHOVE_LAND, riderLat));
+    shove = null;
   }
 }
 function zoneAt(lat){
@@ -2208,14 +2235,14 @@ function updateFoes(dt){
           }
         }
         // PC1b - the shove is an event; PC1c - it rides the same rising edge as the brush
-        if (f.armed !== false && !wasOver) { f.armed = false; shoveLand(dl > 0 ? -1 : 1); }
+        if (f.armed !== false && !wasOver) { f.armed = false; startShove(dl > 0 ? -1 : 1); }
       } else {
         // PC1b - one displacement per contact, not 312 units a second every frame. Sized
         // from the road's centre to land on the rough verge and no further: 600 units
         // clears the road (450) and the painted edge (555) and stops short of the outer
         // strip (652.5). A rider who does nothing is still shoved out and still takes damage.
         // PC1c - it fires once per new overlap, on the same edge as the brush.
-        if (f.armed !== false && !wasOver) shoveLand(dl > 0 ? -1 : 1);
+        if (f.armed !== false && !wasOver) startShove(dl > 0 ? -1 : 1);
         // A brush is an event, not a drain per frame. The old per-frame `speed *= 0.985`
         // took 60% of the bike's speed in one second of contact, so a rider who was
         // faster than the field could not ride through it: he was pinned inside the pack
@@ -2303,6 +2330,7 @@ function step(dt){
   // the rider slides across the road; steering bites harder with speed
   var rate = LAT_RATE * (0.35 + 0.65 * speed / SPEED_MAX) * (1 + SURF[surfZone].slide);
   riderLat += (steer * rate + latRebound) * dt;   // W1: plus the bounce the wall gave back
+  stepShove(dt);                                  // L6b: the shove's ramp, added on top of the stick
   latRebound *= Math.max(0, 1 - 8 * dt);          // it dies away in about an eighth of a second
   steerLean = steer;                       // W2: the state the balance path will read this tick
   var lim = ROADW / 2 - 25;
@@ -2582,7 +2610,7 @@ window.addEventListener('keyup', function(e){
 });
 
 function restartRace(){
-  travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0;
+  travelled = 0; camPos = 120; speed = 0; riderLat = 0; camLateral = 0; lean = 0; shove = null;
   raceTime = 0; damage = 0; hits = 0; place = 1; finishPlace = 1; finishGap = 0; countdown = 0.9; raceState = 'ready';
   crashTimer = 0; crashLen = 0; crashPose = ''; hurtT = 0; finishWreck = false;
   impT = 0; leanWobT = 0; leanWob = 0; contactT = 0; barFlash = 0; contactLog = [];
