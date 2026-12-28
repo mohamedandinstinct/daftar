@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1114', bytes: 450250 };
+var RR96_BUILD = { id: 'rr96-20261228T1133', bytes: 451181 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2100,7 +2100,20 @@ function buildBoard(){ finishBoard = boardRowsNow(); }
    and at the flag it is exactly his race time minus the winner's. A rider who leads has no row
    above him and reads LEADER. */
 function leaderGap(){
-  var rows = boardRowsNow(), last = 0;
+  var rows = boardRowsNow();
+  /* L7b - THE CHIP MUST NOT MEASURE TO THE FLAG. While the player is still riding and at least
+     one rival is home, the riders above him in the chain are PARKED ON THE LINE (RF1/L6a pins a
+     finished rival's distance at the line), so his own segment took the distance branch and
+     divided distance-to-flag by a stopped rider's speed: 43.7 s on the chip against a true 91.1.
+     His gap to the leader while he rides behind finishers is his own elapsed time minus the
+     winner's finish time, which is the same number the board prints for his row at the line.
+     Before any rival is home the distance/speed chain is the right estimate and stays; once he
+     has finished his own cum is a real time gap and stays. One branch, no new state. */
+  if (rows.length && rows[0].fin && !rows[0].me && raceState !== 'finish' && raceState !== 'wreck') {
+    var gl = raceTime - rows[0].t;
+    return gl > 0 ? gl : 0;
+  }
+  var last = 0;
   for (var k = 0; k < rows.length; k++) {
     if (rows[k].gap != null) last = rows[k].gap;
     if (rows[k].me) return rows[k].gap == null ? last : rows[k].gap;   // L6c: null below an out row
