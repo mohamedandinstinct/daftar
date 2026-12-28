@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1555', bytes: 467893 };
+var RR96_BUILD = { id: 'rr96-20261228T1635', bytes: 468837 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2211,7 +2211,12 @@ function leaderGapEx(){
      the floor (half a mile left at 165.6 units/s read 258 s; at a mile and a half, 775 s). */
   var lineE = finishMiles * UNITS_PER_MILE;
   if (travelled / Math.max(1, raceTime) > bestPaceE) bestPaceE = travelled / Math.max(1, raceTime);
-  var myBasisE = Math.max(bestPaceE, speed);
+  /* L10h - THE SECOND TERM WAS IN THE WRONG UNIT AND NEVER APPLIED. bestPaceE is world units per
+     second (travelled / raceTime) and speed is seg/s, so Math.max always returned the average and
+     a rider at 108 mph was still projected at his standing-start average of 55: the first seconds
+     figure came out at 103.6 s where his current pace gives 20.7 s. speed * SEG puts both terms in
+     the same unit, so his own pace wins whenever he is riding faster than his average. */
+  var myBasisE = Math.max(bestPaceE, speed * SEG);
   /* L7b - THE CHIP MUST NOT MEASURE TO THE FLAG. While the player is still riding and at least
      one rival is home, the riders above him in the chain are PARKED ON THE LINE (RF1/L6a pins a
      finished rival's distance at the line), so his own segment took the distance branch and
@@ -2248,8 +2253,13 @@ function leaderGapEx(){
      climbing when the flip landed. Seconds begin when he has stopped accelerating - at 0.9 of
      his own top, which removes the ramp by construction rather than by a constant - and the
      player's own 20 mph is the second gate, so neither condition alone can flip it. */
+  /* L10g - DO NOT FLIP WHILE HE IS STILL BUILDING HIS PACE. The flip landed at 212 s and 227 s
+     because the projection divided by a pace he had only just started to build: a true number
+     with a lying shape, ten seconds after the flag. The time now appears only once BOTH of them
+     have settled - the leader at 0.9 of his own top, and the player at 0.9 of his bike's. */
   if (chipMode === 'm' && raceState === 'race' && idx >= 0 && rows[idx].spd >= 475.6 &&
-      rows[0].vmaxS && rows[0].spd >= 0.9 * rows[0].vmaxS) chipMode = 's';
+      rows[0].vmaxS && rows[0].spd >= 0.9 * rows[0].vmaxS &&
+      bike && bike.vmax && rows[idx].spd >= 0.9 * bike.vmax * SEG) chipMode = 's';
   if (chipMode === 'm') {
     var m = Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34);
     return { v: m > 0 ? m : 0, unit: 'm' };
