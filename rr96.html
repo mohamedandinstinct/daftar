@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0112', bytes: 465103 };
+var RR96_BUILD = { id: 'rr96-20261229T0122', bytes: 465468 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -574,45 +574,36 @@ function drawWorld(){
       ctx.drawImage(TEX, 0, row, 256, 1, cxr - xpav, y, xpav * 2, 1);
       ctx.fillStyle = 'rgba(150,125,105,0.32)';
       ctx.fillRect(cxr - xpav, y, xpav * 2, 1);
-      if (xedge - xpav >= 0.4) {
-        var bw = xedge - xpav;
-        var wear = ((row * 37) & 63) / 63;      // the paint is worn, not a flat slab
-        ctx.drawImage(TEX, 0, row, 256, 1, cxr - xedge, y, bw, 1);
-        ctx.drawImage(TEX, 0, row, 256, 1, cxr + xpav, y, bw, 1);
-        ctx.fillStyle = 'rgba(226,219,197,' + (0.70 + wear * 0.16).toFixed(3) + ')';
-        ctx.fillRect(cxr - xedge, y, bw, 1);
-        ctx.fillRect(cxr + xpav, y, bw, 1);
+      /* G2 - TWO LANES. Outside the edge line the shoulder is dirt, not a band of
+         worn paint: the white line marks the edge of the drive, and the dirt is where
+         a bike that runs wide ends up. zoneAt's fractions are untouched - the edge
+         zone (0.74) and the rough (0.87) still cost exactly what they cost. */
+      if (xrough - xpav >= 0.4) {
+        var shw = xrough - xpav;
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr - xrough, y, shw, 1);
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr + xpav, y, shw, 1);
+        ctx.fillStyle = 'rgba(126,104,78,0.34)';
+        ctx.fillRect(cxr - xrough, y, shw, 1);
+        ctx.fillRect(cxr + xpav, y, shw, 1);
         var seam = Math.max(0.9, 3.5 * ppu);
-        ctx.fillStyle = 'rgba(74,68,60,0.42)';
+        ctx.fillStyle = 'rgba(58,50,40,0.40)';
         ctx.fillRect(cxr - xpav - seam, y, seam, 1);
         ctx.fillRect(cxr + xpav, y, seam, 1);
-      }
-      if (xrough - xedge >= 0.5) {
-        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr - xrough, y, xrough - xedge, 1);
-        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr + xedge, y, xrough - xedge, 1);
       }
       if (hs2 - xrough >= 0.5) {
         var grow = (row + 128) & 255;
         ctx.drawImage(GRASST, 0, grow, 256, 1, cxr - hs2, y, hs2 - xrough, 1);
         ctx.drawImage(GRASST, 0, grow, 256, 1, cxr + xrough, y, hs2 - xrough, 1);
       }
-      // markings: outer edge lines, dashed lane lines, double yellow centre
+      /* G2 - the paint is a two-lane road's: one white edge line at each shoulder
+         (0.300 / 0.700 of the span, which is where the tarmac ends) and the double
+         yellow down the middle. The dashed lane lines at 0.25 / 0.75 and the four
+         tyre-wear strips went with the two lanes they belonged to. */
       var span = xr - xl;
-      var wEdge = Math.max(2.0, 16 * ppu), wLane = Math.max(2.4, 20 * ppu), wYel = Math.max(1.8, 12 * ppu);
+      var wEdge = Math.max(2.0, 16 * ppu), wYel = Math.max(1.8, 12 * ppu);
       ctx.fillStyle = '#f2efe4';
-      ctx.fillRect(xl + span * 0.130 - wEdge/2, y, wEdge, 1);
-      ctx.fillRect(xl + span * 0.870 - wEdge/2, y, wEdge, 1);
-      var dashOn = (d % 900) < 470;
-      if (dashOn) {
-        ctx.fillRect(xl + span * 0.25 - wLane/2, y, wLane, 1);
-        ctx.fillRect(xl + span * 0.75 - wLane/2, y, wLane, 1);
-      }
-      // tyre wear: two darker strips down each lane
-      ctx.fillStyle = 'rgba(28,24,32,0.20)';
-      ctx.fillRect(xl + span * 0.16, y, span * 0.035, 1);
-      ctx.fillRect(xl + span * 0.31, y, span * 0.035, 1);
-      ctx.fillRect(xl + span * 0.66, y, span * 0.035, 1);
-      ctx.fillRect(xl + span * 0.81, y, span * 0.035, 1);
+      ctx.fillRect(xl + span * 0.300 - wEdge/2, y, wEdge, 1);
+      ctx.fillRect(xl + span * 0.700 - wEdge/2, y, wEdge, 1);
       // the far road sinks into shadow the way the video's does
       var fade = Math.min(0.66, Math.max(0, (z - 600) / 4200));
       if (fade > 0.01) { ctx.fillStyle = 'rgba(10,16,26,' + fade + ')'; ctx.fillRect(xl, y, xr - xl, 1); }
@@ -629,8 +620,14 @@ function drawWorld(){
         var py = s.syN;
         var ph = 460 * s.sn, pw = Math.max(1, 26 * s.sn);
         if (px < -400 || px > W + 400 || ph < 1) continue;
-        ctx.fillStyle = '#2b2b2e'; ctx.fillRect(px - pw/2, py - ph, pw, ph);
-        ctx.fillStyle = '#d8d8d0'; ctx.fillRect(px - pw/2, py - ph, pw, Math.max(1, ph * 0.12));
+        /* G2 - a country telegraph pole, not a street lamp: no pale cap, a crossarm
+           near the top and a wire stub. Same rhythm, same on-screen size. */
+        ctx.fillStyle = '#4a3d2c'; ctx.fillRect(px - pw/2, py - ph, pw, ph);
+        var armW = pw * 4.6, armY = py - ph * 0.86, armH = Math.max(1, ph * 0.035);
+        ctx.fillStyle = '#4a3d2c'; ctx.fillRect(px - armW/2, armY, armW, armH);
+        ctx.fillStyle = '#3a2f22';
+        ctx.fillRect(px - armW * 0.42, armY - armH * 1.2, Math.max(1, armW * 0.10), armH * 1.6);
+        ctx.fillRect(px + armW * 0.32, armY - armH * 1.2, Math.max(1, armW * 0.10), armH * 1.6);
       }
     }
   }
@@ -2248,9 +2245,10 @@ function foeDepth(f){ return (f.dist + (f.exit || 0) - travelled) / SEG + EYE; }
 function boardLead(){ var cap = finishMiles * UNITS_PER_MILE, l = Math.min(travelled, cap);
   for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'rival' && foes[i].dist > l) l = Math.min(foes[i].dist, cap); return l; }
 
-/* traffic keeps to lane centres, not to the kerb: four lanes across the road,
-   with a little jitter so two cars are never in the same groove */
-var LANES = [-0.36, -0.12, 0.12, 0.36];
+/* traffic keeps to lane centres, not to the kerb: two grooves now, one each side of
+   the double yellow, so a car sits inside the paint instead of straddling it, with a
+   little jitter so two cars are never exactly in the same place */
+var LANES = [-0.12, 0.12];
 function laneLat(near){
   var set = near ? LANES.slice(0, 2) : LANES;
   var L = set[Math.floor(Math.random() * set.length)];
@@ -2316,10 +2314,10 @@ function resetFoes(){
     f.speed = 1;
     f.shoulder = (i === 3 || i === 4) ? (i === 3 ? 1 : -1) : 0;   // the pair that rides at your shoulder
     f.name = GRID_NAMES[i % GRID_NAMES.length];
-    if (f.shoulder) f.laneBias = f.shoulder * 265 * RWK;
+    if (f.shoulder) f.laneBias = f.shoulder * 0.12 * ROADW;   // G2: one alongside in each painted lane, not out on the dirt
     else {
       f.laneBias = laneLat(false) * 0.8;
-      if (Math.abs(f.laneBias) < 190 * RWK) f.laneBias = (i % 2 ? -1 : 1) * (190 + 90 * ((i * 37) % 3)) * RWK;
+      if (Math.abs(f.laneBias) < 0.09 * ROADW) f.laneBias = (i % 2 ? -1 : 1) * (0.09 + 0.025 * ((i * 37) % 3)) * ROADW;   // G2: the grid sits inside the paint
     }
     f.lat = f.laneBias;
     f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
