@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1358', bytes: 462687 };
+var RR96_BUILD = { id: 'rr96-20261228T1419', bytes: 465089 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -283,6 +283,11 @@ var steerLean = 0;       // W2: the steer-lean state the balance path reads. The
                          // feeds the over-lean run.
 var wallPrev = false;    // W2: was the half-width outside the edge on the previous tick
 var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = false;
+/* L10c - ONE UNIT CHANGE PER RACE. The chip opens in metres, because a gap that is only a
+   distance cannot be wrong, and switches to seconds the first time the PLAYER is actually
+   riding (20 mph), which is the moment a time becomes something he can use. Latched for the
+   race and reset in restartRace(): no flicker, and a man on the ground reads a distance. */
+var chipMode = 'm';
 /* The stick is an axis, not a switch. STICK_R is the radius the stick is DRAWN at, and it is also the
    distance that counts as full deflection, so what the player sees and what the code reads are the same
    number. Before this the divisor was 70 against a ring drawn at 46, which put the top of the visible
@@ -2217,16 +2222,29 @@ function leaderGapEx(){
      already trusts for a rider still on the road. */
   var idx = -1;
   for (var q = 0; q < rows.length; q++) if (rows[q].me) { idx = q; break; }
-  if (idx > 0 && rows[idx - 1].spd < 0.25 * SEG) {
+  /* L10c - THE SWITCH IS THE PLAYER'S, ONCE, AT 20 MPH. row spd is already world units/second
+     (speed * SEG), so 20 mph is 475.6 of them; no SEG is applied again here. Gated on raceState
+     because the boot frame carries a speed before the race initialises (2.0 seg/s, 56 mph) and
+     flipped the mode on the start line. */
+  if (chipMode === 'm' && raceState === 'race' && idx >= 0 && rows[idx].spd >= 475.6) chipMode = 's';
+  if (chipMode === 'm') {
     var m = Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34);
     return { v: m > 0 ? m : 0, unit: 'm' };
   }
-  var last = 0;
-  for (var k = 0; k < rows.length; k++) {
-    if (rows[k].gap != null) last = rows[k].gap;
-    if (rows[k].me) return { v: (rows[k].gap == null ? last : rows[k].gap), unit: 's' };   // L6c: null below an out row
-  }
-  return { v: -1, unit: 's' };
+  /* L10c - AT THE LINE THE CHIP IS HIS OWN BOARD ROW. The division below measures to a leader
+     who is already parked on the line, so it reads zero the instant he finishes; the board prints
+     his own gap for that row, and the veto asks the two to agree. */
+  for (var kk = 0; kk < rows.length; kk++) if (rows[kk].me && rows[kk].fin && rows[kk].gap != null) return { v: rows[kk].gap, unit: 's' };
+  /* L10c - THE LABEL NAMES THE DIVISOR. Time behind the leader is the distance to the leader
+     divided by the LEADER'S own speed: one division, no chain. The old chain summed twelve
+     segments, each divided by the rider above him while that rider's speed was still ramping
+     off the grid, so a fixed distance over a rising divisor collapsed from 30.2 s to 4.2 s
+     while he was losing ground - a number falling in the direction that says he is catching
+     the man who is leaving him. The floor is the same 0.25 seg/s knee the metres branch uses
+     (165.6 units/s = 6.96 mph), so a stopped leader cannot blow the quotient up; distance in
+     world units over spd in units/second is already seconds. */
+  var v = (boardLead() - travelled) / Math.max(0.25 * SEG, rows[0].spd);
+  return { v: v > 0 ? v : 0, unit: 's' };
 }
 
 /* L10b - ONE TEXT, ONE UNIT. The screen and the accessor both call this, so the instrument cannot
@@ -2831,6 +2849,7 @@ function restartRace(){
   gear = 0; shiftLog = []; tacho = 1;
   finishBoard = [];
   paidThisRace = false; lastPrize = 0; lastPaidPlace = 0;   /* level and balance carry into the next race */
+  chipMode = 'm';
   resetFoes();
 }
 
@@ -2898,6 +2917,12 @@ window.__rr96 = {
                       depth: +foeDepth(f).toFixed(2), ddSeg: +((f.dist - travelled) / SEG).toFixed(2),
                       drawn: foeDepth(f) <= 34 }; }); },
   chip: function(){ var g = leaderGapEx(); return { gap: (g.unit === 'm' ? Math.round(g.v) : +g.v.toFixed(3)), unit: g.unit, txt: chipText(g) }; },
+  /* L10c instrument: the chip's own inputs, so the trace can show the divisor beside the label. */
+  chipDbg: function(){ var rows = boardRowsNow(); var idx = -1; for (var q = 0; q < rows.length; q++) if (rows[q].me) { idx = q; break; }
+    var g = leaderGapEx();
+    return { mode: chipMode, leadM: Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34),
+             leadSpd: rows[0] ? +rows[0].spd.toFixed(1) : null, mySpd: idx >= 0 ? +rows[idx].spd.toFixed(1) : null,
+             mph: +mph().toFixed(1), v: (g.unit === 'm' ? Math.round(g.v) : +g.v.toFixed(2)), unit: g.unit, txt: chipText(g) }; },
   career: function(){ var o = buyOffer(); return { level: level, balance: balance, bike: bike.name, topKmh: +bike.topKmh.toFixed(1),
                               offer: o ? o.name : null, price: o ? o.price : null, afford: o ? o.afford : false,
                               bought: lastBought, levelMul: +levelMul(level).toFixed(4) }; },
