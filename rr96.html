@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0810', bytes: 442562 };
+var RR96_BUILD = { id: 'rr96-20261228T0955', bytes: 443960 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -2028,7 +2028,9 @@ function leaderGap(){
   return -1;
 }
 
-function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
+/* L6a - the drawn depth adds the distance a finished rider has carried past the line. Cars and
+   riders still on the road have no `exit`, so this is the same number it always was for them. */
+function foeDepth(f){ return (f.dist + (f.exit || 0) - travelled) / SEG + EYE; }
 /* RF1 - the lead is a lead in the RACE, never distance ridden after it: no rival's
    distance can pass the line, so the gap the board reports stops at the flag. */
 function boardLead(){ var cap = finishMiles * UNITS_PER_MILE, l = Math.min(travelled, cap);
@@ -2126,7 +2128,17 @@ function updateFoes(dt){
     if (f.kind === 'rival') {
       /* RF1 - a rival who has crossed the line has finished: he holds the distance he
          crossed at, his place and his time, and nothing about him advances after it. */
-      if (f.finished) continue;
+      if (f.finished) {
+        /* L6a - HE LEAVES THE ROAD. RF1 parks his DISTANCE on the line, which is the board's
+           number and stays exactly where it was put. This is his DRAWN position only: it carries
+           on past the line at the speed he crossed at, so the depth cull in drawFoes takes him
+           out of the picture instead of leaving twelve men standing across the racing surface
+           for the next rider to be drawn through at the moment the race ends. Nothing here
+           touches f.dist, his place or his time, and the contact test below is never reached for
+           him, so a rider past the line cannot become an obstacle on his way out. */
+        f.exit = (f.exit || 0) + (f.exitSpeed || 0) * dt * SEG;
+        continue;
+      }
       // his own pace, a constant of his own and never the player's speed
       if (f.vnow == null) f.vnow = 0;
       if (raceState !== 'countdown') {
@@ -2139,6 +2151,7 @@ function updateFoes(dt){
       if (f.dist >= finishMiles * UNITS_PER_MILE) {          // RF1: he crosses, and stops
         f.dist = finishMiles * UNITS_PER_MILE;
         f.finished = true; f.finishTime = raceTime;
+        f.exitSpeed = f.vnow;          // L6a: the speed he crossed at, for his drawn exit
       }
       // his own line: he drifts in his lane and picks a new one now and then
       f.lineT -= dt;
@@ -2639,6 +2652,10 @@ window.__rr96 = {
   },
   board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
   boardNow: function(){ buildBoard(); return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
+  exits: function(){ return foes.filter(function(f){ return f.kind === 'rival'; }).map(function(f){
+             return { name: f.name, fin: !!f.finished, exit: +((f.exit || 0) / SEG).toFixed(2),
+                      depth: +foeDepth(f).toFixed(2), ddSeg: +((f.dist - travelled) / SEG).toFixed(2),
+                      drawn: foeDepth(f) <= 34 }; }); },
   chip: function(){ var g = leaderGap(); return { gap: +g.toFixed(3), txt: g <= 0.1 ? 'LEADER' : g.toFixed(1) + 's' }; },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3), wreck: !!finishWreck, state: raceState }; },
