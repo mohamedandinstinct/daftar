@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1635', bytes: 468837 };
+var RR96_BUILD = { id: 'rr96-20261229T0112', bytes: 465103 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -905,6 +905,146 @@ function blockInfo(idx){
   var hf = 0.55 + 0.75 * hash1(b * 13 + 5);
   return { h: h, fam: fam, shop: shop, setback: setback, win: '#242a31', hf: hf };
 }
+/* ---------------- the country outside the road ---------------------------
+   G1 - the reference is a road out of town, not a city street. The street wall
+   is gone: the buildings, the pavement and its kerb, the shopfronts, the
+   cornices, the bay windows, the pedestrians and the cars parked against the
+   kerb. What stands outside the road now is a dirt shoulder, fields running
+   back from the verge, a hedgerow drawn on the bound's own line, a tree line
+   behind the fields, the odd farmhouse, and roadside trees on the verge. The
+   three hazy ridges (drawHills) are untouched - they were never city.
+   Presentation only: no constant, no zone, no clamp, no shove changes. */
+var VERGE_LAT = ROADW / 2;        // where the road's own strip ends: the verge
+var HEDGE_LAT = WALL_IN;          // the bound, drawn as a hedge line
+var FIELD_NEAR = ['#5f6f42', '#55663a', '#67764a', '#4d5f36', '#6d7a4c', '#5a6b3e'];
+var FIELD_MID  = ['#6f7c4c', '#667445', '#788552', '#5f6d41', '#7b8756', '#69764a'];
+var FIELD_FAR  = ['#87907a', '#8d967f', '#828b74', '#939b86', '#7d8871', '#8a937c'];
+/* one band of country between two lateral offsets, from the ground up to a
+   height in screen pixels: 0 is the ground itself, >0 is a hedge or a hedge's
+   top. The two edges of one segment are the two ends of the quad, so a band
+   follows the bend and the crest exactly as the road does. */
+function countryBand(rN, rF, side, latA, latB, hN, hF, col){
+  var aN = CX + (rN.xv + side * latA - camLateral) * rN.ppu;
+  var bN = CX + (rN.xv + side * latB - camLateral) * rN.ppu;
+  var aF = CX + (rF.xv + side * latA - camLateral) * rF.ppu;
+  var bF = CX + (rF.xv + side * latB - camLateral) * rF.ppu;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(aN, rN.y - hN); ctx.lineTo(bN, rN.y - hN);
+  ctx.lineTo(bF, rF.y - hF); ctx.lineTo(aF, rF.y - hF);
+  ctx.closePath(); ctx.fill();
+}
+function drawCountry(idx, side, rN, rF){
+  var i, t, patch = Math.floor(idx / 4);
+  var ppu = rN.ppu;
+  /* 1. the shoulder the road ends on, then the verge up to the hedge: the
+        strip the bike actually runs on when it is over the bound, so it reads
+        as ground and not as a painted edge */
+  countryBand(rN, rF, side, VERGE_LAT - 2, 812, 0, 0, '#6d6247');
+  countryBand(rN, rF, side, 808, HEDGE_LAT + 2, 0, 0, '#55663a');
+  /* 2. the fields, three tones deep, in patches so the land is worked land and
+        not a lawn: the tone is picked per patch and per band, and the patch
+        boundary runs across the fields, not along them */
+  var lat = [HEDGE_LAT, 1500, 2600, 4200, 7000, 40000];
+  for (i = 0; i < 5; i++) {
+    var tone = i < 2 ? FIELD_NEAR : (i < 4 ? FIELD_MID : FIELD_FAR);
+    t = tone[Math.floor(hash1(patch * 31 + side * 7 + i * 3) * tone.length) % tone.length];
+    countryBand(rN, rF, side, lat[i] - 0.4, lat[i + 1] + 0.4, 0, 0, t);
+    /* the boundary where one field meets the next: a hedge line in the near
+       fields, a seam in the far ones - it is what makes a field a field */
+    if (i < 4) {
+      var seamW = i < 2 ? 26 : 60;
+      countryBand(rN, rF, side, lat[i + 1] - seamW, lat[i + 1] + seamW, 0, 0,
+                  i < 2 ? 'rgba(34,48,28,0.55)' : 'rgba(46,60,38,0.38)');
+    }
+  }
+  /* 3. the field's own grain: the rows run with the road in the near field,
+        which is what tells the eye it is a crop and not a colour */
+  if (ppu > 0.05) {
+    for (i = 0; i < 7; i++) {
+      var rl = HEDGE_LAT + 90 + i * 88;
+      countryBand(rN, rF, side, rl, rl + 20, 0, 0, 'rgba(40,54,30,0.16)');
+    }
+  }
+  /* 4. the hedgerow on the bound's own line, so the eye reads the edge exactly
+        where the bike stops; lumpy, so it is a hedge and not a wall */
+  var hh = 135 + 55 * hash1(idx * 7 + (side > 0 ? 3 : 5));
+  var hhF = 135 + 55 * hash1((idx + 1) * 7 + (side > 0 ? 3 : 5));
+  countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * ppu, hhF * rF.ppu, '#2b4426');
+  countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * 0.58 * ppu, hhF * 0.58 * rF.ppu, '#3a5730');
+  /* 5. fence posts along the hedge: one every other segment, at the bound */
+  if (((idx % 2) + 2) % 2 === 0 && ppu > 0.014) {
+    var px = CX + (rN.xv + side * (HEDGE_LAT + 34) - camLateral) * ppu;
+    var ph = 175 * ppu, pw = Math.max(1, 15 * ppu);
+    if (px > -20 && px < W + 20) {
+      ctx.fillStyle = '#6b5a42';
+      ctx.fillRect(px - pw / 2, rN.y - ph, pw, ph);
+      ctx.fillStyle = 'rgba(0,0,0,0.30)';
+      ctx.fillRect(px + pw * 0.4, rN.y - ph, Math.max(1, pw * 0.6), ph);
+    }
+  }
+  /* 6. a tree line behind the fields: low, irregular, its own rhythm per
+        segment, not a row of identical street trees */
+  if (ppu > 0.010) {
+    var latTL = 4600;
+    var xa = CX + (rN.xv + side * latTL - camLateral) * ppu;
+    var xb = CX + (rF.xv + side * latTL - camLateral) * rF.ppu;
+    if (Math.max(xa, xb) > -60 && Math.min(xa, xb) < W + 60) {
+      var span = xb - xa;
+      for (var k = 0; k < 3; k++) {
+        var hk = hash1(idx * 29 + k * 13 + side * 3);
+        var bx = xa + span * (0.18 + 0.32 * k);
+        var bh = (300 + 520 * hk) * ppu;
+        var bw = Math.abs(span) * 0.5 + 2;
+        ctx.fillStyle = k === 1 ? '#44583a' : '#4d6340';
+        ctx.beginPath();
+        ctx.ellipse(bx, rN.y - bh * 0.42, bw, bh * 0.62, 0, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+  }
+  /* 7. the occasional farmhouse or barn, a single shape at a distance */
+  if (ppu > 0.010 && ppu < 0.075) {
+    var hf = hash1(Math.floor(idx / 14) * 13 + side * 5);
+    if (hf < 0.30) {
+      var latH = 3200 + 2400 * hash1(Math.floor(idx / 14) * 17 + side);
+      var hx = CX + (rN.xv + side * latH - camLateral) * ppu;
+      var hw = 900 * ppu, hb = 400 * ppu, hr = 300 * ppu;
+      if (hx > -hw && hx < W + hw) {
+        ctx.fillStyle = 'rgba(24,32,22,0.34)';
+        ctx.beginPath();
+        ctx.ellipse(hx, rN.y, hw * 0.62, Math.max(1, hb * 0.10), 0, 0, 6.2832);
+        ctx.fill();
+        ctx.fillStyle = '#a8997c';
+        ctx.fillRect(hx - hw / 2, rN.y - hb, hw, hb);
+        ctx.fillStyle = '#8e8065';
+        ctx.fillRect(hx - hw / 2, rN.y - hb * 0.34, hw, hb * 0.34);
+        ctx.fillStyle = '#4e3f33';
+        ctx.beginPath();
+        ctx.moveTo(hx - hw * 0.58, rN.y - hb);
+        ctx.lineTo(hx, rN.y - hb - hr);
+        ctx.lineTo(hx + hw * 0.58, rN.y - hb);
+        ctx.closePath(); ctx.fill();
+        if (hw > 8) {
+          ctx.fillStyle = '#3d3128';
+          ctx.fillRect(hx - hw * 0.12, rN.y - hb * 0.62, hw * 0.24, hb * 0.62);
+        }
+      }
+    }
+  }
+  /* 8. roadside trees on the verge, where the street trees used to stand */
+  if (TREE_IMG.complete && TREE_IMG.naturalWidth && ppu > 0.03 && ppu < 0.42) {
+    var tr = hash1(idx * 13 + (side > 0 ? 7 : 11));
+    if (tr < 0.30) {
+      var tl = HEDGE_LAT + 110 + 1500 * hash1(idx * 19 + side * 11);
+      var tx = CX + (rN.xv + side * tl - camLateral) * ppu;
+      var th = (300 + 620 * hash1(idx * 23 + side * 5)) * ppu;
+      if (th > 4 && tx > -W * 0.3 && tx < W * 1.3) {
+        ctx.drawImage(TREE_IMG, tx - th * 0.33, rN.y - th, th * 0.67, th);
+      }
+    }
+  }
+}
 function drawWalls(){
   var base = Math.floor(camPos), frac = camPos - base;
   for (var i = VIEWSEG - 1; i >= -1; i--) {
@@ -913,207 +1053,11 @@ function drawWalls(){
     var dF = dN + SEG;
     var rN = roadAt(dN / SEG), rF = roadAt(dF / SEG);
     if (rN.ppu < 0.012) continue;
-    var bi = blockInfo(idx);
     for (var side = -1; side <= 1; side += 2) {
-      var off = WALL_IN + bi.setback;
-      var xN = CX + (rN.xv + side * off - camLateral) * rN.ppu;
-      var xF = CX + (rF.xv + side * off - camLateral) * rF.ppu;
+      var xN = CX + (rN.xv + side * HEDGE_LAT - camLateral) * rN.ppu;
+      var xF = CX + (rF.xv + side * HEDGE_LAT - camLateral) * rF.ppu;
       if ((xN < -W && xF < -W) || (xN > W * 2 && xF > W * 2)) continue;
-      // how tall a block may stand on screen, by depth: the video's far end is a
-      // low massed skyline fading into haze, so distant blocks are capped short
-      // and only near ones are allowed to run up out of frame
-      var capN = (46 + 620 * Math.min(rN.ppu, 0.55)) * bi.hf;
-      var capF = (46 + 620 * Math.min(rF.ppu, 0.55)) * bi.hf;
-      var hN = Math.min(bi.h * rN.ppu, capN), hF = Math.min(bi.h * rF.ppu, capF);
-      var tN = rN.y - hN, tF = rF.y - hF;
-      // the pavement between the road edge and the buildings
-      var xeN = CX + (rN.xv + side * (ROADW / 2) - camLateral) * rN.ppu;
-      var xeF = CX + (rF.xv + side * (ROADW / 2) - camLateral) * rF.ppu;
-      ctx.fillStyle = '#6a5a42';
-      var pwN = CX + (rN.xv + side * (WALL_IN + 140) - camLateral) * rN.ppu;
-      var pwF = CX + (rF.xv + side * (WALL_IN + 140) - camLateral) * rF.ppu;
-      ctx.beginPath();
-      ctx.moveTo(xeN, rN.y); ctx.lineTo(pwN, rN.y); ctx.lineTo(pwF, rF.y); ctx.lineTo(xeF, rF.y);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#8c7a55';
-      ctx.beginPath();
-      ctx.moveTo(xeN, rN.y); ctx.lineTo(xeN + side * 12 * rN.ppu, rN.y);
-      ctx.lineTo(xeF + side * 12 * rF.ppu, rF.y); ctx.lineTo(xeF, rF.y);
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xF, tF); ctx.lineTo(xF, rF.y);
-      ctx.closePath();
-      var FAC = FAC2[bi.fam];
-      ctx.save();
-      ctx.fillStyle = FAC2_BASE[bi.fam] || '#8f8a7e'; ctx.fill();
-      var hh = rN.y - tN;
-      var SHOPH = Math.min(300, bi.h * 0.42);           // ground floor, world units
-      var shopTop = rN.y - SHOPH * rN.ppu;
-      var upTop = tN;
-      if (FAC && FAC.complete && FAC.naturalWidth && hh > 2) {
-        // the upper floors, from the shopfront up to the roofline
-        ctx.save(); ctx.clip();
-        var upH = shopTop - upTop;
-        if (upH > 2) {
-          var bIdx = Math.floor(idx / 3);
-          var xa = Math.min(xN, xF), xb = Math.max(xN, xF);
-          var mir = hash1(bIdx * 13 + 5) < 0.5;                 // alternate the pattern hand per building
-          var rhy = 1.45 + 0.75 * hash1(bIdx * 19 + 8);          // window rhythm differs building to building
-          var near = rN.ppu > 0.030;
-          if (near) {
-            // one image band per floor, each with a recess shadow beneath it
-            var floors = Math.max(2, Math.min(9, Math.round(bi.h / 300)));
-            var bandH = upH / floors;
-            var dw = Math.max(6, bandH * (FAC.naturalWidth / FAC.naturalHeight) * rhy);
-            var phase = dw * hash1(bIdx * 23 + 11);
-            for (var fy = 0; fy < floors; fy++) {
-              var by = upTop + fy * bandH;
-              var off = (fy % 2) * dw * 0.5 + phase;
-              for (var dx2 = xa - dw + off; dx2 < xb; dx2 += dw) {
-                var DFAC = darkOf(FAC);
-                if (mir) { ctx.save(); ctx.translate(dx2 + dw, by); ctx.scale(-1, 1); ctx.drawImage(DFAC, 0, 0, dw, bandH); ctx.restore(); }
-                else ctx.drawImage(DFAC, dx2, by, dw, bandH);
-              }
-              ctx.fillStyle = 'rgba(0,0,0,0.20)';
-              ctx.fillRect(xa, by + bandH * 0.91, xb - xa, Math.max(1, bandH * 0.09));
-            }
-          } else {
-            var dw2 = Math.max(6, upH * (FAC.naturalWidth / FAC.naturalHeight) * rhy);
-            for (var dx4 = xa - dw2 * hash1(bIdx * 23 + 11); dx4 < xb; dx4 += dw2) {
-              if (mir) { ctx.save(); ctx.translate(dx4 + dw2, upTop); ctx.scale(-1, 1); ctx.drawImage(FAC, 0, 0, dw2, upH); ctx.restore(); }
-              else ctx.drawImage(FAC, dx4, upTop, dw2, upH);
-            }
-          }
-          // one material tint per block, so neighbours never read as the same building
-          var TINTS = ['rgba(150,104,52,0.14)', 'rgba(60,72,108,0.08)', 'rgba(18,18,18,0.07)', 'rgba(214,190,142,0.14)', 'rgba(96,108,72,0.09)'];
-          ctx.fillStyle = TINTS[Math.floor(hash1(bIdx * 7 + 2) * 5) % 5];
-          ctx.fillRect(xa - 2, upTop - 2, (xb - xa) + 4, upH + 4);
-        }
-        // the ground floor: shopfront glass, awning and sign band
-        var SP = bi.shop;
-        if (SP && SP.complete && SP.naturalWidth) {
-          var shH = rN.y - shopTop;
-          if (shH > 2) {
-            var sw = Math.max(8, shH * (SP.naturalWidth / SP.naturalHeight));
-            var xa2 = Math.min(xN, xF), xb2 = Math.max(xN, xF);
-            ctx.save();
-            var DSP = darkOf(SP);
-            for (var dx3 = xa2; dx3 < xb2; dx3 += sw) ctx.drawImage(DSP, dx3, shopTop, sw, shH);
-            ctx.restore();
-            // the video's ground floors are big dark openings, not a pale band
-            ctx.fillStyle = 'rgba(16,22,30,0.62)';
-            ctx.fillRect(xa2, shopTop + shH * 0.16, xb2 - xa2, shH * 0.74);
-            ctx.fillStyle = 'rgba(150,178,200,0.10)';
-            for (var gx = xa2 + sw * 0.18; gx < xb2; gx += sw) {
-              ctx.fillRect(gx, shopTop + shH * 0.18, Math.max(1, sw * 0.10), shH * 0.70);
-            }
-          }
-        }
-        ctx.fillStyle = 'rgba(88,70,52,0.18)';   // warm the wall: the video's facades are sunlit stone and brick, not cool grey
-        ctx.fillRect(Math.min(xN, xF) - 4, tN - 4, Math.abs(xF - xN) + 8, rN.y - tN + 8);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#8f8a7e'; ctx.fill();
-      }
-      ctx.restore();
-      // where two blocks meet at different depths, the return face of the step shows
-      var prevB = blockInfo(idx - 1);
-      if (prevB.setback !== bi.setback) {
-        var xPrev = CX + (rN.xv + side * (WALL_IN + prevB.setback) - camLateral) * rN.ppu;
-        var tPrev = rN.y - Math.min(prevB.h * rN.ppu, (46 + 620 * Math.min(rN.ppu, 0.55)) * prevB.hf);
-        var topY = Math.min(tN, tPrev);
-        ctx.fillStyle = 'rgba(26,24,22,0.62)';
-        ctx.beginPath();
-        ctx.moveTo(xN, rN.y); ctx.lineTo(xN, tN); ctx.lineTo(xPrev, topY); ctx.lineTo(xPrev, rN.y);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,246,228,0.10)';
-        ctx.beginPath();
-        ctx.moveTo(xN, tN); ctx.lineTo(xPrev, topY); ctx.lineTo(xPrev, topY + Math.max(1, 10 * rN.ppu));
-        ctx.lineTo(xN, tN + Math.max(1, 10 * rN.ppu));
-        ctx.closePath(); ctx.fill();
-      }
-      // cornice: one roofline per block, overhanging the street with a shadow beneath
-      if (rN.ppu > 0.02) {
-        var parH = Math.max(2, 34 * rN.ppu);
-        var ov = Math.min(40 * rN.ppu, 14) * (side < 0 ? -1 : 1);   // overhang towards the street
-        // the roofline runs with the road's perspective, so the cornice follows the
-        // same slant: a flat bar would hang out over the sky at the block's far end
-        ctx.fillStyle = 'rgba(104,99,90,0.94)';
-        ctx.beginPath();
-        ctx.moveTo(xN + ov, tN); ctx.lineTo(xF + ov, tF);
-        ctx.lineTo(xF + ov, tF + parH); ctx.lineTo(xN + ov, tN + parH);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(18,16,14,0.45)';
-        var shH = Math.max(1.5, 11 * rN.ppu);
-        ctx.beginPath();
-        ctx.moveTo(xN + ov, tN + parH); ctx.lineTo(xF + ov, tF + parH);
-        ctx.lineTo(xF + ov, tF + parH + shH); ctx.lineTo(xN + ov, tN + parH + shH);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(210,204,190,0.20)';
-        var hlH = Math.max(1, 3 * rN.ppu);
-        ctx.beginPath();
-        ctx.moveTo(xN + ov, tN); ctx.lineTo(xF + ov, tF);
-        ctx.lineTo(xF + ov, tF + hlH); ctx.lineTo(xN + ov, tN + hlH);
-        ctx.closePath(); ctx.fill();
-      }
-      // a bay window stack projecting from the facade, so the wall has depth in the near field
-      if (rN.ppu > 0.055 && bi.h > 360 && Math.abs(xF - xN) > 24) {
-        var bh1 = rN.y - tN;
-        var xb0 = xN + (xF - xN) * 0.26, xb1 = xN + (xF - xN) * 0.60;
-        var yb0 = tN + bh1 * 0.16, yb1 = rN.y - bh1 * 0.34;
-        var proj = 52 * rN.ppu * (side < 0 ? 1 : -1);
-        var bx = Math.min(xb0, xb1), bw2 = Math.abs(xb1 - xb0);
-        ctx.fillStyle = 'rgba(0,0,0,0.30)';                       // the side of the bay facing away
-        ctx.fillRect(side < 0 ? bx : bx - Math.abs(proj), yb0, bw2 + Math.abs(proj), yb1 - yb0);
-        ctx.fillStyle = 'rgba(252,246,232,0.16)';                 // the lit face
-        ctx.fillRect(bx + (side < 0 ? Math.abs(proj) : 0), yb0, bw2, yb1 - yb0);
-        ctx.fillStyle = 'rgba(24,26,30,0.55)';                    // glazing bands
-        for (var gy = yb0 + (yb1 - yb0) * 0.14; gy < yb1 - 4; gy += (yb1 - yb0) * 0.30) {
-          ctx.fillRect(bx + (side < 0 ? Math.abs(proj) : 0) + bw2 * 0.10, gy, bw2 * 0.80, (yb1 - yb0) * 0.13);
-        }
-        ctx.fillStyle = 'rgba(0,0,0,0.28)';                       // shadow cast on the wall under it
-        ctx.fillRect(bx, yb1, bw2, Math.max(1, 7 * rN.ppu));
-      }
-      // people on the pavement: the video's street is busy, ours read empty
-      var ph2 = hash1(idx * 17 + (side > 0 ? 5 : 9));
-      if (ph2 < 0.66 && rN.ppu > 0.02 && rN.ppu < 0.5) {
-        var PED = PED_IMG[Math.floor(ph2 * 60) % 4];
-        var plat = side * (ROADW / 2 + 60 + (ph2 * 997 % 1) * 80);
-        var ppx = CX + (rN.xv + plat - camLateral) * rN.ppu;
-        var phh = 170 * rN.ppu, pww = phh * (26 / 60);
-        if (PED.complete && PED.naturalWidth && phh > 3 && phh < H * 1.4 && ppx > -80 && ppx < W + 80) {
-          ctx.drawImage(PED, ppx - pww / 2, rN.y - phh, pww, phh);
-        }
-      }
-      if (rN.ppu > 0.05) {
-        // dark seam between blocks and a footing at road level
-        ctx.fillStyle = 'rgba(0,0,0,0.20)';
-        ctx.fillRect(Math.min(xN, xF), rN.y - 40 * rN.ppu, Math.abs(xF - xN) + 1, Math.max(1, 40 * rN.ppu));
-      }
-      // street trees on the kerb, as in the reference frames
-      if (TREE_IMG.complete && TREE_IMG.naturalWidth && rN.ppu > 0.03 && rN.ppu < 0.42) {
-        var tr = hash1(idx * 13 + (side > 0 ? 7 : 11));
-        if (tr < 0.62) {
-          var tx = CX + (rN.xv + side * (ROADW / 2 + 105) - camLateral) * rN.ppu;
-          var th = 260 * rN.ppu * (0.8 + tr * 0.5);
-          if (th > 4 && tx > -W * 0.3 && tx < W * 1.3) {
-            ctx.drawImage(TREE_IMG, tx - th * 0.33, rN.y - th, th * 0.67, th);
-          }
-        }
-      }
-      // a car parked against the kerb on some blocks
-      var pr = hash1(idx * 7 + (side > 0 ? 3 : 5));
-      if (carsAllowed() && pr < 0.075 && rN.ppu > 0.018 && rN.ppu < 0.10) {
-        var pc = CARS[Math.floor(pr * 40) % 4];
-        var px2 = CX + (rN.xv + side * (ROADW / 2 + 235) - camLateral) * rN.ppu;
-        var pw2 = pc.w * rN.ppu, ph2 = pc.h * rN.ppu;
-        if (pw2 > 3 && px2 > -W * 0.3 && px2 < W * 1.3) {
-          ctx.save(); ctx.translate(px2, rN.y);
-          ctx.rotate(side * 0.03);
-          drawCar(ctx, pw2, ph2, pc, false, false);
-          ctx.restore();
-        }
-      }
+      drawCountry(idx, side, rN, rF);
     }
   }
 }
