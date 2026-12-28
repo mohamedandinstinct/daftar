@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0345', bytes: 428999 };
+var RR96_BUILD = { id: 'rr96-20261228T0405', bytes: 430537 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -278,6 +278,10 @@ var SPEED_CRUISE = 2.3;   // the bike rolls on its own; gas and brake move off t
 var camLateral = 0;      // lateral offset of the eye, world units
 var riderLat = 0;        // rider's lateral offset from the road centre
 var latRebound = 0;      // W1: lateral velocity the wall gives back on contact, units/s
+var steerLean = 0;       // W2: the steer-lean state the balance path reads. The wall zeroes it on
+                         // the contact tick; the player's stick still steers, this state is what
+                         // feeds the over-lean run.
+var wallPrev = false;    // W2: was the half-width outside the edge on the previous tick
 var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = false;
 /* The stick is an axis, not a switch. STICK_R is the radius the stick is DRAWN at, and it is also the
    distance that counts as full deflection, so what the player sees and what the code reads are the same
@@ -2128,7 +2132,18 @@ function step(dt){
   var rate = LAT_RATE * (0.35 + 0.65 * speed / SPEED_MAX) * (1 + SURF[surfZone].slide);
   riderLat += (steer * rate + latRebound) * dt;   // W1: plus the bounce the wall gave back
   latRebound *= Math.max(0, 1 - 8 * dt);          // it dies away in about an eighth of a second
+  steerLean = steer;                       // W2: the state the balance path will read this tick
   var lim = ROADW / 2 - 25;
+  var inWall = riderLat > lim || riderLat < -lim;
+  /* W2 - a bound hit ends the over-lean run that was already going, and it does so on the FIRST
+     tick of contact only. The clamp below keeps firing every tick the half-width is outside the
+     edge; the reset does not, because our reversal does not free the rider from a held stick, so
+     a per-tick reset would mean the run could never rebuild its 25 ticks. Leaving the wall and
+     coming back is a new contact and a new reset. The stick itself is untouched: the wall ends
+     the run, it does not take the control away.
+     Reference: rr1996-motion 4.5 - lean, steer-lean and heading are zeroed on any bound hit, so
+     the wall straightens you; 4.1 - the throw is 25 consecutive ticks of over-lean. */
+  if (inWall && !wallPrev) { balanceT = 0; steerLean = 0; lean = 0; }
   /* W1 - the wall clamps the lane and reverses the lateral movement; it does not referee you.
      Source (rr1996-motion 4.1): the bound routine clamps back onto the road, reverses lateral
      speed by -100/256 - a 39% bounce - and zeroes lean and heading. Nothing here crashes and
@@ -2136,6 +2151,7 @@ function step(dt){
      path a few lines below. */
   if (riderLat >  lim) { riderLat =  lim; latRebound = -Math.abs(steer * rate) * 0.39; lean = 0; wallScrape(1); }
   if (riderLat < -lim) { riderLat = -lim; latRebound =  Math.abs(steer * rate) * 0.39; lean = 0; wallScrape(-1); }
+  wallPrev = inWall;
   if (wallT > 0) wallT -= dt;
   var kmh = mph() * 1.60934;
   lean += (leanAngle(steer) * leanSpeedFactor(kmh) - lean) * Math.min(1, 9 * dt);
@@ -2145,7 +2161,7 @@ function step(dt){
   /* and lean past what the surface can hold loses the balance: 25 ticks (0.42 s) at
      full lock against insufficient grip and the rider is thrown */
   var grip = SURF[surfZone].grip;
-  if (Math.abs(steer) > grip + 0.02) balanceT += dt; else balanceT = Math.max(0, balanceT - dt * 2.0);
+  if (Math.abs(steerLean) > grip + 0.02) balanceT += dt; else balanceT = Math.max(0, balanceT - dt * 2.0);
   if (balanceT >= 0.42 && raceState === 'race') { balanceT = 0; crash('grip', 0.85); }
   if (punchTimer > 0) punchTimer -= dt;
   if (kickTimer  > 0) kickTimer  -= dt;
@@ -2183,6 +2199,9 @@ function step(dt){
       // recovery keeps the bar exactly where the fall left it: a crash never heals
       /* W1 - the remount keeps the lateral position he fell at. The camera has no part in
          this: the fix is the state, not a camera change. */
+      /* W2 - a crash ends the over-lean run as well: a rider who remounts against the wall
+         starts a fresh 25 ticks, he is not thrown on arrival by a run the fall inherited. */
+      balanceT = 0; steerLean = 0; wallPrev = false;
       raceState = 'race'; speed = 0; lean = 0;
       dashDrop = 0;
       if (damage >= 1) wreck('damage');
