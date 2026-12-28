@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0740', bytes: 439739 };
+var RR96_BUILD = { id: 'rr96-20261228T0750', bytes: 440747 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -307,6 +307,23 @@ var surfZone = 0, wallT = 0;
    outer strip starts at 652.5), so a brush costs a moment on the dirt and never a whole
    race. Contact is an event now, so this is the whole of its lateral cost. */
 var SHOVE_UNITS = 600;
+/* L5b - THE LANDING IS BOUNDED, NOT THE SHOVE. 600 units from the road's centre reaches the
+   rough verge (the road ends at 450, the painted edge at 555, the outer strip starts at 652.5),
+   and PC1b sized it there. From a normal racing line the same 600 overshoots the strip and puts
+   a mid-road brush on the 46 mph band under the wall: the cost of a brush depended on where on
+   the road it happened to hit you. So the displacement stays 600 and the LANDING is held at
+   652.5 - the far edge of the rough verge - unless the rider was already past it, in which case
+   the shove still carries him further out, to the wall clamp. Riding out there is still a choice
+   and being hit out there is still worse. */
+var SHOVE_LAND = ROADW / 2 * 0.87;      // 652.5: the outer edge of the rough verge
+function shoveLand(dir){
+  var wasOut = Math.abs(riderLat) > SHOVE_LAND;
+  riderLat += dir * SHOVE_UNITS;
+  if (!wasOut) {
+    if (riderLat >  SHOVE_LAND) riderLat =  SHOVE_LAND;
+    if (riderLat < -SHOVE_LAND) riderLat = -SHOVE_LAND;
+  }
+}
 function zoneAt(lat){
   var a = Math.abs(lat), h = ROADW / 2;
   if (a <= h * 0.60) return 0;      // the tarmac
@@ -2149,14 +2166,14 @@ function updateFoes(dt){
           }
         }
         // PC1b - the shove is an event; PC1c - it rides the same rising edge as the brush
-        if (f.armed !== false && !wasOver) { f.armed = false; riderLat += (dl > 0 ? -1 : 1) * SHOVE_UNITS; }
+        if (f.armed !== false && !wasOver) { f.armed = false; shoveLand(dl > 0 ? -1 : 1); }
       } else {
         // PC1b - one displacement per contact, not 312 units a second every frame. Sized
         // from the road's centre to land on the rough verge and no further: 600 units
         // clears the road (450) and the painted edge (555) and stops short of the outer
         // strip (652.5). A rider who does nothing is still shoved out and still takes damage.
         // PC1c - it fires once per new overlap, on the same edge as the brush.
-        if (f.armed !== false && !wasOver) riderLat += (dl > 0 ? -1 : 1) * SHOVE_UNITS;
+        if (f.armed !== false && !wasOver) shoveLand(dl > 0 ? -1 : 1);
         // A brush is an event, not a drain per frame. The old per-frame `speed *= 0.985`
         // took 60% of the bike's speed in one second of contact, so a rider who was
         // faster than the field could not ride through it: he was pinned inside the pack
