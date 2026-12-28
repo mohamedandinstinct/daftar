@@ -1,9 +1,9 @@
 {
  "cache": "daftar-v173",
  "rr96": {
-  "build": "rr96-20261228T0750",
-  "bytes": 440747,
-  "md5": "c8a5ff6303654ccffafeeea19f7c09ee"
+  "build": "rr96-20261228T0805",
+  "bytes": 442517,
+  "md5": "904efed4b3c66a0a6b75f40abe6ffcd8"
  },
  "note": "Three fields, three meanings: app = the app build (ordered YYYY-MM-DDTHHMM, moves with app.js/sw.js/refresh.js); cache = the service-worker cache name (moves with the app, and sw.js is where it is read); rr96.build = the game build. A game deploy changes rr96.build only and must never touch app, so shipping the game never reloads the app.",
  "app": "2026-12-28T0245"

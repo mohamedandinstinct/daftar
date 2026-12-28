@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0750', bytes: 440747 };
+var RR96_BUILD = { id: 'rr96-20261228T0805', bytes: 442517 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1373,7 +1373,7 @@ function drawDash(){
   var gfs = Math.round(Math.min(dh * 0.155, 17));
   var lfs = Math.round(Math.max(7, Math.min(dh * 0.082, 10)));
   var glab = 'GAP TO LEADER';
-  var gtxt = gap <= 0.1 ? 'LEADER' : gap.toFixed(1);
+  var gtxt = gap <= 0.1 ? 'LEADER' : gap.toFixed(1) + 's';
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
   var gw = ctx.measureText(gtxt).width;
   ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
@@ -1494,6 +1494,8 @@ function drawOverlay(){
     ctx.fillStyle = '#cfc7b2'; ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
     ctx.fillText(raceTime.toFixed(1) + 's    PLACE ' + finishPlace + '/' + placeTotal + '    HITS ' + hits, W / 2, H * 0.245);
     var fsz = Math.round(H * 0.036), lh = H * 0.042, top = H * 0.305;
+    var splitK = -1;
+    for (var sk = 1; sk < finishBoard.length; sk++) { if (!finishBoard[sk].fin) { splitK = sk; break; } }
     ctx.font = 'bold ' + fsz + 'px ui-monospace,Menlo,monospace';
     ctx.textAlign = 'left';
     for (var k = 0; k < finishBoard.length; k++) {
@@ -1501,7 +1503,17 @@ function drawOverlay(){
       var col = k < 7 ? 0 : 1, row = k < 7 ? k : k - 7;
       var x = W * 0.13 + col * W * 0.40, y = top + row * lh;
       ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
-      var gtxt = r.place === 1 ? (r.fin ? r.t.toFixed(1) : '0.0') + 's' : '+' + r.gap.toFixed(1) + 's';
+      var gtxt;
+      if (r.kind === 'out') gtxt = 'OUT';
+      else if (r.kind === 'time') gtxt = (r.place === 1 ? r.disp.toFixed(1) : '+' + r.disp.toFixed(1)) + 's';
+      else gtxt = '+' + r.disp.toFixed(3) + 'mi';
+      /* L5c - the break where the unit changes, so the column is never read as one progression
+         across the boundary between measured times and measured distances. */
+      if (k === splitK) {
+        ctx.strokeStyle = '#6a675e'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, y - lh * 0.52); ctx.lineTo(x + W * 0.30, y - lh * 0.52); ctx.stroke();
+        ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
+      }
       ctx.fillText((r.me ? '>' : ' ') + String(r.place).padStart(2, ' ') + '  ' + r.name.padEnd(8, ' ') + gtxt, x, y);
     }
     ctx.textAlign = 'center'; ctx.fillStyle = '#9a958a';
@@ -1959,6 +1971,7 @@ function boardRowsNow(){
   }
   rows.push({ name: 'YOU', dist: Math.min(travelled, line), me: true,
               fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime,
+              out: raceState === 'wreck',
               spd: Math.max(1, speed * SEG) });
   /* RF1 - a rider who has crossed shows the time he crossed and the interval to the rider
      ahead in time; a rider still out on the road keeps the distance gap. No row can report
@@ -1968,19 +1981,35 @@ function boardRowsNow(){
     if (a.fin) return (a.t - b.t) || (b.dist - a.dist);
     return b.dist - a.dist;
   });
-  /* BD1 - ONE UNIT. Row 1 carries the winner's finishing time; every row below it carries
-     the time interval to the rider ahead, added down the order, so the column is in seconds
-     throughout, marked on every row, and never decreases as you read down it. A rider still
-     out on the road is converted at the speed of the rider ahead of him. */
+  /* L5c - THREE STATES, EACH SHOWN AS WHAT IT IS. A row is finished, still riding, or out.
+     - finished: the interval to the rider above in seconds (row 1 carries the winner's time);
+     - still riding: the DISTANCE behind the rider above in miles, marked mi - a measurement,
+       not a projection, because the distance is known exactly;
+     - out (wrecked): no number at all. He keeps the place his distance earned, because the
+       board is an order before it is a set of numbers.
+     The old single column divided every row by the speed of the rider above it, and once the
+     player had stopped that speed was 1 world unit per second: a rider 0.09 mi behind him read
+     +7940.2s, and in a wreck three riders behind read +6025.9s. No row may show a number the
+     race cannot produce. `gap` is kept as the seconds chain for the chip, which is a different
+     surface and has its own unit. */
   var cum = 0;
   for (var k = 0; k < rows.length; k++) {
     var r = rows[k];
     r.place = k + 1;
-    if (k === 0) { r.gap = 0; continue; }
+    if (k === 0) {
+      r.gap = 0;
+      if (r.fin) { r.kind = 'time'; r.disp = r.t; }
+      else if (r.out) { r.kind = 'out'; r.disp = null; }
+      else { r.kind = 'dist'; r.disp = 0; }
+      continue;
+    }
     var ah = rows[k - 1];
     if (r.fin && ah.fin) cum += Math.max(0, r.t - ah.t);
     else cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
     r.gap = cum;
+    if (r.fin) { r.kind = 'time'; r.disp = cum; }
+    else if (r.out) { r.kind = 'out'; r.disp = null; }
+    else { r.kind = 'dist'; r.disp = Math.max(0, ah.dist - r.dist) / UNITS_PER_MILE; }
   }
   return rows;
 }
@@ -2608,9 +2637,9 @@ window.__rr96 = {
       return { name: f.name, topFrac: +f.topFrac.toFixed(3), topMph: +(f.vmax * SEG * 3600 / UNITS_PER_MILE).toFixed(1),
                startSeg: +((f.dist - travelled) / SEG).toFixed(2) }; });
   },
-  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
-  boardNow: function(){ buildBoard(); return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
-  chip: function(){ var g = leaderGap(); return { gap: +g.toFixed(3), txt: g <= 0.1 ? 'LEADER' : g.toFixed(1) }; },
+  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
+  boardNow: function(){ buildBoard(); return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.kind, disp: r.disp == null ? null : +r.disp.toFixed(3), fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
+  chip: function(){ var g = leaderGap(); return { gap: +g.toFixed(3), txt: g <= 0.1 ? 'LEADER' : g.toFixed(1) + 's' }; },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3), wreck: !!finishWreck, state: raceState }; },
   lean: function(){ return { physDeg: +(lean * 57.2958).toFixed(2), drawDeg: +(lastDrawLean * 57.2958).toFixed(2),
