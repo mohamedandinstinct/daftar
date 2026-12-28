@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1155', bytes: 452387 };
+var RR96_BUILD = { id: 'rr96-20261228T1227', bytes: 455726 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1559,9 +1559,22 @@ function drawOverlay(){
       ctx.font = 'bold ' + Math.round(H * 0.042) + 'px ui-monospace,Menlo,monospace';
       ctx.fillText('BALANCE ' + balance, W / 2, H * 0.710);
     }
+    /* the smallest true way to spend the money: the next class up, its price, and whether the
+       balance covers it. Nothing else is for sale. */
+    var bo = buyOffer();
+    buyRect = null;
+    if (bo) {
+      var bw = W * 0.40, bh = H * 0.075, bx = W / 2 - bw / 2, by = H * 0.735;
+      buyRect = { x: bx, y: by, w: bw, h: bh };
+      ctx.strokeStyle = bo.afford ? '#f0c040' : '#5a564e'; ctx.lineWidth = Math.max(1, W * 0.0025);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = bo.afford ? '#f0c040' : '#8a857a';
+      ctx.font = 'bold ' + Math.round(H * 0.040) + 'px ui-monospace,Menlo,monospace';
+      ctx.fillText(bo.afford ? ('BUY ' + bo.name.toUpperCase() + '  ' + bo.price) : (bo.name.toUpperCase() + '  ' + bo.price + '  - NOT YET'), W / 2, by + bh * 0.62);
+    }
     ctx.fillStyle = '#9a958a';
     ctx.font = 'bold ' + Math.round(H * 0.038) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText('tap to race again', W / 2, H * 0.80);
+    ctx.fillText('tap to race again', W / 2, H * 0.86);
   }
   if (contactT > 0) {
     var cg = riderGeom(), ck = Math.max(0, contactT / 0.26);
@@ -2031,6 +2044,30 @@ var finishPlace = 1, finishGap = 0, lastBars = [{ name: '-', hp: 1 }, { name: '-
    second build. */
 var PRIZE = [1000, 750, 500, 400, 300, 250, 200, 160, 130, 100, 70, 50, 30, 20, 10];
 var level = 0, balance = 0, lastPrize = 0, lastPaidPlace = 0, paidThisRace = false;
+/* OURS - THE BRACKETS AND THE PRICES. The reference's own structure is anMinSpeedByLevel[5] /
+   anMaxSpeedByLevel[5] on every AI record: the field's speed brackets rise with the level. The
+   numbers are on the CD (Data/BikeSpec) and we do not have them, so ours are chosen and stated:
+   THE PACE IS 3% PER LEVEL (levelMul(2) = 1.06) AND SPORT COSTS 2000, so a player who wins his
+   first two races (1000 then 2000, balance 3000 at level 2) can buy the sport bike at level 2 -
+   the money arrives just as the field starts to bite. Super costs 5000, reachable at level 4
+   (balance 10000) if he keeps winning, or later if he does not. levelMul(0) is exactly 1, so
+   level 0 is untouched. */
+var LEVEL_TOP_STEP = 0.03;   // OURS: the field's top rises 3% per level, 6% by level 2
+var PRICES = { sport: 2000, super: 5000 };   // OURS: the reference's prices are on the CD
+var buyRect = null, lastBought = '';
+function levelMul(lv){ return 1 + LEVEL_TOP_STEP * Math.max(0, lv); }
+function buyOffer(){
+  var next = bike.name === 'rat' ? 'sport' : (bike.name === 'sport' ? 'super' : null);
+  if (!next) return null;
+  return { name: next, price: PRICES[next], afford: balance >= PRICES[next] };
+}
+function doBuy(){
+  var o = buyOffer();
+  if (!o || !o.afford) return;
+  balance -= o.price; lastBought = o.name;
+  setBike(o.name, false);      // setBike() calls resetFoes(); the field is parked and the next race resets it again
+  buyRect = null;
+}
 function prizeFor(p, lv){ if (p < 1 || p > PRIZE.length) return 0; return PRIZE[p - 1] * (lv + 1); }
 var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
 /* the result is the real finishing order: every rider sorted by the distance he had
@@ -2091,9 +2128,15 @@ function boardRowsNow(){
       continue;
     }
     var ah = rows[k - 1];
+    /* L9a - a FINISHED rider is parked on the line, so the distance branch below him divides
+       distance-to-flag by a stopped rider's speed: 13,860 s for 4th place. Same fault as the
+       chip (L7b) and the same fix as L6c: below a finisher, and below an out rider, the chain
+       stops and the row carries null and its miles, which is a measurement. */
+    var parked = ah.out || (ah.fin && !r.fin);
     if (r.fin && ah.fin) cum += Math.max(0, r.t - ah.t);
-    else if (!ah.out) cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
-    r.gap = broken ? null : cum;
+    else if (!parked) cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
+    r.gap = (broken || parked) ? null : cum;
+    if (parked) broken = true;   // everything below a parked rider stays null, not just the row under him
     if (r.fin) { r.kind = 'time'; r.disp = cum; }
     else if (r.out) { r.kind = 'out'; r.disp = null; }
     else { r.kind = 'dist'; r.disp = Math.max(0, ah.dist - r.dist) / UNITS_PER_MILE; }
@@ -2215,7 +2258,7 @@ function resetFoes(){
     }
     f.lat = f.laneBias;
     f.topFrac = GRID_TOPFRAC[i % GRID_TOPFRAC.length];
-    f.vmax = RIVAL_REF_TOP * f.topFrac;      // L8a: his own top, off the field's reference - no longer the player's
+    f.vmax = RIVAL_REF_TOP * f.topFrac * levelMul(level);   // L8a: off the field's reference; L9a: and up with the level
     f.acc = f.vmax / RIVAL_TOP_TIME;         // and he reaches it at his own rate
     f.line = f.laneBias; f.lineTarget = f.laneBias; f.lineT = 2 + hash1(i * 5 + 1) * 4;
     f.hp = 1; f.atkCd = 1.2 + hash1(i * 11 + 5) * 2.5; f.seed = hash1(i * 17 + 9) * 6.28;
@@ -2641,7 +2684,10 @@ function down(x, y, id){
      the same user activation - and every later touch, sound and engine tick calls
      audioWake() so a context that comes up suspended is resumed on the next gesture. */
   if (!AC) setTimeout(audioStart, 0); else audioWake();
-  if (raceState === 'finish' || raceState === 'wreck') restartRace();
+  if (raceState === 'finish' || raceState === 'wreck') {
+    if (buyRect && x >= buyRect.x && x <= buyRect.x + buyRect.w && y >= buyRect.y && y <= buyRect.y + buyRect.h) { doBuy(); return; }
+    restartRace();
+  }
   if (raceState === 'ready') { raceState = 'countdown'; countdown = 0.9; }   // the first touch starts it
   var z = padZone(x, y);
   if (z) { padId = id; setZone(z); return; }
@@ -2770,6 +2816,10 @@ window.__rr96 = {
                       depth: +foeDepth(f).toFixed(2), ddSeg: +((f.dist - travelled) / SEG).toFixed(2),
                       drawn: foeDepth(f) <= 34 }; }); },
   chip: function(){ var g = leaderGap(); return { gap: +g.toFixed(3), txt: g <= 0.1 ? 'LEADER' : g.toFixed(1) + 's' }; },
+  career: function(){ var o = buyOffer(); return { level: level, balance: balance, bike: bike.name, topKmh: +bike.topKmh.toFixed(1),
+                              offer: o ? o.name : null, price: o ? o.price : null, afford: o ? o.afford : false,
+                              bought: lastBought, levelMul: +levelMul(level).toFixed(4) }; },
+  setLevel: function(n){ level = Math.max(0, n | 0); resetFoes(); return level; },
   money: function(){ return { level: level, balance: balance, prize: lastPrize, place: lastPaidPlace,
                               paid: paidThisRace, wreck: !!finishWreck, table: PRIZE.slice() }; },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
