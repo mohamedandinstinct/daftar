@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0435', bytes: 432056 };
+var RR96_BUILD = { id: 'rr96-20261228T0445', bytes: 432474 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1389,6 +1389,9 @@ function drawBars(){
     /* each of the five cells is painted - cream when it is filled, blue-grey when it is empty -
        and the gaps between them are left unpainted so the dash shows through, as the reference
        does. At full health there is no blue-grey in the bar at all. */
+    /* G1 - each bar sits on its own black ground, as retail's gaps are black and our dash is not.
+       An empty cell then always reads against the same colour at both bars. */
+    ctx.fillStyle = '#000000'; ctx.fillRect(ix, iy, iw, ih);
     var period = iw / 5, segLen = period * (2 / 3);   // five side by side, filling from the left
     for (var i = 0; i < 5; i++) {
       var bx0 = Math.round(ix + i * period), bx1 = Math.round(ix + i * period + segLen);
@@ -1420,8 +1423,10 @@ function drawBars(){
   var myHp = Math.max(0, 1 - damage);
   var rvHp = rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0;
   var rvDn = rv[0] ? (rv[0].down || 0) : 0;
-  healthBar(0.249, 0.048, 0.052, 0.192, 'YOU', myHp, 0, barFlash);
-  healthBar(0.736, 0.106, 0.085, 0.192, rv[0] ? rv[0].name : '\u2014', rvHp, rvDn, 0);
+  /* G1 - retail's fractions of the frame, not its pixel aspect: 10% of width by 2.5% of height,
+     centres at 25.6% and 75.6% of width, band from 87.9% to 90.4% of height. */
+  healthBar(0.256, 0.100, 0.096, 0.121, 'YOU', myHp, 0, barFlash);
+  healthBar(0.756, 0.100, 0.096, 0.121, rv[0] ? rv[0].name : '\u2014', rvHp, rvDn, 0);
   lastBars = [ { name: 'YOU', hp: myHp }, { name: rv[0] ? rv[0].name : '-', hp: rvHp, down: rvDn } ];
 }
 
