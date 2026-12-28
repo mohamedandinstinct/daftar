@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1319', bytes: 460545 };
+var RR96_BUILD = { id: 'rr96-20261228T1358', bytes: 462687 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1424,11 +1424,11 @@ function drawDash(){
 
   // the gap readout: labelled, and the arrow is gone. BD1 - it is hidden on the finish
   // screen, where every finisher is on the line and the number answers nothing.
-  var gap = leaderGap();
+  var gap = leaderGapEx();
   var gfs = Math.round(Math.min(dh * 0.155, 17));
   var lfs = Math.round(Math.max(7, Math.min(dh * 0.082, 10)));
   var glab = 'GAP TO LEADER';
-  var gtxt = gap <= 0.1 ? 'LEADER' : gap.toFixed(1) + 's';
+  var gtxt = chipText(gap);
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
   var gw = ctx.measureText(gtxt).width;
   ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
@@ -1527,6 +1527,20 @@ function drawBars(){
    last of all, so a rider's back can never cover the result line. */
 function drawOverlay(){
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  /* L10b - THE DUST GOES UNDER THE PANEL. This loop ran after the finish/wreck panel was drawn,
+     so for two or three seconds after a fast fall a dozen pale circles sat across the winner's
+     name and the balance line - the third member of the drawn-over family (dust over the
+     speedometer, GAS/BRAKE over the board). Same loop, moved before the panel. */
+  for (var i = 0; i < dust.length; i++) {
+    var p2 = dust[i];
+    if (p2.t <= 0) continue;
+    ctx.fillStyle = 'rgba(172,160,136,' + Math.min(0.55, p2.t * 0.5) + ')';
+    ctx.beginPath();
+    var dr = Math.max(0.5, p2.r * W * (1.7 - p2.t));
+    ctx.arc((0.5 + p2.x) * W, p2.y * H, dr, 0, 6.2832);
+    ctx.fill();
+  }
+
   if (raceState === 'ready') {
     ctx.fillStyle = 'rgba(4,4,8,0.42)'; ctx.fillRect(0, H * 0.30, W, H * 0.26);
     ctx.fillStyle = '#f2ead6'; ctx.font = 'bold ' + Math.round(H * 0.085) + 'px ui-monospace,Menlo,monospace';
@@ -1629,15 +1643,6 @@ function drawOverlay(){
     ctx.fillStyle = 'rgba(255,240,200,' + (0.6 * ck).toFixed(2) + ')';
     ctx.beginPath(); ctx.arc(cx0, cy0, Math.max(3, cg.w * 0.16 * ck + 2), 0, 6.2832); ctx.fill();
     ctx.restore();
-  }
-  for (var i = 0; i < dust.length; i++) {
-    var p2 = dust[i];
-    if (p2.t <= 0) continue;
-    ctx.fillStyle = 'rgba(172,160,136,' + Math.min(0.55, p2.t * 0.5) + ')';
-    ctx.beginPath();
-    var dr = Math.max(0.5, p2.r * W * (1.7 - p2.t));
-    ctx.arc((0.5 + p2.x) * W, p2.y * H, dr, 0, 6.2832);
-    ctx.fill();
   }
   if (paused) {
     ctx.fillStyle = 'rgba(4,4,6,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -2190,7 +2195,7 @@ function buildBoard(){ finishBoard = boardRowsNow(); }
    back (the segment above his row is his distance to the rider ahead at that rider's speed),
    and at the flag it is exactly his race time minus the winner's. A rider who leads has no row
    above him and reads LEADER. */
-function leaderGap(){
+function leaderGapEx(){
   var rows = boardRowsNow();
   /* L7b - THE CHIP MUST NOT MEASURE TO THE FLAG. While the player is still riding and at least
      one rival is home, the riders above him in the chain are PARKED ON THE LINE (RF1/L6a pins a
@@ -2202,14 +2207,34 @@ function leaderGap(){
      has finished his own cum is a real time gap and stays. One branch, no new state. */
   if (rows.length && rows[0].fin && !rows[0].me && raceState !== 'finish' && raceState !== 'wreck') {
     var gl = raceTime - rows[0].t;
-    return gl > 0 ? gl : 0;
+    return { v: gl > 0 ? gl : 0, unit: 's' };
+  }
+  /* L10b - THE FIRST NUMBER AFTER THE FLAG IS A DISTANCE, NOT A TIME. The chain below divides the
+     gap by the speed of the rider above him, and at the flag every rival's speed is near zero, so
+     a fixed grid distance came out as 677.9 s while the pack was a few metres away. Until that
+     rider is actually moving - the same 0.25 seg/s knee the wall scrape uses - the gap is the
+     distance to the leader in metres, which needs no divisor. Distance is the unit the board
+     already trusts for a rider still on the road. */
+  var idx = -1;
+  for (var q = 0; q < rows.length; q++) if (rows[q].me) { idx = q; break; }
+  if (idx > 0 && rows[idx - 1].spd < 0.25 * SEG) {
+    var m = Math.round((boardLead() - travelled) / UNITS_PER_MILE * 1609.34);
+    return { v: m > 0 ? m : 0, unit: 'm' };
   }
   var last = 0;
   for (var k = 0; k < rows.length; k++) {
     if (rows[k].gap != null) last = rows[k].gap;
-    if (rows[k].me) return rows[k].gap == null ? last : rows[k].gap;   // L6c: null below an out row
+    if (rows[k].me) return { v: (rows[k].gap == null ? last : rows[k].gap), unit: 's' };   // L6c: null below an out row
   }
-  return -1;
+  return { v: -1, unit: 's' };
+}
+
+/* L10b - ONE TEXT, ONE UNIT. The screen and the accessor both call this, so the instrument cannot
+   report something the screen does not draw: the fourth time this programme has been bitten by
+   exactly that is the time it would stop being an accident. */
+function chipText(g){
+  if (g.unit === 'm') return g.v <= 0 ? 'LEADER' : Math.round(g.v) + 'm';
+  return g.v <= 0.1 ? 'LEADER' : g.v.toFixed(1) + 's';
 }
 
 /* L6a - the drawn depth adds the distance a finished rider has carried past the line. Cars and
@@ -2515,7 +2540,12 @@ function step(dt){
   lean += (leanAngle(steer) * leanSpeedFactor(kmh) - lean) * Math.min(1, 9 * dt);
   /* steering costs speed: the harder the bar is turned the more drive it eats, so a
      rider working the stick is slower than one holding it straight at the same throttle */
-  if (steer) speed = Math.max(0, speed - STEER_DRAG * Math.abs(steer) * dt);
+  /* L10b - A STATIONARY BIKE CANNOT LOSE SPEED BY TURNING THE BARS. This was applied at any
+     speed, so off the tarmac - where the drive is 0.37 on the outer strip and 0.475 on the rough
+     verge, both under STEER_DRAG 0.55 - a held throttle with the stick deflected cost more than
+     it gave and the bike sat at 0 mph forever: nine seconds in the pass's trace, and after every
+     fall in the grass. Above the 0.35 knee this is exactly the drag it always was. */
+  if (steer) speed = Math.max(0, speed - STEER_DRAG * Math.abs(steer) * Math.min(1, speed / 0.35) * dt);
   /* and lean past what the surface can hold loses the balance: 25 ticks (0.42 s) at
      full lock against insufficient grip and the rider is thrown */
   var grip = SURF[surfZone].grip;
@@ -2867,7 +2897,7 @@ window.__rr96 = {
              return { name: f.name, fin: !!f.finished, exit: +((f.exit || 0) / SEG).toFixed(2),
                       depth: +foeDepth(f).toFixed(2), ddSeg: +((f.dist - travelled) / SEG).toFixed(2),
                       drawn: foeDepth(f) <= 34 }; }); },
-  chip: function(){ var g = leaderGap(); return { gap: +g.toFixed(3), txt: g <= 0.1 ? 'LEADER' : g.toFixed(1) + 's' }; },
+  chip: function(){ var g = leaderGapEx(); return { gap: (g.unit === 'm' ? Math.round(g.v) : +g.v.toFixed(3)), unit: g.unit, txt: chipText(g) }; },
   career: function(){ var o = buyOffer(); return { level: level, balance: balance, bike: bike.name, topKmh: +bike.topKmh.toFixed(1),
                               offer: o ? o.name : null, price: o ? o.price : null, afford: o ? o.afford : false,
                               bought: lastBought, levelMul: +levelMul(level).toFixed(4) }; },
