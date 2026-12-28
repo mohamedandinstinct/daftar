@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0215', bytes: 421694 };
+var RR96_BUILD = { id: 'rr96-20261228T0235', bytes: 425774 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -187,7 +187,42 @@ function makeSky(){
   g.fillStyle = gr; g.fillRect(0,0,64,256);
   return t;
 }
-var TEX = makeAsphalt(), SKY = makeSky(), CLOUD = makeCloud();
+function makeGravel(){
+  var t = document.createElement('canvas'); t.width = 256; t.height = 256;
+  var g = t.getContext('2d');
+  g.fillStyle = '#6a5836'; g.fillRect(0, 0, 256, 256);
+  var rnd = mulberry32(23);
+  for (var i = 0; i < 4200; i++) {
+    var v = 60 + Math.floor(rnd() * 90);
+    g.fillStyle = 'rgba(' + (v + 26) + ',' + (v + 12) + ',' + (v - 14) + ',' + (0.10 + rnd() * 0.22) + ')';
+    g.fillRect(rnd() * 256, rnd() * 256, 1 + (rnd() < 0.18 ? 1 : 0), 1);
+  }
+  for (var k = 0; k < 40; k++) {
+    g.fillStyle = 'rgba(40,32,20,' + (0.08 + rnd() * 0.12) + ')';
+    g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 8 + rnd() * 26, 4 + rnd() * 12, rnd() * 3, 0, 6.2832); g.fill();
+  }
+  return t;
+}
+function makeGrass(){
+  var t = document.createElement('canvas'); t.width = 256; t.height = 256;
+  var g = t.getContext('2d');
+  g.fillStyle = '#3a5429'; g.fillRect(0, 0, 256, 256);
+  var rnd = mulberry32(41);
+  for (var k = 0; k < 34; k++) {                 // earth patches under the blades
+    g.fillStyle = 'rgba(74,58,34,' + (0.10 + rnd() * 0.16) + ')';
+    g.beginPath(); g.ellipse(rnd() * 256, rnd() * 256, 10 + rnd() * 34, 6 + rnd() * 18, rnd() * 3, 0, 6.2832); g.fill();
+  }
+  for (var i = 0; i < 2600; i++) {               // blades: short vertical strokes, light and dark
+    var x = rnd() * 256, y = rnd() * 256, hgt = 2 + rnd() * 5;
+    var v = rnd();
+    g.strokeStyle = v > 0.55 ? 'rgba(120,150,80,' + (0.25 + rnd() * 0.35) + ')'
+                             : 'rgba(46,66,32,' + (0.30 + rnd() * 0.35) + ')';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 2, y - hgt); g.stroke();
+  }
+  return t;
+}
+var TEX = makeAsphalt(), GRAVEL = makeGravel(), GRASST = makeGrass(), SKY = makeSky(), CLOUD = makeCloud();
 
 /* ---------------- state -------------------------------------------------- */
 var camPos = 120;        // camera position along the ring, in segments
@@ -435,21 +470,33 @@ function drawWorld(){
       var d   = travelled + z;                      // distance along the road
       var row = Math.floor(d / TEXLEN * 256) & 255;
 
-      // kerb strip, then the asphalt
+      // P11: the surface is drawn as the material the bike is actually on, using P2's zone
+      // edges. It used to be one asphalt sheet from kerb to kerb, so the rough verge and the
+      // outer strip read as more tarmac with only a kerb to say otherwise.
       var kw = 90 * ppu;
       ctx.fillStyle = CURB;
       ctx.fillRect(xl - kw, y, kw + 0.6, 1);
       ctx.fillRect(xr, y, kw + 0.6, 1);
-      ctx.drawImage(TEX, 0, row, 256, 1, xl, y, xr - xl, 1);
+      var cxr = (xl + xr) * 0.5, hs2 = (xr - xl) * 0.5;
+      var xpav = hs2 * 0.74, xrough = hs2 * 0.87;
+      ctx.drawImage(TEX, 0, row, 256, 1, cxr - xpav, y, xpav * 2, 1);
       ctx.fillStyle = 'rgba(150,125,105,0.32)';
-      ctx.fillRect(xl, y, xr - xl, 1);
-
+      ctx.fillRect(cxr - xpav, y, xpav * 2, 1);
+      if (xrough - xpav >= 0.5) {
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr - xrough, y, xrough - xpav, 1);
+        ctx.drawImage(GRAVEL, 0, row, 256, 1, cxr + xpav, y, xrough - xpav, 1);
+      }
+      if (hs2 - xrough >= 0.5) {
+        var grow = (row + 128) & 255;
+        ctx.drawImage(GRASST, 0, grow, 256, 1, cxr - hs2, y, hs2 - xrough, 1);
+        ctx.drawImage(GRASST, 0, grow, 256, 1, cxr + xrough, y, hs2 - xrough, 1);
+      }
       // markings: outer edge lines, dashed lane lines, double yellow centre
       var span = xr - xl;
       var wEdge = Math.max(2.0, 16 * ppu), wLane = Math.max(2.4, 20 * ppu), wYel = Math.max(1.8, 12 * ppu);
       ctx.fillStyle = '#f2efe4';
-      ctx.fillRect(xl + span * 0.022 - wEdge/2, y, wEdge, 1);
-      ctx.fillRect(xl + span * 0.978 - wEdge/2, y, wEdge, 1);
+      ctx.fillRect(xl + span * 0.130 - wEdge/2, y, wEdge, 1);
+      ctx.fillRect(xl + span * 0.870 - wEdge/2, y, wEdge, 1);
       var dashOn = (d % 900) < 470;
       if (dashOn) {
         ctx.fillRect(xl + span * 0.25 - wLane/2, y, wLane, 1);
@@ -1138,12 +1185,14 @@ function drawDash(){
   var y0 = H - dh;
   // the cockpit: tank and fairing the bars are bolted to, seen from behind
   ctx.beginPath();
-  ctx.moveTo(0, y0 + dh * 0.46);
-  ctx.quadraticCurveTo(W * 0.11, y0 + dh * 0.30, W * 0.31, y0 + dh * 0.11);
-  ctx.quadraticCurveTo(W * 0.41, y0 + dh * 0.00, W * 0.45, y0 - dh * 0.05);
-  ctx.quadraticCurveTo(W * 0.50, y0 - dh * 0.10, W * 0.55, y0 - dh * 0.05);
-  ctx.quadraticCurveTo(W * 0.59, y0 + dh * 0.00, W * 0.69, y0 + dh * 0.11);
-  ctx.quadraticCurveTo(W * 0.89, y0 + dh * 0.30, W, y0 + dh * 0.46);
+  // P11: the cowl's top edge follows the original's arc (spec 3.5, measured on the 640x480
+  // frames): 4% of frame height at the edge, 9.4% at 12.5% width, 16.7% at 25%, 22.1% at 37.5%,
+  // 30.6% at the centre. It was a flat 27% band, so the shoulders sat 4-6 points too high and a
+  // phone screen read as "the bottom quarter".
+  var COWL = [[0.000, 0.040], [0.125, 0.094], [0.250, 0.167], [0.375, 0.221], [0.500, 0.306]];
+  ctx.moveTo(0, H - H * COWL[0][1]);
+  for (var cw1 = 1; cw1 < COWL.length; cw1++) ctx.lineTo(W * COWL[cw1][0], H - H * COWL[cw1][1]);
+  for (var cw2 = COWL.length - 2; cw2 >= 0; cw2--) ctx.lineTo(W * (1 - COWL[cw2][0]), H - H * COWL[cw2][1]);
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
   var cg = ctx.createLinearGradient(0, y0, 0, H);
   cg.addColorStop(0, '#26262e'); cg.addColorStop(0.45, '#111116'); cg.addColorStop(1, '#050507');
@@ -1190,7 +1239,7 @@ function drawDash(){
   hand(-dh * 0.10); hand(W + dh * 0.10);
 
   // a cream-faced gauge with a red needle, like the pair on the bars
-  function gauge(cx, cy, r, v, maxv, label){
+  function gauge(cx, cy, r, v, maxv, label, lbl){
     // the well the gauge is sunk into: shadow above the bezel, light on its lower lip
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.beginPath(); ctx.arc(cx, cy - r * 0.10, r * 1.30, 0, 6.2832); ctx.fill();
@@ -1215,9 +1264,16 @@ function drawDash(){
     if (r > 16) {
       ctx.fillStyle = '#20202a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = 'bold ' + Math.round(r * 0.24) + 'px ui-monospace,Menlo,monospace';
-      for (var i = 0; i <= 10; i += 2) {
-        var a = a0 + (a1 - a0) * (i / 10);
-        ctx.fillText(String(Math.round(maxv * i / 10)), cx + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52);
+      if (lbl) {
+        for (var li = 0; li < lbl.length; li++) {
+          var la = a0 + (a1 - a0) * (lbl[li] / maxv);
+          ctx.fillText(String(lbl[li]), cx + Math.cos(la) * r * 0.52, cy + Math.sin(la) * r * 0.52);
+        }
+      } else {
+        for (var i = 0; i <= 10; i += 2) {
+          var a = a0 + (a1 - a0) * (i / 10);
+          ctx.fillText(String(Math.round(maxv * i / 10)), cx + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52);
+        }
       }
     }
     var t = Math.max(0, Math.min(1, v / maxv));
@@ -1235,8 +1291,11 @@ function drawDash(){
     ctx.fillText(label, cx, cy + r * 0.46);
   }
   var gr = dh * 0.34, gcy = y0 + dh * 0.63;
-  var dialMax = Math.max(150, Math.ceil(bike.vmaxMph / 50) * 50);
-  gauge(W * 0.345, gcy, gr, mph(), dialMax, 'MPH');
+  // P11: the original's speedo is a 0-320 km/h face read in km/h (spec 2.2, HUD table:
+  // centre (235,435) r85, labels at 160/240/320). The Rat's 190 km/h top is 59% of 320, the
+  // same proportion the reference's placeholder reads, so only the face and the number change.
+  var dialMax = Math.max(320, Math.ceil(bike.topKmh / 40) * 40);
+  gauge(W * 0.345, gcy, gr, mph() * KMH_PER_MPH, dialMax, 'KM/H', [0, 80, 160, 240, 320]);
   gauge(W * 0.655, gcy, gr, tacho, 11, 'RPM');
 
   // centre panel: the trip distance, as on the original
@@ -1248,47 +1307,21 @@ function drawDash(){
   ctx.fillStyle = '#7d7a6c'; ctx.font = 'bold ' + Math.round(dh * 0.10) + 'px ui-monospace,Menlo,monospace';
   ctx.fillText('MI', px, y0 + dh * 0.92);
 
-  // the two rivals: name and a health strip down the inside of each bar
-  function rival(sx, nm, hp){
-    var sw = Math.max(6, dh * 0.075), sh = dh * 0.30, sy = y0 + dh * 0.42;
-    ctx.fillStyle = '#1a1a20'; ctx.fillRect(sx - sw / 2, sy, sw, sh);
-    var hg = ctx.createLinearGradient(0, sy, 0, sy + sh);
-    hg.addColorStop(0, '#3fa63a'); hg.addColorStop(0.55, '#d8c53a'); hg.addColorStop(1, '#c02a1e');
-    ctx.fillStyle = hg; ctx.fillRect(sx - sw / 2, sy + sh * (1 - Math.max(0, Math.min(1, hp))), sw, sh * Math.max(0, Math.min(1, hp)));
-    ctx.strokeStyle = 'rgba(210,205,190,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(sx - sw / 2, sy, sw, sh);
-    ctx.fillStyle = '#efe9d8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold ' + Math.round(dh * 0.155) + 'px ui-monospace,Menlo,monospace';
-    ctx.fillText(nm, sx, y0 + dh * 0.87);
-  }
-  var rv = foes.filter(function(f){ return f.kind === 'rival' && f.down <= 0; })
-             .sort(function(a, b){ return Math.abs(a.dist - travelled) - Math.abs(b.dist - travelled); });
-  rival(W * 0.215, rv[0] ? rv[0].name : '—', rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0);
-  rival(W * 0.785, rv[1] ? rv[1].name : '—', rv[1] ? (rv[1].hp == null ? 1 : rv[1].hp) : 0);
-  lastBars = [ { name: rv[0] ? rv[0].name : '-', hp: rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0 },
-               { name: rv[1] ? rv[1].name : '-', hp: rv[1] ? (rv[1].hp == null ? 1 : rv[1].hp) : 0 } ];
 
-  // player health: the short segmented bar on the binnacle, and the gap readout
-  var bw = Math.min(W * 0.10, dh * 0.95), bx = W * 0.50 - bw / 2, by = y0 + dh * 0.105, bh = Math.max(4, dh * 0.075);
-  var hp = Math.max(0, 1 - damage);
-  ctx.fillStyle = '#141419'; ctx.fillRect(bx, by, bw, bh);
-  for (var i = 0; i < 10; i++) {
-    var seg = bw / 10;
-    ctx.fillStyle = i / 10 < hp ? (i < 4 ? '#3fa63a' : (i < 7 ? '#d8c53a' : '#c02a1e')) : '#20202a';
-    ctx.fillRect(bx + i * seg + 1, by + 1, seg - 2, bh - 2);
-  }
-  if (barFlash > 0) {
-    ctx.strokeStyle = 'rgba(255,120,90,' + (0.9 * Math.min(1, barFlash / 0.30)).toFixed(2) + ')';
-    ctx.lineWidth = 3; ctx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
-  }
-  ctx.strokeStyle = 'rgba(210,205,190,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(bx, by, bw, bh);
+  // the gap readout: labelled, and the arrow is gone
   var lead = travelled;
   for (var i = 0; i < foes.length; i++) if (foes[i].dist > lead) lead = foes[i].dist;
   var gap = lead - travelled;
-  var gt = (gap <= 0 ? '\u2191' : '\u2193') + Math.abs(gap / UNITS_PER_MILE).toFixed(3);
-  var gfs = Math.round(Math.min(dh * 0.16, 18));
+  var gfs = Math.round(Math.min(dh * 0.155, 17));
+  var lfs = Math.round(Math.max(7, Math.min(dh * 0.082, 10)));
+  var glab = 'GAP TO LEADER';
+  var gtxt = gap <= 0.0005 ? 'LEADER' : (gap / UNITS_PER_MILE).toFixed(3) + ' MI';
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
-  var gw = ctx.measureText(gt).width;
-  var gx = Math.max(6, W * 0.215 - 14 - gw), gy = y0 + dh * 0.42;   // on the binnacle, not floating over the road
+  var gw = ctx.measureText(gtxt).width;
+  ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
+  var glw = ctx.measureText(glab).width;
+  var gx = Math.max(8, W * 0.022), gy = H * 0.055;
+  var gbw = Math.max(gw, glw) + gfs * 0.7;
   // the gear ladder: seven steps, one per gear, lit up to the gear the box is in. It runs across the
   // centre panel rather than up it, because the rider's back covers the upper half of the panel.
   var gw2 = dh * 0.098, ggap = dh * 0.022, gtot = 7 * gw2 + 6 * ggap;
@@ -1300,10 +1333,57 @@ function drawDash(){
     ctx.fillRect(gx0 + gi * (gw2 + ggap), gy0, gw2, gh2);
   }
   ctx.fillStyle = 'rgba(6,6,9,0.80)';
-  ctx.fillRect(gx - gfs * 0.34, gy - gfs * 0.72, gw + gfs * 0.68, gfs * 1.44);
-  ctx.fillStyle = '#cf2a1c'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(gt, gx, gy);
+  ctx.fillRect(gx - gfs * 0.30, gy, gbw, dh * 0.30);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#9c9a90'; ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText(glab, gx, gy + dh * 0.072);
+  ctx.fillStyle = gap <= 0.0005 ? '#f0e6bd' : '#efe9d8';
+  ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
+  ctx.fillText(gtxt, gx, gy + dh * 0.198);
   if (drop) ctx.restore();
+}
+
+/* P11: the two health bars, drawn after the stick and the pad so an instrument is never
+   covered by a control. The source puts the player's bar left of centre (x 22.5-27.3% of
+   width, y 5.2-19.2% of height from the bottom) and the opponent's right (x 68.3-78.9%,
+   y 8.5-19.2%), inboard of the dials, names at the bottom corners. */
+function drawBars(){
+  function healthBar(cx, wf, fTop, fBot, nm, hp, down, flash){
+    var sw = W * wf, sx0 = W * cx - sw / 2;
+    var sy = H - H * fBot, sh = H * (fBot - fTop);
+    ctx.fillStyle = '#141419'; ctx.fillRect(sx0, sy, sw, sh);
+    var hh = sh * Math.max(0, Math.min(1, hp));
+    var hg = ctx.createLinearGradient(0, sy + sh, 0, sy);
+    hg.addColorStop(0, '#c02a1e'); hg.addColorStop(0.45, '#d8c53a'); hg.addColorStop(1, '#3fa63a');
+    ctx.fillStyle = hg; ctx.fillRect(sx0, sy + sh - hh, sw, hh);
+    if (flash > 0) {
+      ctx.strokeStyle = 'rgba(255,120,90,' + (0.9 * Math.min(1, flash / 0.30)).toFixed(2) + ')';
+      ctx.lineWidth = 3; ctx.strokeRect(sx0 - 2, sy - 2, sw + 4, sh + 4);
+    }
+    ctx.strokeStyle = 'rgba(210,205,190,0.55)'; ctx.lineWidth = 1; ctx.strokeRect(sx0, sy, sw, sh);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = down > 0 ? '#c02a1e' : '#efe9d8';
+    ctx.font = 'bold ' + Math.round(H * 0.026) + 'px ui-monospace,Menlo,monospace';
+    ctx.fillText(nm, W * cx, sy + sh + H * 0.028);
+    if (down > 0) {
+      ctx.fillStyle = '#c02a1e'; ctx.font = 'bold ' + Math.round(H * 0.031) + 'px ui-monospace,Menlo,monospace';
+      ctx.fillText('DOWN', W * cx, sy + sh * 0.5);
+    }
+  }
+  // the rival you just hit stays in the panel while he is hit or down, so the bar you made
+  // fall is the bar you are looking at; otherwise the panel is the nearest rival
+  var rv = foes.filter(function(f){ return f.kind === 'rival'; })
+             .sort(function(a, b){
+               var pa = (a.down > 0 || a.hitTimer > 0.2) ? 0 : 1;
+               var pb = (b.down > 0 || b.hitTimer > 0.2) ? 0 : 1;
+               if (pa !== pb) return pa - pb;
+               return Math.abs(a.dist - travelled) - Math.abs(b.dist - travelled); });
+  var myHp = Math.max(0, 1 - damage);
+  var rvHp = rv[0] ? (rv[0].hp == null ? 1 : rv[0].hp) : 0;
+  var rvDn = rv[0] ? (rv[0].down || 0) : 0;
+  healthBar(0.249, 0.048, 0.052, 0.192, 'YOU', myHp, 0, barFlash);
+  healthBar(0.736, 0.106, 0.085, 0.192, rv[0] ? rv[0].name : '\u2014', rvHp, rvDn, 0);
+  lastBars = [ { name: 'YOU', hp: myHp }, { name: rv[0] ? rv[0].name : '-', hp: rvHp, down: rvDn } ];
 }
 
 /* the race's own words: countdown, finish, crash dust and the impact flash. Drawn
@@ -2169,6 +2249,7 @@ function frame(now){
   drawDash();
   drawAttack();
   drawPad(); drawStick();
+  drawBars();
   frameNo++;
   drawOverlay();
   if (flashT > 0) flashT = Math.max(0, flashT - dt * 1.1);
