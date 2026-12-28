@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0200', bytes: 418664 };
+var RR96_BUILD = { id: 'rr96-20261228T0215', bytes: 421694 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -304,8 +304,9 @@ function resize(){
 window.addEventListener('resize', resize);
 
 /* ---------------- projection --------------------------------------------- */
+var GROUND_GRAD = null, GROUND_KEY = '';
 /* one projected road segment, in screen space */
-function projectSegment(base, frac, i){
+function projectSegment(base, frac, i, o){
   var idx = base + i;
   var dn  = (i - frac + EYE) * SEG;      // depth of the near edge, units
   if (dn < 0.30 * SEG) dn = 0.30 * SEG;  // never project the road from behind the eye
@@ -320,14 +321,17 @@ function projectSegment(base, frac, i){
   var yn = ring.cy[idx]   - y0 - y1 * i;
   var yf = ring.cy[idx+1] - y0 - y1 * (i + 1);
   var sn = FOCAL / dn, sf = FOCAL / df;
-  return {
-    dn: dn, df: df,
-    syN: HORIZON + (CAMH - yn) * sn, syF: HORIZON + (CAMH - yf) * sf,
-    xlN: CX + (xn - ROADW/2) * sn,  xrN: CX + (xn + ROADW/2) * sn,
-    xlF: CX + (xf - ROADW/2) * sf,  xrF: CX + (xf + ROADW/2) * sf,
-    sn: sn, sf: sf, xn: xn, yn: yn
-  };
+  // the caller's record is filled in place: a fresh object per segment per frame is
+  // forty-odd allocations sixty times a second, which is what the collector was chasing
+  var o2 = o || {};
+  o2.dn = dn; o2.df = df;
+  o2.syN = HORIZON + (CAMH - yn) * sn; o2.syF = HORIZON + (CAMH - yf) * sf;
+  o2.xlN = CX + (xn - ROADW/2) * sn;   o2.xrN = CX + (xn + ROADW/2) * sn;
+  o2.xlF = CX + (xf - ROADW/2) * sf;   o2.xrF = CX + (xf + ROADW/2) * sf;
+  o2.sn = sn; o2.sf = sf; o2.xn = xn; o2.yn = yn;
+  return o2;
 }
+var SEG_BUF = [], SEG_REC = [];      // the per-frame segment list and its records, reused
 
 
 /* a deterministic hash, so the sky is the same sky every frame */
@@ -370,7 +374,7 @@ var GRASS = '#3f5c33', CURB = '#7d7260';
 
 function drawWorld(){
   var base = Math.floor(camPos), frac = camPos - base;
-  var i, s, segs = [];
+  var i, s, segs = SEG_BUF; segs.length = 0;
 
   ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
   // sky, then the ground plane below the horizon
@@ -388,12 +392,19 @@ function drawWorld(){
     ctx.drawImage(CLOUD, cxp, cyp, cw, ch);
     ctx.globalAlpha = 1;
   }
-  var gg = ctx.createLinearGradient(0, HORIZON, 0, H);
-  gg.addColorStop(0, '#42503d'); gg.addColorStop(0.06, GRASS); gg.addColorStop(1, '#2c3f25');
-  ctx.fillStyle = gg; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+  var gk = HORIZON + ':' + H;
+  if (gk !== GROUND_KEY) {                        // rebuilt only when the frame size changes
+    GROUND_GRAD = ctx.createLinearGradient(0, HORIZON, 0, H);
+    GROUND_GRAD.addColorStop(0, '#42503d'); GROUND_GRAD.addColorStop(0.06, GRASS); GROUND_GRAD.addColorStop(1, '#2c3f25');
+    GROUND_KEY = gk;
+  }
+  ctx.fillStyle = GROUND_GRAD; ctx.fillRect(0, HORIZON, W, H - HORIZON);
   drawHills();
 
-  for (i = -1; i < VIEWSEG; i++) segs.push(projectSegment(base, frac, i));
+  for (i = -1; i < VIEWSEG; i++) {
+    var srec = SEG_REC[i + 1] || (SEG_REC[i + 1] = {});
+    segs.push(projectSegment(base, frac, i, srec));
+  }
 
   // the finish line: a chequered band across the road at the finish distance
   var fd = (finishMiles * UNITS_PER_MILE - travelled) / SEG + EYE;
@@ -982,9 +993,10 @@ function drawRival(g, w, h, f){
   var IM = RIVAL_SPRITES[(f.spriteIdx || 0) % 4] || RIDER_IMG;
   drawBike(g, w, h, IM);
 }
+var FOE_LIST = [];
 function drawFoes(){
   buildRivalSprites();
-  var list = [];
+  var list = FOE_LIST; list.length = 0;
   for (var i = 0; i < foes.length; i++) {
     var f = foes[i];
     var d = foeDepth(f);
@@ -2096,7 +2108,45 @@ function hudText(){
 
 var STEP = 1 / 60, acc = 0;   // fixed step: a slow frame advances the world by the time that
                               // actually passed instead of the world running at the frame rate
+/* ---------------- performance readout (?perf=1) --------------------------
+   A diagnostic, off by default: it samples the frame interval, keeps the last
+   ten seconds and prints last / median / p95 / worst in the top-left corner and
+   to the console once a second. With the switch off it costs one boolean test
+   per frame and draws nothing, so the picture is untouched. */
+var PERF_ON = /[?&]perf=1/.test(location.search);
+var perfBuf = [], PERF_N = 600, perfPrev = 0, perfLogT = 0;
+function perfSample(now){
+  if (!PERF_ON) return;
+  if (perfPrev) { perfBuf.push(now - perfPrev); if (perfBuf.length > PERF_N) perfBuf.shift(); }
+  perfPrev = now;
+}
+function perfStats(){
+  var a = perfBuf.slice().sort(function(x, y){ return x - y; });
+  if (!a.length) return { last: 0, med: 0, p95: 0, worst: 0, n: 0 };
+  return { last: +perfBuf[perfBuf.length - 1].toFixed(1),
+           med: +a[Math.floor(a.length * 0.50)].toFixed(1),
+           p95: +a[Math.min(a.length - 1, Math.floor(a.length * 0.95))].toFixed(1),
+           worst: +a[a.length - 1].toFixed(1), n: a.length };
+}
+function drawPerf(now){
+  if (!PERF_ON) return;
+  var s = perfStats();
+  var txt = 'frame ' + s.last.toFixed(1) + ' ms   med ' + s.med.toFixed(1) +
+            '   p95 ' + s.p95.toFixed(1) + '   worst ' + s.worst.toFixed(1);
+  ctx.save();
+  ctx.font = 'bold ' + Math.max(9, Math.round(H * 0.030)) + 'px ui-monospace,Menlo,monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  var tw = ctx.measureText(txt).width;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(H * 0.014, H * 0.014, tw + H * 0.030, H * 0.050);
+  ctx.fillStyle = '#8ef0a8';
+  ctx.fillText(txt, H * 0.028, H * 0.026);
+  ctx.restore();
+  if (now - perfLogT > 1000) { perfLogT = now; console.log('[perf] ' + txt); }
+}
+
 function frame(now){
+  perfSample(now);
   if (!last) last = now;
   var dt = (now - last) / 1000; last = now;
   if (dt > 0.5) dt = 0.5;     // a real stall must not teleport the field
@@ -2140,12 +2190,18 @@ function frame(now){
     if (dq.t > 0) { dq.t -= dt; dq.x += dq.vx * dt; dq.y += dq.vy * dt; dq.vy += 0.5 * dt; } }
   audioTick();
   hud.textContent = SHOW_HUD ? hudText() : '';
+  drawPerf(now);
   requestAnimationFrame(frame);
 }
 
 /* ---------------- input -------------------------------------------------- */
 function down(x, y, id){
-  audioStart();
+  /* The audio context has to be created inside a gesture, but not inside the frame that
+     answers this touch: opening the audio device costs about two frames, and the stick
+     has to move on this one. So the creation is queued to the next task - still inside
+     the same user activation - and every later touch, sound and engine tick calls
+     audioWake() so a context that comes up suspended is resumed on the next gesture. */
+  if (!AC) setTimeout(audioStart, 0); else audioWake();
   if (raceState === 'finish' || raceState === 'wreck') restartRace();
   if (raceState === 'ready') { raceState = 'countdown'; countdown = 0.9; }   // the first touch starts it
   var z = padZone(x, y);
@@ -2213,6 +2269,7 @@ function restartRace(){
 /* ---------------- capture / debug hooks ---------------------------------- */
 window.__rr96 = {
   build: function(){ return RR96_BUILD; },
+  perf: function(){ return perfStats(); },
   bike: function(){ return { name: bike.name, dearer: bike.dearer, topKmh: +bike.topKmh.toFixed(1),
                              vmaxMph: +bike.vmaxMph.toFixed(1), gear: gear, rpm: +tacho.toFixed(2),
                              shifts: shiftLog.slice(), vmax: +bike.vmax.toFixed(3) }; },
