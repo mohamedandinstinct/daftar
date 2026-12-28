@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0605', bytes: 433739 };
+var RR96_BUILD = { id: 'rr96-20261228T0610', bytes: 435767 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1480,7 +1480,9 @@ function drawOverlay(){
       var col = k < 7 ? 0 : 1, row = k < 7 ? k : k - 7;
       var x = W * 0.13 + col * W * 0.40, y = top + row * lh;
       ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
-      var gtxt = r.place === 1 ? 'leader' : '+' + r.gap.toFixed(3);
+      var gtxt;
+      if (r.gapKind === 'time') gtxt = r.place === 1 ? r.t.toFixed(1) + 's' : '+' + r.gap.toFixed(1) + 's';
+      else gtxt = r.place === 1 ? 'leader' : '+' + r.gap.toFixed(3);
       ctx.fillText((r.me ? '>' : ' ') + String(r.place).padStart(2, ' ') + '  ' + r.name.padEnd(8, ' ') + gtxt, x, y);
     }
     ctx.textAlign = 'center'; ctx.fillStyle = '#9a958a';
@@ -1925,24 +1927,45 @@ var nPunch = 0, nBrush = 0, nCar = 0, nCrash = 0, atkGap = 0;
    actually covered when the flag came, with the player's own row marked */
 var finishBoard = [];
 function buildBoard(){
+  var line = finishMiles * UNITS_PER_MILE;
   var rows = [];
   for (var i = 0; i < foes.length; i++) {
     var f = foes[i];
     if (f.kind !== 'rival') continue;
-    rows.push({ name: f.name, dist: f.dist, me: false });
+    rows.push({ name: f.name, dist: Math.min(f.dist, line), me: false,
+                fin: !!f.finished, t: f.finishTime == null ? null : f.finishTime });
   }
-  rows.push({ name: 'YOU', dist: travelled, me: true });
-  rows.sort(function(a, b){ return b.dist - a.dist; });
-  var lead = rows[0].dist;
+  rows.push({ name: 'YOU', dist: Math.min(travelled, line), me: true,
+              fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime });
+  /* RF1 - a rider who has crossed shows the time he crossed and the interval to the rider
+     ahead in time; a rider still out on the road keeps the distance gap. No row can report
+     distance ridden after the race, because no rider's distance passes the line. */
+  rows.sort(function(a, b){
+    if (a.fin !== b.fin) return a.fin ? -1 : 1;
+    if (a.fin) return (a.t - b.t) || (b.dist - a.dist);
+    return b.dist - a.dist;
+  });
   for (var k = 0; k < rows.length; k++) {
-    rows[k].place = k + 1;
-    rows[k].gap = (lead - rows[k].dist) / UNITS_PER_MILE;
+    var r = rows[k];
+    r.place = k + 1;
+    if (r.fin) {
+      var ah = k > 0 ? rows[k - 1] : null;
+      r.gap = (ah && ah.fin) ? Math.max(0, r.t - ah.t) : 0;
+      r.gapKind = 'time';
+    } else {
+      var ad = k > 0 ? rows[k - 1].dist : r.dist;
+      r.gap = (ad - r.dist) / UNITS_PER_MILE;
+      r.gapKind = 'dist';
+    }
   }
   finishBoard = rows;
 }
 
 function foeDepth(f){ return (f.dist - travelled) / SEG + EYE; }
-function boardLead(){ var l = travelled; for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'rival' && foes[i].dist > l) l = foes[i].dist; return l; }
+/* RF1 - the lead is a lead in the RACE, never distance ridden after it: no rival's
+   distance can pass the line, so the gap the board reports stops at the flag. */
+function boardLead(){ var cap = finishMiles * UNITS_PER_MILE, l = Math.min(travelled, cap);
+  for (var i = 0; i < foes.length; i++) if (foes[i].kind === 'rival' && foes[i].dist > l) l = Math.min(foes[i].dist, cap); return l; }
 
 /* traffic keeps to lane centres, not to the kerb: four lanes across the road,
    with a little jitter so two cars are never in the same groove */
@@ -2034,6 +2057,9 @@ function updateFoes(dt){
     if (f === demoRival) { f.dist = travelled + SEG * 0.55; f.lat = riderLat + 130 * RWK; f.speed = 1; }
     f.wobble += dt * 2.2;
     if (f.kind === 'rival') {
+      /* RF1 - a rival who has crossed the line has finished: he holds the distance he
+         crossed at, his place and his time, and nothing about him advances after it. */
+      if (f.finished) continue;
       // his own pace, a constant of his own and never the player's speed
       if (f.vnow == null) f.vnow = 0;
       if (raceState !== 'countdown') {
@@ -2043,6 +2069,10 @@ function updateFoes(dt){
       var pace = f.vnow * (0.985 + 0.015 * Math.sin(f.wobble * 0.8 + f.seed));
       if (f.down > 0) pace *= 0.22;
       f.dist += pace * dt * SEG;
+      if (f.dist >= finishMiles * UNITS_PER_MILE) {          // RF1: he crosses, and stops
+        f.dist = finishMiles * UNITS_PER_MILE;
+        f.finished = true; f.finishTime = raceTime;
+      }
       // his own line: he drifts in his lane and picks a new one now and then
       f.lineT -= dt;
       if (f.lineT <= 0) {
@@ -2064,7 +2094,7 @@ function updateFoes(dt){
     if (f.down > 0) { f.down -= dt; if (f.kind !== 'rival') f.dist += speed * 0.5 * dt * SEG; }
     if (f.dist < travelled - SEG * 0.15 && f.kind !== 'rival') { if (!spawnFoe(f, true, 'car')) { foes.splice(i, 1); i--; } }
     var dd = f.dist - travelled, dl = f.lat - riderLat;
-    if (f.down <= 0 && dd > -SEG * 0.85 && dd < SEG * 0.85 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
+    if (!f.finished && f.down <= 0 && dd > -SEG * 0.85 && dd < SEG * 0.85 && Math.abs(dl) < (f.kind === 'car' ? 155 : 105)) {
       if (f.kind === 'car') {
         // The source tests the CLOSING speed between the two bodies, not the player's own:
         // HandleBikeCollisionResponse throws the rider only when the bike's forward speed
@@ -2255,7 +2285,10 @@ function step(dt){
   for (var i = 0; i < foes.length; i++) {
     if (foes[i].kind !== 'rival') continue;
     racers++;
-    if (foes[i].dist > travelled) ahead++;
+    /* RF1 - a rival who has crossed is still ahead of a rider who has not: his distance is
+       parked on the line, so equality at the line must count as ahead or every finisher
+       disappears from the place count. */
+    if (foes[i].finished || foes[i].dist > travelled) ahead++;
   }
   place = 1 + ahead;
   placeTotal = racers + 1;
@@ -2502,7 +2535,8 @@ window.__rr96 = {
     var rows = [];
     for (var i = 0; i < foes.length; i++) { var f = foes[i];
       if (f.kind !== 'rival') continue;
-      rows.push({ name: f.name, dist: f.dist, hp: f.hp == null ? 1 : f.hp, down: f.down, lat: f.lat }); }
+      rows.push({ name: f.name, dist: f.dist, hp: f.hp == null ? 1 : f.hp, down: f.down, lat: f.lat,
+                  finished: !!f.finished, finishT: f.finishTime == null ? null : +f.finishTime.toFixed(2) }); }
     rows.push({ name: 'YOU', dist: travelled, me: true, lat: riderLat });
     rows.sort(function(a, b){ return b.dist - a.dist; });
     var lead = rows[0].dist;
@@ -2516,7 +2550,7 @@ window.__rr96 = {
       return { name: f.name, topFrac: +f.topFrac.toFixed(3), topMph: +(f.vmax * SEG * 3600 / UNITS_PER_MILE).toFixed(1),
                startSeg: +((f.dist - travelled) / SEG).toFixed(2) }; });
   },
-  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3) }; }); },
+  board: function(){ return finishBoard.map(function(r){ return { place: r.place, name: r.name, me: r.me, gap: +r.gap.toFixed(3), kind: r.gapKind, fin: r.fin, t: r.t == null ? null : +r.t.toFixed(2) }; }); },
   bars: function(){ return lastBars.map(function(b){ return { name: b.name, hp: +b.hp.toFixed(2) }; }); },
   finish: function(){ return { place: finishPlace, of: placeTotal, gap: +finishGap.toFixed(3), time: +raceTime.toFixed(2), miles: +(travelled / UNITS_PER_MILE).toFixed(3), wreck: !!finishWreck, state: raceState }; },
   lean: function(){ return { physDeg: +(lean * 57.2958).toFixed(2), drawDeg: +(lastDrawLean * 57.2958).toFixed(2),
