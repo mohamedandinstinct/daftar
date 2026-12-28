@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T0650', bytes: 437972 };
+var RR96_BUILD = { id: 'rr96-20261228T0715', bytes: 438589 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1350,7 +1350,8 @@ function drawDash(){
   ctx.fillText('MI', px, y0 + dh * 0.92);
 
 
-  // the gap readout: labelled, and the arrow is gone
+  // the gap readout: labelled, and the arrow is gone. BD1 - it is hidden on the finish
+  // screen, where every finisher is on the line and the number answers nothing.
   var lead = travelled;
   for (var i = 0; i < foes.length; i++) if (foes[i].dist > lead) lead = foes[i].dist;
   var gap = lead - travelled;
@@ -1374,14 +1375,14 @@ function drawDash(){
     ctx.fillStyle = gi <= gear ? '#f0e6bd' : '#31313d';
     ctx.fillRect(gx0 + gi * (gw2 + ggap), gy0, gw2, gh2);
   }
-  ctx.fillStyle = 'rgba(6,6,9,0.80)';
-  ctx.fillRect(gx - gfs * 0.30, gy, gbw, dh * 0.30);
+  if (raceState !== 'finish' && raceState !== 'wreck') { ctx.fillStyle = 'rgba(6,6,9,0.80)';
+  ctx.fillRect(gx - gfs * 0.30, gy, gbw, dh * 0.30); }
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#9c9a90'; ctx.font = 'bold ' + lfs + 'px ui-monospace,Menlo,monospace';
-  ctx.fillText(glab, gx, gy + dh * 0.072);
+  if (raceState !== 'finish' && raceState !== 'wreck') ctx.fillText(glab, gx, gy + dh * 0.072);
   ctx.fillStyle = gap <= 0.0005 ? '#f0e6bd' : '#efe9d8';
   ctx.font = 'bold ' + gfs + 'px ui-monospace,Menlo,monospace';
-  ctx.fillText(gtxt, gx, gy + dh * 0.198);
+  if (raceState !== 'finish' && raceState !== 'wreck') ctx.fillText(gtxt, gx, gy + dh * 0.198);
   if (drop) ctx.restore();
 }
 
@@ -1485,9 +1486,7 @@ function drawOverlay(){
       var col = k < 7 ? 0 : 1, row = k < 7 ? k : k - 7;
       var x = W * 0.13 + col * W * 0.40, y = top + row * lh;
       ctx.fillStyle = r.me ? '#f0c040' : '#c8c2b0';
-      var gtxt;
-      if (r.gapKind === 'time') gtxt = r.place === 1 ? r.t.toFixed(1) + 's' : '+' + r.gap.toFixed(1) + 's';
-      else gtxt = r.place === 1 ? 'leader' : '+' + r.gap.toFixed(3);
+      var gtxt = r.place === 1 ? (r.fin ? r.t.toFixed(1) : '0.0') + 's' : '+' + r.gap.toFixed(1) + 's';
       ctx.fillText((r.me ? '>' : ' ') + String(r.place).padStart(2, ' ') + '  ' + r.name.padEnd(8, ' ') + gtxt, x, y);
     }
     ctx.textAlign = 'center'; ctx.fillStyle = '#9a958a';
@@ -1938,10 +1937,12 @@ function buildBoard(){
     var f = foes[i];
     if (f.kind !== 'rival') continue;
     rows.push({ name: f.name, dist: Math.min(f.dist, line), me: false,
-                fin: !!f.finished, t: f.finishTime == null ? null : f.finishTime });
+                fin: !!f.finished, t: f.finishTime == null ? null : f.finishTime,
+                spd: Math.max(1, (f.vnow == null ? SPEED_MAX * 0.9 : f.vnow) * SEG) });
   }
   rows.push({ name: 'YOU', dist: Math.min(travelled, line), me: true,
-              fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime });
+              fin: travelled / UNITS_PER_MILE >= finishMiles, t: raceTime,
+              spd: Math.max(1, speed * SEG) });
   /* RF1 - a rider who has crossed shows the time he crossed and the interval to the rider
      ahead in time; a rider still out on the road keeps the distance gap. No row can report
      distance ridden after the race, because no rider's distance passes the line. */
@@ -1950,18 +1951,19 @@ function buildBoard(){
     if (a.fin) return (a.t - b.t) || (b.dist - a.dist);
     return b.dist - a.dist;
   });
+  /* BD1 - ONE UNIT. Row 1 carries the winner's finishing time; every row below it carries
+     the time interval to the rider ahead, added down the order, so the column is in seconds
+     throughout, marked on every row, and never decreases as you read down it. A rider still
+     out on the road is converted at the speed of the rider ahead of him. */
+  var cum = 0;
   for (var k = 0; k < rows.length; k++) {
     var r = rows[k];
     r.place = k + 1;
-    if (r.fin) {
-      var ah = k > 0 ? rows[k - 1] : null;
-      r.gap = (ah && ah.fin) ? Math.max(0, r.t - ah.t) : 0;
-      r.gapKind = 'time';
-    } else {
-      var ad = k > 0 ? rows[k - 1].dist : r.dist;
-      r.gap = (ad - r.dist) / UNITS_PER_MILE;
-      r.gapKind = 'dist';
-    }
+    if (k === 0) { r.gap = 0; continue; }
+    var ah = rows[k - 1];
+    if (r.fin && ah.fin) cum += Math.max(0, r.t - ah.t);
+    else cum += Math.max(0, ah.dist - r.dist) / Math.max(1, ah.spd || 1);
+    r.gap = cum;
   }
   finishBoard = rows;
 }
