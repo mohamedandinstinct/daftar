@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261228T1436', bytes: 466526 };
+var RR96_BUILD = { id: 'rr96-20261228T1555', bytes: 467893 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -288,6 +288,7 @@ var throttle = false, brake = false, steer = 0, steerHold = null, lookBack = fal
    riding (20 mph), which is the moment a time becomes something he can use. Latched for the
    race and reset in restartRace(): no flicker, and a man on the ground reads a distance. */
 var chipMode = 'm';
+var bestPaceE = 0;   // L10f: the best average pace of this race, monotone, so a stop cannot dilute the basis
 /* The stick is an axis, not a switch. STICK_R is the radius the stick is DRAWN at, and it is also the
    distance that counts as full deflection, so what the player sees and what the code reads are the same
    number. Before this the divisor was 70 against a ring drawn at 46, which put the top of the visible
@@ -2203,6 +2204,14 @@ function buildBoard(){ finishBoard = boardRowsNow(); }
    above him and reads LEADER. */
 function leaderGapEx(){
   var rows = boardRowsNow();
+  /* L10f - ONE DEFINITION FOR THE WHOLE SECONDS PHASE, AND A BASIS THAT SURVIVES A STOP. The chip
+     is now his projected finish minus mine, wherever either of us is. The basis for my projection
+     is my own pace so far, or my current speed if that is higher - Math.max of two continuous
+     quantities is continuous, and at a standstill it holds at my average instead of collapsing to
+     the floor (half a mile left at 165.6 units/s read 258 s; at a mile and a half, 775 s). */
+  var lineE = finishMiles * UNITS_PER_MILE;
+  if (travelled / Math.max(1, raceTime) > bestPaceE) bestPaceE = travelled / Math.max(1, raceTime);
+  var myBasisE = Math.max(bestPaceE, speed);
   /* L7b - THE CHIP MUST NOT MEASURE TO THE FLAG. While the player is still riding and at least
      one rival is home, the riders above him in the chain are PARKED ON THE LINE (RF1/L6a pins a
      finished rival's distance at the line), so his own segment took the distance branch and
@@ -2218,8 +2227,7 @@ function leaderGapEx(){
        the winner crossed", not "how far behind him you are". Project his OWN finish at his own
        pace and subtract the leader's: at the crossing it reads exactly the time he needs for the
        distance left, and it holds while he matches the leader's pace and rises when he does not. */
-    var lineE = finishMiles * UNITS_PER_MILE;
-    var remainE = (lineE - travelled) / Math.max(0.25 * SEG, speed * SEG);
+    var remainE = (lineE - travelled) / Math.max(0.25 * SEG, myBasisE);
     var gl = (raceTime - rows[0].t) + remainE;
     return { v: gl > 0 ? gl : 0, unit: 's' };
   }
@@ -2258,7 +2266,15 @@ function leaderGapEx(){
      the man who is leaving him. The floor is the same 0.25 seg/s knee the metres branch uses
      (165.6 units/s = 6.96 mph), so a stopped leader cannot blow the quotient up; distance in
      world units over spd in units/second is already seconds. */
-  var v = (boardLead() - travelled) / Math.max(0.25 * SEG, rows[0].spd);
+  /* L10f - THE CROSSING IS INVISIBLE BECAUSE BOTH SIDES ARE THE SAME QUESTION. His finish is his
+     actual time when he is home and his projection at his own pace when he is not; mine is my own
+     projection. At his crossing his remaining distance is zero, so projection equals actual and
+     the two definitions coincide; at my line my remaining is zero and the figure is my finish
+     minus his, which is my row on the board. */
+  var hisFinishE = rows[0].fin ? rows[0].t
+                 : raceTime + (lineE - rows[0].dist) / Math.max(0.25 * SEG, rows[0].spd);
+  var myFinishE = raceTime + (lineE - travelled) / Math.max(0.25 * SEG, myBasisE);
+  var v = myFinishE - hisFinishE;
   return { v: v > 0 ? v : 0, unit: 's' };
 }
 
@@ -2864,7 +2880,7 @@ function restartRace(){
   gear = 0; shiftLog = []; tacho = 1;
   finishBoard = [];
   paidThisRace = false; lastPrize = 0; lastPaidPlace = 0;   /* level and balance carry into the next race */
-  chipMode = 'm';
+  chipMode = 'm'; bestPaceE = 0;
   resetFoes();
 }
 
