@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0122', bytes: 465468 };
+var RR96_BUILD = { id: 'rr96-20261229T0130', bytes: 467204 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -931,6 +931,41 @@ function countryBand(rN, rF, side, latA, latB, hN, hF, col){
   ctx.lineTo(bF, rF.y - hF); ctx.lineTo(aF, rF.y - hF);
   ctx.closePath(); ctx.fill();
 }
+/* hash1() collapses to zero for arguments above about 900 (n*n*15731 leaves the
+   double's integer range), so the country's own hashes take a 32-bit one: the farm
+   pitch, size, distance and shape all need values in the thousands. */
+function chash(n){ n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4);
+  n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
+/* one farm building standing on the ground line: a body, a roof and the shadow it
+   throws. kind 0 is the house (pitched roof, taller than it is wide, a door band),
+   kind 1 the barn (longer, lower, a darker roof, no door). Nothing is drawn that
+   cannot read at eight pixels. */
+function farmBuilding(hx, gy, s, kind, ppu){
+  var w = (kind ? 1500 : 900) * s * ppu;
+  var h = (kind ? 330 : 430) * s * ppu;
+  var r = (kind ? 250 : 320) * s * ppu;
+  if (w < 1.4) return;
+  ctx.fillStyle = 'rgba(24,32,22,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(hx, gy, w * 0.60, Math.max(1, h * 0.10), 0, 0, 6.2832);
+  ctx.fill();
+  ctx.fillStyle = kind ? '#9b8f76' : '#a8997c';
+  ctx.fillRect(hx - w / 2, gy - h, w, h);
+  if (!kind) {
+    ctx.fillStyle = '#8e8065';
+    ctx.fillRect(hx - w / 2, gy - h * 0.34, w, h * 0.34);
+  }
+  ctx.fillStyle = kind ? '#3b3128' : '#4e3f33';
+  ctx.beginPath();
+  ctx.moveTo(hx - w * (kind ? 0.52 : 0.58), gy - h);
+  ctx.lineTo(hx, gy - h - r);
+  ctx.lineTo(hx + w * (kind ? 0.52 : 0.58), gy - h);
+  ctx.closePath(); ctx.fill();
+  if (!kind && w > 12) {
+    ctx.fillStyle = '#3d3128';
+    ctx.fillRect(hx - w * 0.12, gy - h * 0.62, w * 0.24, h * 0.62);
+  }
+}
 function drawCountry(idx, side, rN, rF){
   var i, t, patch = Math.floor(idx / 4);
   var ppu = rN.ppu;
@@ -1000,32 +1035,24 @@ function drawCountry(idx, side, rN, rF){
       }
     }
   }
-  /* 7. the occasional farmhouse or barn, a single shape at a distance */
-  if (ppu > 0.010 && ppu < 0.075) {
-    var hf = hash1(Math.floor(idx / 14) * 13 + side * 5);
-    if (hf < 0.30) {
-      var latH = 3200 + 2400 * hash1(Math.floor(idx / 14) * 17 + side);
+  /* 7. farms at an irregular pitch, not a row. Each side rolls its own sites on its
+        own 8-segment blocks, so the gap between farms runs from about a quarter mile
+        to over a mile and the two sides never fall into step. A site is a house, a
+        barn, or a pair of them, at its own size and its own distance back from the
+        road: the old one-box-per-14-segments rule tiled the ridge at an even pitch. */
+  if (ppu > 0.008 && ppu < 0.075) {
+    var site = Math.floor(idx / 8);
+    if (idx % 8 === 0 && chash(site * 11 + side * 3) < 0.14) {
+      var fs = 0.6 + 0.8 * chash(site * 31 + side * 5);          // 0.6x to 1.4x
+      var latH = 2600 + 3600 * chash(site * 37 + side * 11);      // 2600 to 6200 out
+      var fk = chash(site * 41 + side * 3) < 0.42 ? 0 : 1;        // house or barn
       var hx = CX + (rN.xv + side * latH - camLateral) * ppu;
-      var hw = 900 * ppu, hb = 400 * ppu, hr = 300 * ppu;
-      if (hx > -hw && hx < W + hw) {
-        ctx.fillStyle = 'rgba(24,32,22,0.34)';
-        ctx.beginPath();
-        ctx.ellipse(hx, rN.y, hw * 0.62, Math.max(1, hb * 0.10), 0, 0, 6.2832);
-        ctx.fill();
-        ctx.fillStyle = '#a8997c';
-        ctx.fillRect(hx - hw / 2, rN.y - hb, hw, hb);
-        ctx.fillStyle = '#8e8065';
-        ctx.fillRect(hx - hw / 2, rN.y - hb * 0.34, hw, hb * 0.34);
-        ctx.fillStyle = '#4e3f33';
-        ctx.beginPath();
-        ctx.moveTo(hx - hw * 0.58, rN.y - hb);
-        ctx.lineTo(hx, rN.y - hb - hr);
-        ctx.lineTo(hx + hw * 0.58, rN.y - hb);
-        ctx.closePath(); ctx.fill();
-        if (hw > 8) {
-          ctx.fillStyle = '#3d3128';
-          ctx.fillRect(hx - hw * 0.12, rN.y - hb * 0.62, hw * 0.24, hb * 0.62);
-        }
+      farmBuilding(hx, rN.y, fs, fk, ppu);
+      /* sometimes a pair, so a farmstead reads as one place and not one box */
+      if (chash(site * 43 + side * 7) < 0.38) {
+        var lat2 = latH + (600 + 300 * chash(site * 47 + side)) * (chash(site * 53 + side) < 0.5 ? 1 : -1);
+        var hx2 = CX + (rN.xv + side * lat2 - camLateral) * ppu;
+        farmBuilding(hx2, rN.y, fs * (0.78 + 0.30 * chash(site * 59 + side)), fk ? 0 : 1, ppu);
       }
     }
   }
