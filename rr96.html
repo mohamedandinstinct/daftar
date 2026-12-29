@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2048', bytes: 483758 };
+var RR96_BUILD = { id: 'rr96-20261229T2117', bytes: 487058 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -717,7 +717,7 @@ function makeRider(){
   var y1 = Y(0.16), y2 = Y(0.22), y3 = Y(0.51), y4 = Y(0.64), y5 = Y(1.00);
   var TYRE = '#16151a', RIM = '#7a7672', HUB = '#2c2a30', PIPE = '#34343a';
   var BIKE = '#26262a', PANEL = '#501e73', LIGHT = '#ec3e2d', SEAT = '#343238';
-  var JACK = '#b09642', JTOP = '#c4aa50', SLEEVE = '#9a8339', HELM_BAND = '#280c08', HELM = '#d4bc74';
+  var JACK = '#9d823d', JTOP = '#c4aa50', SLEEVE = '#9a8339', HELM_BAND = '#280c08', HELM = '#a09628';
 
   /* 1. the rear wheel, standing on the contact patch */
   /* the wheel reads as one dark mass from behind, in the reference's own values:
@@ -767,7 +767,12 @@ function makeRider(){
   g.fillStyle = JACK; g.beginPath();
   g.moveTo(126, 100); g.lineTo(274, 100); g.lineTo(276, 120); g.lineTo(270, 147); g.lineTo(130, 147); g.lineTo(124, 120);
   g.closePath(); g.fill();
-  rrect(g, 150, y2 + 16, 100, 26, 12, JTOP);
+  /* R9 - JTOP IS OUT OF THE CHEST GAP. It covered about 54% of the gap between the
+     two pale runs at (196,170,80), luminance 167.5, where the reference's gap is its
+     base at 130 - so the gap was a seam between two values rather than one dark
+     surface. The band's OUTLINE is unchanged (JTOP sat inside it); what the gap
+     carries now is JACK alone. */
+
   /* R7 - THE PALE, AND ITS ARRANGEMENT. The reference's gold band is 48.5% pale,
      and it is pale in TWO VERTICAL RUNS DOWN THE BAND with base between them, not
      a border: at its row 40 the pale reads x18-26 and x34-40 on a body x14-46,
@@ -826,6 +831,31 @@ function makeRider(){
      what makes it a limb: the sleeve is the same family of gold as the jacket. */
   rrPath(g, [96, 100, 126, 100, 116, 150, 116, 238, 96, 238], SLEEVE);
   rrPath(g, [304, 100, 274, 100, 284, 150, 284, 238, 304, 238], SLEEVE);
+  /* R9b - THE ARM'S SHADOWED INNER EDGE. The reference separates its arm from its
+     jacket with a two-pixel dark band, not with a value step: on its lit side the
+     arm is (179,164,106) against a base of (160,130,71), but on its shadowed side
+     the arm IS the base and the dark band - (108,92,46), luminance 91.4 - is the
+     only thing separating them. Our sleeve and the R9 jacket base are (154,131,57)
+     and (157,130,61): 0.8 luminance apart, same hue, touching. We were the
+     reference's shadowed arm with the edge removed.
+     WHERE: the inner edge only, y100 to y147 - the height where the gap between the
+     sleeve and the jacket is under one screen px (0.0 canvas px at the shoulder,
+     2.0 at y120, 13.4 by y147). Below that the gap does the separating and an edge
+     would be an outline against the road, which is not what the reference has.
+     CLIPPED TO THE ARM'S OWN PATH, so it cannot reach the outer edge, the
+     silhouette or the jacket. The width is 6 canvas px - the reference's band is 2
+     source px, but its arm is 4 source px wide where ours is 30 canvas px, so the
+     same band would be a third of our arm; six is a fifth and reads as shadow. */
+  g.save();
+  g.beginPath(); g.moveTo(96,100); g.lineTo(126,100); g.lineTo(116,150); g.lineTo(116,238); g.lineTo(96,238); g.closePath(); g.clip();
+  g.fillStyle = '#6c5c2e';
+  g.beginPath(); g.moveTo(120,100); g.lineTo(126,100); g.lineTo(116,147); g.lineTo(110,147); g.closePath(); g.fill();
+  g.restore();
+  g.save();
+  g.beginPath(); g.moveTo(304,100); g.lineTo(274,100); g.lineTo(284,150); g.lineTo(284,238); g.lineTo(304,238); g.closePath(); g.clip();
+  g.fillStyle = '#6c5c2e';
+  g.beginPath(); g.moveTo(280,100); g.lineTo(274,100); g.lineTo(284,147); g.lineTo(290,147); g.closePath(); g.fill();
+  g.restore();
   rrect(g, 96, 238, 34, 34, 12, HUB);
   rrect(g, 270, 238, 34, 34, 12, HUB);
 
@@ -901,6 +931,7 @@ function drawBike(g, w, h, img){
 /* rivals wear different leathers: the player's sprite recoloured once per colour,
    clipped to the sprite's own alpha so the bike and helmet keep their shape */
 var RIVAL_LEATHERS = ['#1f9a3c', '#8a5326', '#2c4a86', '#7a1a6a'];
+var RIVAL_HEM = 247;   // R9: the rider's hem - the leather wash stops here, the machine below takes none
 var RIVAL_SPRITES = [], PLAYER_SPRITE = null;
 function buildRivalSprites(){
   if (!RIDER_IMG.width || RIVAL_SPRITES.length) return;
@@ -911,8 +942,18 @@ function buildRivalSprites(){
     var g = c.getContext('2d');
     g.drawImage(RIDER_IMG, 0, 0);
     g.globalCompositeOperation = 'source-atop';
+    /* R9 - THE WASH STOPS AT THE HEM. y 247 is the purple's bottom edge, the rider's
+       hem, and below it the sprite is machine - and the machine does not take the
+       rider's leather. The reference has ONE machine colour on all three riders
+       ((24,24,24)-(42,42,42) below the hem, pipes (29,39,50)) while its riders
+       differ; washing the whole sprite dyed every rival's wheel, pipes and tail with
+       that rider's leather, which is why the rival ahead read as one blob of colour
+       from helmet to wheel. */
+    g.save();
+    g.beginPath(); g.rect(0, 0, c.width, RIVAL_HEM); g.clip();
     g.fillStyle = cols[i]; g.globalAlpha = 0.45;
     g.fillRect(0, 0, c.width, c.height);
+    g.restore();
     /* the leather wash alone turned the tan helmet to skin on the maroon rider,
        so the helmet gets its own dark pass, clipped to its own ellipse, after
        the leathers are washed. One rule for all four; the player is untouched. */
@@ -1595,6 +1636,12 @@ function drawAttack(){
     if ((x1 - rxb) * dir > 0) {
       ctx.strokeStyle = '#9a8339'; ctx.lineWidth = h * 0.066; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(rxb, ryb); ctx.lineTo(x1, fyb); ctx.stroke();
+      /* R9b - the limb's UPPER edge, because the body is below it for the whole
+         crossing. 2 px of the same #6c5c2e the sleeve's inner edge uses: one rule,
+         one value, one width. The punch gets none - the body is not behind it. */
+      ctx.strokeStyle = '#6c5c2e'; ctx.lineWidth = 2;
+      var eo = (h * 0.066 - 2) / 2;
+      ctx.beginPath(); ctx.moveTo(rxb, ryb - eo); ctx.lineTo(x1, fyb - eo); ctx.stroke();
       rrect(ctx, x1 - h * 0.037, fyb - h * 0.037, h * 0.074, h * 0.074, h * 0.026, '#2c2a30');
     }
   } else {
