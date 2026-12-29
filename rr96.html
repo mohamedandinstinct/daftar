@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T1952', bytes: 475728 };
+var RR96_BUILD = { id: 'rr96-20261229T2005', bytes: 477042 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -706,6 +706,9 @@ function rrect(g, x, y, w, h, r, col){
    part can be moved and checked as a number in the diff instead of being
    re-encoded into a bitmap. 400x480 - twice the old sprite - with the contact
    patch still at 232/240 of the height, so drawBike's blit is unchanged. */
+/* the helmet's own box, in sprite pixels: shared by the drawing and by the
+   rival wash, which has to know where the helmet is to keep it a helmet */
+var HELM_CX = 200, HELM_TOP = 4, HELM_W = 69, HELM_H = 54;
 function makeRider(){
   var c = document.createElement('canvas'); c.width = 400; c.height = 480;
   var g = c.getContext('2d');
@@ -746,7 +749,9 @@ function makeRider(){
   rrect(g, 148, y2 + 80, 104, 52, 14, PANEL);
 
   /* 7. the collar across the shoulders */
-  rrect(g, 132, y1 + 2, 136, 30, 12, COLLAR);
+  /* the collar rises to meet the helmet's lower edge: the helmet is 11.7% of the
+     figure now, so the band starts at its bottom (y 56) and runs into the jacket */
+  rrect(g, 126, HELM_TOP + HELM_H - 2, 148, 44, 12, COLLAR);
 
   /* 8. the two arms, down and out from the shoulders to the bars, gloved */
   rrPath(g, [104, y2 - 2, 132, y2 - 2, 114, y3 - 12, 88, y3 - 12], SLEEVE);
@@ -754,9 +759,16 @@ function makeRider(){
   rrect(g, 78, y3 - 6, 42, 34, 13, HUB);
   rrect(g, 280, y3 - 6, 42, 34, 13, HUB);
 
-  /* 9. the helmet, sitting low, with the dark band across its back */
-  g.fillStyle = HELM;   g.beginPath(); g.ellipse(CX0, TOP + 42, 34, 42, 0, 0, 6.2832); g.fill();
-  g.fillStyle = COLLAR; g.beginPath(); g.ellipse(CX0, TOP + 58, 34, 10, 0, 0, 6.2832); g.fill();
+  /* 9. the helmet: a squat dome, wider than tall, 11.7% of the figure, with the
+        dark band along its lower rear edge and no helmet colour below it. It
+        sits straight into the collar, which rises to meet it: no neck, no gap. */
+
+  g.fillStyle = HELM;
+  g.beginPath(); g.ellipse(HELM_CX, HELM_TOP + HELM_H * 0.5, HELM_W * 0.5, HELM_H * 0.5, 0, 0, 6.2832); g.fill();
+  g.save(); g.beginPath();
+  g.ellipse(HELM_CX, HELM_TOP + HELM_H * 0.5, HELM_W * 0.5, HELM_H * 0.5, 0, 0, 6.2832); g.clip();
+  g.fillStyle = COLLAR; g.fillRect(HELM_CX - HELM_W, HELM_TOP + HELM_H * 0.62, HELM_W * 2, HELM_H);
+  g.restore();
   return c;
 }
 var RIDER_IMG = makeRider();
@@ -830,6 +842,16 @@ function buildRivalSprites(){
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = cols[i]; g.globalAlpha = 0.45;
     g.fillRect(0, 0, c.width, c.height);
+    /* the leather wash alone turned the tan helmet to skin on the maroon rider,
+       so the helmet gets its own dark pass, clipped to its own ellipse, after
+       the leathers are washed. One rule for all four; the player is untouched. */
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.save(); g.beginPath();
+    g.ellipse(HELM_CX, HELM_TOP + HELM_H * 0.5, HELM_W * 0.5, HELM_H * 0.5, 0, 0, 6.2832);
+    g.clip();
+    g.fillStyle = 'rgba(34,38,46,0.72)';
+    g.fillRect(HELM_CX - HELM_W, HELM_TOP, HELM_W * 2, HELM_H);
+    g.restore();
     RIVAL_SPRITES.push(c);
   }
   // the player's jacket, recoloured from the same sprite so the bike and helmet keep their shape
