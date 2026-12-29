@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2026', bytes: 479541 };
+var RR96_BUILD = { id: 'rr96-20261229T2033', bytes: 480387 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -715,21 +715,32 @@ function makeRider(){
   var CX0 = 200, TOP = 4, FH = 460;                  // crown to contact patch
   var Y = function(f){ return TOP + FH * f; };       // a fraction down the figure
   var y1 = Y(0.16), y2 = Y(0.22), y3 = Y(0.51), y4 = Y(0.64), y5 = Y(1.00);
-  var TYRE = '#16151a', RIM = '#7a7672', HUB = '#2c2a30', PIPE = '#423e3e';
-  var BIKE = '#7d202d', PANEL = '#703a70', LIGHT = '#ec3e2d', SEAT = '#343238';
+  var TYRE = '#16151a', RIM = '#7a7672', HUB = '#2c2a30', PIPE = '#34343a';
+  var BIKE = '#26262a', PANEL = '#703a70', LIGHT = '#ec3e2d', SEAT = '#343238';
   var JACK = '#b09642', JTOP = '#c4aa50', SLEEVE = '#9a8339', HELM_BAND = '#280c08', HELM = '#d4bc74';
 
   /* 1. the rear wheel, standing on the contact patch */
-  g.fillStyle = TYRE; g.beginPath(); g.ellipse(CX0, y5 - 66, 54, 66, 0, 0, 6.2832); g.fill();
-  g.fillStyle = RIM;  g.beginPath(); g.ellipse(CX0, y5 - 66, 27, 34, 0, 0, 6.2832); g.fill();
-  g.fillStyle = HUB;  g.beginPath(); g.ellipse(CX0, y5 - 66, 15, 19, 0, 0, 6.2832); g.fill();
-  g.fillStyle = RIM;  g.beginPath(); g.ellipse(CX0, y5 - 66,  6,  8, 0, 0, 6.2832); g.fill();
+  /* the wheel reads as one dark mass from behind, in the reference's own values:
+     ref-a's bike never goes above 63 in any channel and its tyre averages (27,34,41).
+     The old RIM #7a7672 (122,118,114) ring was the brightest thing on the bike and
+     has no counterpart in either still; what is left is a faint ring and a hub, all
+     of it under 70, which is what survives at 1x - a dark disc, not a wheel with a rim. */
+  g.fillStyle = TYRE; g.beginPath(); g.ellipse(CX0, y5 - 62, 40, 62, 0, 0, 6.2832); g.fill();
+  g.fillStyle = '#202830'; g.beginPath(); g.ellipse(CX0, y5 - 62, 20, 32, 0, 0, 6.2832); g.fill();
+  g.fillStyle = '#2a323a'; g.beginPath(); g.ellipse(CX0, y5 - 62, 11, 18, 0, 0, 6.2832); g.fill();
+  g.fillStyle = '#343c44'; g.beginPath(); g.ellipse(CX0, y5 - 62,  4,  7, 0, 0, 6.2832); g.fill();
 
   /* 2. the two exhausts, tucked either side of the wheel */
   rrect(g, 132, 318, 22, 58, 10, PIPE);
   rrect(g, 246, 318, 22, 58, 10, PIPE);
   rrect(g, 132, 358, 22, 14, 5, HUB);
   rrect(g, 246, 358, 22, 14, 5, HUB);
+  /* the chrome down the outside of each pipe: pale strips appear at the bike's
+     sides on all three riders in ref-b, which is what makes them a part of the
+     machine and not one rider's kit. Value (142,142,147), the dimmest of the
+     pale strips sampled, so the pipes do not become the brightest thing. */
+  rrect(g, 134, 322, 4, 50, 2, '#8e8e93');
+  rrect(g, 262, 322, 4, 50, 2, '#8e8e93');
 
   /* 3. the bike's tail: body, back panel, tail light */
   rrPath(g, [150, y3 - 10, 250, y3 - 10, 246, y4 + 18, 154, y4 + 18], BIKE);
