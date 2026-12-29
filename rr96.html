@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2013', bytes: 477762 };
+var RR96_BUILD = { id: 'rr96-20261229T2026', bytes: 479541 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -733,7 +733,6 @@ function makeRider(){
 
   /* 3. the bike's tail: body, back panel, tail light */
   rrPath(g, [150, y3 - 10, 250, y3 - 10, 246, y4 + 18, 154, y4 + 18], BIKE);
-  rrect(g, 168, y3 + 6, 64, 26, 6, LIGHT);
 
   /* 4. the seat */
   rrect(g, 158, y4 - 14, 84, 28, 10, SEAT);
@@ -744,15 +743,28 @@ function makeRider(){
 
   /* 6. the jacket: a broad back, a lighter panel across the shoulders and the
         second-colour panel across the lower back */
-  /* the jacket flares: 148 at the shoulders, 200 at the hem, the hem its widest
-     point with the two lower corners pointed, and the top edge up at 83 so the
-     collar can be the reference's thin band again with no hole under it */
+  /* the shadow band the reference blends through where the collar meets the gold:
+     its rows 34-36 sample as (155,106,136) (147,108,79) (147,120,33), and at our
+     5.3 px per reference row that is the 16 px from y 84 to y 100. Filled, not left
+     as road and not made purple: the jacket's top edge is at y 100. */
+  rrect(g, 126, 84, 148, 5, 0, '#9b6a88');
+  rrect(g, 126, 89, 148, 5, 0, '#936c4f');
+  rrect(g, 126, 94, 148, 6, 0, '#937821');
+  /* the gold: 148 at the shoulders, widest at the chest (152 at y 120), narrowing
+     to 140 where it ends at y 147 and the purple takes over. The hips' flare
+     belongs to the purple below, not to this. */
   g.fillStyle = JACK; g.beginPath();
-  g.moveTo(126, 83); g.lineTo(274, 83); g.lineTo(274, 210); g.lineTo(300, 236); g.lineTo(200, 232);
-  g.lineTo(100, 236); g.lineTo(126, 210);
+  g.moveTo(126, 100); g.lineTo(274, 100); g.lineTo(276, 120); g.lineTo(270, 147); g.lineTo(130, 147); g.lineTo(124, 120);
   g.closePath(); g.fill();
-  rrect(g, 150, y2 + 16, 100, 56, 12, JTOP);
-  rrect(g, 150, 184, 100, 46, 14, PANEL);
+  rrect(g, 150, y2 + 16, 100, 26, 12, JTOP);
+  /* the purple lower half: edge to edge with the gold's hem at y 147, widening
+     downward to 160 at its bottom corners at y 247. It is
+     the widest thing on the body once the gold has stopped, and the tail light
+     sits inside it, so it is drawn before the light. */
+  g.fillStyle = PANEL; g.beginPath();
+  g.moveTo(130, 147); g.lineTo(270, 147); g.lineTo(280, 247); g.lineTo(120, 247);
+  g.closePath(); g.fill();
+  rrect(g, 168, 226, 64, 21, 6, LIGHT);
 
   /* 7. the collar: the kit's second colour as a band that flares into the
         shoulder line like a yoke - 112 wide at its top, 148 where it meets the
@@ -765,10 +777,14 @@ function makeRider(){
   /* 8. the two arms, down and out from the shoulders to the bars, gloved */
   /* the arms come in and angle forward: the sleeve's outer edge stays just
      outside the jacket's flare, the gloves finish on the tail-light line */
-  rrPath(g, [130, 90, 152, 90, 138, 240, 104, 240], SLEEVE);
-  rrPath(g, [248, 90, 270, 90, 296, 240, 262, 240], SLEEVE);
-  rrect(g, 98, 238, 34, 34, 12, HUB);
-  rrect(g, 268, 238, 34, 34, 12, HUB);
+  /* the arm joins the jacket's shoulder line at y 100 - 30 px wide at the top, no
+     gap there - and the gap opens BELOW the shoulder joint: 2 px at the chest, 14
+     at the hem, 4 at the wrist, tapering to 20 px wide. The gap, not a colour, is
+     what makes it a limb: the sleeve is the same family of gold as the jacket. */
+  rrPath(g, [96, 100, 126, 100, 116, 150, 116, 238, 96, 238], SLEEVE);
+  rrPath(g, [304, 100, 274, 100, 284, 150, 284, 238, 304, 238], SLEEVE);
+  rrect(g, 96, 238, 34, 34, 12, HUB);
+  rrect(g, 270, 238, 34, 34, 12, HUB);
 
   /* 9. the helmet: a squat dome, wider than tall, 11.7% of the figure. Its band
         is a near-black of its own, not the collar's colour: two separators, two
@@ -841,10 +857,11 @@ function drawBike(g, w, h, img){
 
 /* rivals wear different leathers: the player's sprite recoloured once per colour,
    clipped to the sprite's own alpha so the bike and helmet keep their shape */
+var RIVAL_LEATHERS = ['#1f9a3c', '#8a5326', '#2c4a86', '#7a1a6a'];
 var RIVAL_SPRITES = [], PLAYER_SPRITE = null;
 function buildRivalSprites(){
   if (!RIDER_IMG.width || RIVAL_SPRITES.length) return;
-  var cols = ['#2f6b3e', '#8a5326', '#2c4a86', '#7a2b58'];
+  var cols = RIVAL_LEATHERS;
   for (var i = 0; i < cols.length; i++) {
     var c = document.createElement('canvas');
     c.width = RIDER_IMG.width; c.height = RIDER_IMG.height;
@@ -2587,10 +2604,17 @@ function spawnFoe(f, ahead, forceKind){
   }
   f.wobble = Math.random() * 6.28;
   f.hitTimer = 0; f.down = 0; f.lean = 0; f.grudge = 0;
-  f.jacket = ['#2f5fa8', '#2f8f4a', '#8a3fa8', '#b8892a'][Math.floor(Math.random() * 4)];
-  f.spriteIdx = Math.floor(Math.random() * 4);
   f.name = RIVAL_NAMES[(rivalSeq++) % RIVAL_NAMES.length];
   f.rivalIdx = rivalSeq - 1;
+  /* a named grid slot keeps his own leathers for the whole race: the index comes
+     from the stable rivalIdx, not a fresh roll per spawn, so a rival who respawns
+     comes back as the same man. Twelve rivals and four leathers still means three
+     share each colour; this makes it stable and keeps neighbours different. The
+     rear-view mirror reads f.jacket for a rival's blip, so it now carries the same
+     four colours as the road instead of a palette of its own. */
+  var _rr0 = Math.random(), _rr1 = Math.random();   // the two draws are still taken,
+  f.spriteIdx = f.rivalIdx % 4;                      // so the field's RNG stream - and
+  f.jacket = RIVAL_LEATHERS[f.spriteIdx];            // with it the board - is unchanged
   return f;
 }
 function resetFoes(){
