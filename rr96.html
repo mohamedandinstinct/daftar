@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0241', bytes: 476062 };
+var RR96_BUILD = { id: 'rr96-20261229T0247', bytes: 478116 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1043,6 +1043,29 @@ function farmBuilding(hx, gy, s, kind, ppu){
     ctx.fillRect(hx - w * 0.12, gy - h * 0.62, w * 0.24, h * 0.62);
   }
 }
+/* G10 - the four tree types, built once from the one sprite: same art, four
+   fixed width-to-height ratios and four fixed tints. Tint belongs to the type,
+   never to the instance, so the line reads as a few species rather than noise. */
+var TREE_VAR = null;
+function buildTreeVars(){
+  var spec = [
+    { r: 0.95, tint: 'rgba(44,78,36,0.50)' },    // broad, deep green
+    { r: 0.38, tint: 'rgba(92,120,64,0.40)' },   // narrow, pale
+    { r: 0.72, tint: 'rgba(28,52,40,0.56)' },    // mid, dark blue-green
+    { r: 0.52, tint: 'rgba(106,118,52,0.42)' }   // mid-narrow, yellow-green
+  ];
+  TREE_VAR = [];
+  for (var i = 0; i < spec.length; i++){
+    var c = document.createElement('canvas'); c.width = 128; c.height = 96;
+    var g = c.getContext('2d');
+    var w = 96 * spec[i].r / 0.67;                 // the sprite's own ratio is 0.67
+    g.drawImage(TREE_IMG, (128 - w) / 2, 0, w, 96);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = spec[i].tint; g.fillRect(0, 0, 128, 96);
+    g.globalCompositeOperation = 'source-over';
+    TREE_VAR.push({ cv: c, ratio: spec[i].r });
+  }
+}
 function drawCountry(idx, side, rN, rF){
   var i, t, patch = Math.floor(idx / 4);
   var ppu = rN.ppu;
@@ -1198,15 +1221,29 @@ function drawCountry(idx, side, rN, rF){
       }
     }
   }
-  /* 8. roadside trees on the verge, where the street trees used to stand */
+  /* 8. roadside trees behind the hedge: a hedgerow with a few species in it,
+        in clumps with real gaps, not one blob at many sizes. Four types come
+        out of the one 64x96 sprite - each a fixed width-to-height ratio and a
+        fixed tint, so two trees of a type match and two of different types do
+        not. Scale still varies per tree, so neighbours never share both. */
   if (TREE_IMG.complete && TREE_IMG.naturalWidth && ppu > 0.03 && ppu < 0.42) {
-    var tr = chash(idx * 13 + (side > 0 ? 7 : 11));
-    if (tr < 0.30) {
-      var tl = HEDGE_LAT + 110 + 1500 * chash(idx * 19 + side * 11);
-      var tx = CX + (rN.xv + side * tl - camLateral) * ppu;
-      var th = (300 + 620 * chash(idx * 23 + side * 5)) * ppu;
-      if (th > 4 && tx > -W * 0.3 && tx < W * 1.3) {
-        ctx.drawImage(TREE_IMG, tx - th * 0.33, rN.y - th, th * 0.67, th);
+    if (!TREE_VAR) buildTreeVars();
+    var tb = Math.floor(idx / 3);
+    if (chash(tb * 101 + side * 37) >= 0.34) {          // else a real gap
+      var tcnt = 2 + Math.floor(chash(tb * 103 + side * 13) * 3);       // clumps of 2 to 4
+      var tst = tb * 3 + Math.floor(chash(tb * 107 + side * 19) * 2);
+      if (idx >= tst && idx < tst + tcnt) {
+        var tty = ((idx + (side > 0 ? 1 : 3)) % 4 + 4) % 4;             // a species, repeating
+        var V = TREE_VAR[tty];
+        var deep = chash(idx * 31 + side * 5) < 0.30;                   // some stand further back
+        var tl = HEDGE_LAT + 110 + (deep ? 1500 + 1400 * chash(idx * 19 + side * 11)
+                                        : 1500 * chash(idx * 19 + side * 11));
+        var tx = CX + (rN.xv + side * tl - camLateral) * ppu;
+        var th = (300 + 620 * chash(idx * 23 + side * 5)) * ppu;
+        var tw = th * V.ratio;
+        if (th > 4 && tx > -W * 0.3 && tx < W * 1.3) {
+          ctx.drawImage(V.cv, tx - tw * 0.5, rN.y - th, tw, th);
+        }
       }
     }
   }
