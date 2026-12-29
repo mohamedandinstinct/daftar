@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2033', bytes: 480387 };
+var RR96_BUILD = { id: 'rr96-20261229T2040', bytes: 482590 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -716,7 +716,7 @@ function makeRider(){
   var Y = function(f){ return TOP + FH * f; };       // a fraction down the figure
   var y1 = Y(0.16), y2 = Y(0.22), y3 = Y(0.51), y4 = Y(0.64), y5 = Y(1.00);
   var TYRE = '#16151a', RIM = '#7a7672', HUB = '#2c2a30', PIPE = '#34343a';
-  var BIKE = '#26262a', PANEL = '#703a70', LIGHT = '#ec3e2d', SEAT = '#343238';
+  var BIKE = '#26262a', PANEL = '#501e73', LIGHT = '#ec3e2d', SEAT = '#343238';
   var JACK = '#b09642', JTOP = '#c4aa50', SLEEVE = '#9a8339', HELM_BAND = '#280c08', HELM = '#d4bc74';
 
   /* 1. the rear wheel, standing on the contact patch */
@@ -768,6 +768,27 @@ function makeRider(){
   g.moveTo(126, 100); g.lineTo(274, 100); g.lineTo(276, 120); g.lineTo(270, 147); g.lineTo(130, 147); g.lineTo(124, 120);
   g.closePath(); g.fill();
   rrect(g, 150, y2 + 16, 100, 26, 12, JTOP);
+  /* R7 - THE PALE, AND ITS ARRANGEMENT. The reference's gold band is 48.5% pale,
+     and it is pale in TWO VERTICAL RUNS DOWN THE BAND with base between them, not
+     a border: at its row 40 the pale reads x18-26 and x34-40 on a body x14-46,
+     with base x27-33. Mapped onto our band's widest line (x124-276, 152 px):
+       left  run x142-178 (37 px)   = 10.7% to 35.3% of the band's width
+       base gap x179-233 (55 px)    = 36.7% of it
+       right run x234-259 (26 px)   = 72.0% to 89.3%
+     63 of 150 = 42.0% pale on the runs alone, against the reference's 48.5% area
+     share - the difference is the band's own edge pixels, which the reference
+     counts and we do not paint. The reference's band is 29 source px: base 3,
+     pale 7, base 11, pale 5, base 3, at 5.17 canvas px per source px. THE LEFT RUN
+     IS WIDER THAN THE RIGHT, as it is in the reference; two equal runs are wrong.
+     Clipped to the band's own outline so the runs follow its taper and never spill. */
+  g.save();
+  g.beginPath();
+  g.moveTo(126, 100); g.lineTo(274, 100); g.lineTo(276, 120); g.lineTo(270, 147); g.lineTo(130, 147); g.lineTo(124, 120);
+  g.closePath(); g.clip();
+  g.fillStyle = '#edd681';                       /* (237,214,129), pale gold */
+  g.fillRect(142, 100, 37, 47);
+  g.fillRect(234, 100, 26, 47);
+  g.restore();
   /* the purple lower half: edge to edge with the gold's hem at y 147, widening
      downward to 160 at its bottom corners at y 247. It is
      the widest thing on the body once the gold has stopped, and the tail light
@@ -775,6 +796,12 @@ function makeRider(){
   g.fillStyle = PANEL; g.beginPath();
   g.moveTo(130, 147); g.lineTo(270, 147); g.lineTo(280, 247); g.lineTo(120, 247);
   g.closePath(); g.fill();
+  /* R7 - the purple's rim, 11.4% pale in the reference, and the pale is a run
+     down each side of the panel, following the flare outwards, not a border
+     across its top or bottom. 12 px wide on each edge: 2400 of the panel's
+     20000 px = 12.0%. Value (138,92,191), the brief's pale violet. */
+  rrPath(g, [130, 147, 142, 147, 132, 247, 120, 247], '#8a5cbf');
+  rrPath(g, [270, 147, 258, 147, 268, 247, 280, 247], '#8a5cbf');
   rrect(g, 168, 226, 64, 21, 6, LIGHT);
 
   /* 7. the collar: the kit's second colour as a band that flares into the
@@ -784,6 +811,11 @@ function makeRider(){
   g.fillStyle = PANEL; g.beginPath();
   g.moveTo(144, HELM_TOP + HELM_H - 2); g.lineTo(256, HELM_TOP + HELM_H - 2);
   g.lineTo(274, 84); g.lineTo(126, 84); g.closePath(); g.fill();
+  /* R7 - the collar's rim: pale (137,93,197) down each side of the yoke, where
+     the reference reads it at its x18-21 on rows 29-33. 14 px, following the
+     yoke's slant from the helmet's edge out to the jacket's shoulder line. */
+  rrPath(g, [144, HELM_TOP + HELM_H - 2, 158, HELM_TOP + HELM_H - 2, 140, 84, 126, 84], '#895dc5');
+  rrPath(g, [256, HELM_TOP + HELM_H - 2, 242, HELM_TOP + HELM_H - 2, 260, 84, 274, 84], '#895dc5');
 
   /* 8. the two arms, down and out from the shoulders to the bars, gloved */
   /* the arms come in and angle forward: the sleeve's outer edge stays just
