@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0229', bytes: 472495 };
+var RR96_BUILD = { id: 'rr96-20261229T0241', bytes: 476062 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -934,6 +934,69 @@ var FIELD_FAR  = ['#87907a', '#8d967f', '#828b74', '#939b86', '#7d8871', '#8a937
    height in screen pixels: 0 is the ground itself, >0 is a hedge or a hedge's
    top. The two edges of one segment are the two ends of the quad, so a band
    follows the bend and the crest exactly as the road does. */
+/* a hedge face drawn as a stepped, side-lit band. The top is broken by SCREEN
+   width, not by quad count: one step every ~22 px across the part that is in
+   frame, floor three steps and cap twelve, with small deterministic offsets from
+   chash so it is stable frame to frame. Light on the top and shoulder, dark on
+   the lower face, a darker band at the foot so it stands on the ground. */
+function hedgeRun(gx0, gy0, gx1, gy1, h0, h1, seed){
+  var w = gx1 - gx0;
+  var n = Math.max(1, Math.min(12, Math.round(Math.abs(w) / 22)));
+  for (var j = 0; j < n; j++){
+    var t0 = j / n, t1 = (j + 1) / n;
+    var x0 = gx0 + w * t0, x1 = gx0 + w * t1;
+    if (Math.max(x0, x1) < -30 || Math.min(x0, x1) > W + 30) continue;
+    var y0 = gy0 + (gy1 - gy0) * t0, y1 = gy0 + (gy1 - gy0) * t1;
+    var H0 = (h0 + (h1 - h0) * t0) * (0.84 + 0.30 * chash(seed + j * 3));
+    var H1 = (h0 + (h1 - h0) * t1) * (0.84 + 0.30 * chash(seed + (j + 1) * 3));
+    if (Math.max(H0, H1) < 1.2) continue;
+    ctx.fillStyle = '#3a5730';                                  // lit from above
+    ctx.beginPath(); ctx.moveTo(x0, y0 - H0); ctx.lineTo(x1, y1 - H1);
+    ctx.lineTo(x1, y1); ctx.lineTo(x0, y0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2b4426';                                  // shaded lower face
+    ctx.beginPath(); ctx.moveTo(x0, y0 - H0 * 0.46); ctx.lineTo(x1, y1 - H1 * 0.46);
+    ctx.lineTo(x1, y1); ctx.lineTo(x0, y0); ctx.closePath(); ctx.fill();
+    /* the foot band only where it is tall enough to read as a band: at 1-3 px
+       it is a dark line along the ground, so it fades in from 12 px to 18 px */
+    var fa = (Math.max(H0, H1) - 12) / 6;
+    if (fa > 0) {
+      ctx.globalAlpha = fa > 1 ? 1 : fa;
+      ctx.fillStyle = '#22371c';
+      ctx.beginPath(); ctx.moveTo(x0, y0 - H0 * 0.15); ctx.lineTo(x1, y1 - H1 * 0.15);
+      ctx.lineTo(x1, y1); ctx.lineTo(x0, y0); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+/* the same hedge face for a band that runs along the road: four corners, so the
+   trapezoid the band actually is survives, subdivided along the depth so the top
+   steps along the road instead of running straight between segment ends. */
+function hedgeQuad(xa0, xb0, y0, xa1, xb1, y1, h0, h1, seed){
+  var n = Math.max(1, Math.min(12, Math.round(Math.abs(y1 - y0) / 22)));
+  for (var j = 0; j < n; j++){
+    var t0 = j / n, t1 = (j + 1) / n;
+    var A0 = xa0 + (xa1 - xa0) * t0, B0 = xb0 + (xb1 - xb0) * t0, Y0 = y0 + (y1 - y0) * t0;
+    var A1 = xa0 + (xa1 - xa0) * t1, B1 = xb0 + (xb1 - xb0) * t1, Y1 = y0 + (y1 - y0) * t1;
+    if (Math.max(A0, B0, A1, B1) < -30 || Math.min(A0, B0, A1, B1) > W + 30) continue;
+    var H0 = (h0 + (h1 - h0) * t0) * (0.86 + 0.26 * chash(seed + j * 5));
+    var H1 = (h0 + (h1 - h0) * t1) * (0.86 + 0.26 * chash(seed + (j + 1) * 5));
+    if (Math.max(H0, H1) < 1.2) continue;
+    ctx.fillStyle = '#3a5730';
+    ctx.beginPath(); ctx.moveTo(A0, Y0 - H0); ctx.lineTo(B0, Y0 - H0);
+    ctx.lineTo(B1, Y1 - H1); ctx.lineTo(A1, Y1 - H1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2b4426';
+    ctx.beginPath(); ctx.moveTo(A0, Y0 - H0 * 0.46); ctx.lineTo(B0, Y0 - H0 * 0.46);
+    ctx.lineTo(B1, Y1 - H1 * 0.46); ctx.lineTo(A1, Y1 - H1 * 0.46); ctx.closePath(); ctx.fill();
+    var fa = (Math.max(H0, H1) - 12) / 6;                       // band only, not a line
+    if (fa > 0) {
+      ctx.globalAlpha = fa > 1 ? 1 : fa;
+      ctx.fillStyle = '#22371c';
+      ctx.beginPath(); ctx.moveTo(A0, Y0 - H0 * 0.15); ctx.lineTo(B0, Y0 - H0 * 0.15);
+      ctx.lineTo(B1, Y1 - H1 * 0.15); ctx.lineTo(A1, Y1 - H1 * 0.15); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
 function countryBand(rN, rF, side, latA, latB, hN, hF, col){
   var aN = CX + (rN.xv + side * latA - camLateral) * rN.ppu;
   var bN = CX + (rN.xv + side * latB - camLateral) * rN.ppu;
@@ -1016,8 +1079,11 @@ function drawCountry(idx, side, rN, rF){
         where the bike stops; lumpy, so it is a hedge and not a wall */
   var hh = 135 + 95 * chash(idx * 7 + (side > 0 ? 3 : 5));
   var hhF = 135 + 95 * chash((idx + 1) * 7 + (side > 0 ? 3 : 5));
-  countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * ppu, hhF * rF.ppu, '#2b4426');
-  countryBand(rN, rF, side, HEDGE_LAT - 10, HEDGE_LAT + 105, hh * 0.58 * ppu, hhF * 0.58 * rF.ppu, '#3a5730');
+  hedgeQuad(CX + (rN.xv + side * (HEDGE_LAT - 10) - camLateral) * ppu,
+            CX + (rN.xv + side * (HEDGE_LAT + 105) - camLateral) * ppu, rN.y,
+            CX + (rF.xv + side * (HEDGE_LAT - 10) - camLateral) * rF.ppu,
+            CX + (rF.xv + side * (HEDGE_LAT + 105) - camLateral) * rF.ppu, rF.y,
+            hh * ppu, hhF * rF.ppu, idx * 17 + (side > 0 ? 1 : 0));
   /* 5. fence posts along the hedge: one every other segment, at the bound */
   if (((idx % 2) + 2) % 2 === 0 && ppu > 0.014) {
     var px = CX + (rN.xv + side * (HEDGE_LAT + 34) - camLateral) * ppu;
@@ -1110,26 +1176,19 @@ function drawCountry(idx, side, rN, rF){
         } else {
           /* a hedgerow: the same palette family as the bound, a little lower, its top
              stepped along its own length so it reads as a hedge and not a colour band */
-          var cN = 5;
-          for (var cq = 0; cq < cN; cq++) {
-            var q0 = cq / cN, q1 = (cq + 1) / cN;
-            var g0 = roadAt(cD + cLean * q0), g1 = roadAt(cD + cLean * q1);
-            var gx0 = CX + (g0.xv + side * (cL0 + (cL1 - cL0) * q0) - camLateral) * g0.ppu;
-            var gx1 = CX + (g1.xv + side * (cL0 + (cL1 - cL0) * q1) - camLateral) * g1.ppu;
-            var gh0 = cH * (0.72 + 0.56 * chash(cBlk * 61 + side * 13 + cq)) * g0.ppu;
-            var gh1 = cH * (0.72 + 0.56 * chash(cBlk * 67 + side * 17 + cq + 1)) * g1.ppu;
-            if (Math.max(gx0, gx1) < -30 || Math.min(gx0, gx1) > W + 30) continue;
-            ctx.fillStyle = '#2b4426';
-            ctx.beginPath();
-            ctx.moveTo(gx0, g0.y - gh0); ctx.lineTo(gx1, g1.y - gh1);
-            ctx.lineTo(gx1, g1.y); ctx.lineTo(gx0, g0.y);
-            ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#3a5730';
-            ctx.beginPath();
-            ctx.moveTo(gx0, g0.y - gh0 * 0.52); ctx.lineTo(gx1, g1.y - gh1 * 0.52);
-            ctx.lineTo(gx1, g1.y); ctx.lineTo(gx0, g0.y);
-            ctx.closePath(); ctx.fill();
-          }
+          /* only the part of the run that is in frame is ever drawn: at the near
+             depths the far end projects four times the frame's half-width, so the
+             visible wedge is a short sliver and the hedge has to be ragged inside
+             it. Subdivide the VISIBLE span, not the run. */
+          var gh0 = cH * (0.72 + 0.56 * chash(cBlk * 61 + side * 13)) * rN.ppu;
+          var xE = axC, edgeX = (xE < axA) ? -12 : (W + 12);
+          var qV = 1;
+          if (Math.abs(xE - axA) > 1) qV = Math.max(0.02, Math.min(1, (edgeX - axA) / (xE - axA)));
+          var gV = roadAt(cD + cLean * qV);
+          var lV = cL0 + (cL1 - cL0) * qV;
+          var xV = CX + (gV.xv + side * lV - camLateral) * gV.ppu;
+          var hV = cH * (0.72 + 0.56 * chash(cBlk * 67 + side * 17)) * gV.ppu;
+          hedgeRun(axA, ayA, xV, gV.y, gh0, hV, cBlk * 71 + side * 19);
           ctx.fillStyle = 'rgba(26,36,20,0.50)';                  // the shadow it throws at its own foot
           ctx.beginPath();
           ctx.moveTo(axB, ayB); ctx.lineTo(axC, ayC);
