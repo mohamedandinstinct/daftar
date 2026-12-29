@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2117', bytes: 487058 };
+var RR96_BUILD = { id: 'rr96-20261229T2135', bytes: 489543 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1064,7 +1064,47 @@ function drawRider(){
   }
   // drawBike needs the sprite, not a colour: passing PLAYER_JACKET here made its
   // readiness check fail, so the player's own bike was never drawn
-  drawBike(ctx, w, h, RIDER_IMG);   // drawBike draws from the contact patch up
+  /* R10 - THE RIDER LEAVES THE BIKE. Until now a crash was the standing sprite
+     rotated and thrown up with the rider still sitting on it: one draw, one
+     transform, "the bike and rider slide across the frame as one object". It is
+     still one sprite and one set of physics - what changes is that it is drawn
+     TWICE, the machine's half clipped off one draw and the rider's half off the
+     other, with the rider's half carrying an extra transform.
+     THE CUT IS AT y247, the purple's bottom edge - the same hem R9 used for the
+     leather wash - plus the two gloves, which run to y272 and must leave with the
+     hands. Both cut faces are edges the artwork already has: the hem is a horizontal
+     line in the sprite and the glove's side is its own rounded edge, so nothing is
+     sliced through the middle of a fill.
+     In drawBike's space the sprite maps as X = sx*0.002232h - 0.4464h and
+     Y = sy*0.002232h - 1.0357h, which is where the constants below come from. */
+  var splitP = raceState === 'wreck' ? 1
+             : (raceState === 'crash' ? Math.max(0, Math.min(1, (crashLen - crashTimer) / 0.28)) : 0);
+  if (splitP > 0) {
+    var SW = h * 0.4464, STOP = -h * 1.0357, HEM = -h * 0.4844;
+    var G0 = -h * 0.5045, G1 = -h * 0.4286;
+    var GL0 = -h * 0.2321, GL1 = -h * 0.1562, GR0 = h * 0.1563, GR1 = h * 0.2322;
+    /* the machine: from the hem down, with the two glove columns left to the rider */
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-SW, HEM); ctx.lineTo(GL0, HEM); ctx.lineTo(GL0, G1); ctx.lineTo(GL1, G1); ctx.lineTo(GL1, HEM);
+    ctx.lineTo(GR0, HEM); ctx.lineTo(GR0, G1); ctx.lineTo(GR1, G1); ctx.lineTo(GR1, HEM);
+    ctx.lineTo(SW, HEM); ctx.lineTo(SW, 0); ctx.lineTo(-SW, 0); ctx.closePath(); ctx.clip();
+    drawBike(ctx, w, h, RIDER_IMG);
+    ctx.restore();
+    /* the rider: everything above the hem plus the gloves, thrown clear of the bike */
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-SW, STOP); ctx.lineTo(SW, STOP); ctx.lineTo(SW, HEM);
+    ctx.lineTo(GR1, HEM); ctx.lineTo(GR1, G1); ctx.lineTo(GR0, G1); ctx.lineTo(GR0, HEM);
+    ctx.lineTo(GL1, HEM); ctx.lineTo(GL1, G1); ctx.lineTo(GL0, G1); ctx.lineTo(GL0, HEM);
+    ctx.lineTo(-SW, HEM); ctx.closePath(); ctx.clip();
+    ctx.translate(crashSide * splitP * w * 0.14, -splitP * h * 0.17);
+    ctx.translate(0, HEM); ctx.rotate(crashSide * splitP * 0.45); ctx.translate(0, -HEM);
+    drawBike(ctx, w, h, RIDER_IMG);
+    ctx.restore();
+  } else {
+    drawBike(ctx, w, h, RIDER_IMG);   // drawBike draws from the contact patch up
+  }
   ctx.restore();
   // where the rider actually landed on screen this frame, corners and all
   var ang = raceState === 'crash' ? lastDrawLean : lean;
