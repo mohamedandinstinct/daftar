@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0247', bytes: 478116 };
+var RR96_BUILD = { id: 'rr96-20261229T0308', bytes: 478270 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -1056,12 +1056,15 @@ function buildTreeVars(){
   ];
   TREE_VAR = [];
   for (var i = 0; i < spec.length; i++){
-    var c = document.createElement('canvas'); c.width = 128; c.height = 96;
+    /* the canvas is cut to the type's own width, so the sprite fills it and the
+       blit at tw = r * th reproduces the ratio exactly: no padding to squeeze
+       through and no 4 px clip on the broad type. */
+    var c = document.createElement('canvas');
+    c.width = Math.round(96 * spec[i].r); c.height = 96;
     var g = c.getContext('2d');
-    var w = 96 * spec[i].r / 0.67;                 // the sprite's own ratio is 0.67
-    g.drawImage(TREE_IMG, (128 - w) / 2, 0, w, 96);
+    g.drawImage(TREE_IMG, 0, 0, c.width, 96);
     g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = spec[i].tint; g.fillRect(0, 0, 128, 96);
+    g.fillStyle = spec[i].tint; g.fillRect(0, 0, c.width, 96);
     g.globalCompositeOperation = 'source-over';
     TREE_VAR.push({ cv: c, ratio: spec[i].r });
   }
