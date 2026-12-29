@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T2005', bytes: 477042 };
+var RR96_BUILD = { id: 'rr96-20261229T2006', bytes: 477069 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -717,7 +717,7 @@ function makeRider(){
   var y1 = Y(0.16), y2 = Y(0.22), y3 = Y(0.51), y4 = Y(0.64), y5 = Y(1.00);
   var TYRE = '#16151a', RIM = '#7a7672', HUB = '#2c2a30', PIPE = '#423e3e';
   var BIKE = '#7d202d', PANEL = '#703a70', LIGHT = '#ec3e2d', SEAT = '#343238';
-  var JACK = '#b09642', JTOP = '#c4aa50', SLEEVE = '#9a8339', COLLAR = '#745c30', HELM = '#d4bc74';
+  var JACK = '#b09642', JTOP = '#c4aa50', SLEEVE = '#9a8339', HELM_BAND = '#280c08', HELM = '#d4bc74';
 
   /* 1. the rear wheel, standing on the contact patch */
   g.fillStyle = TYRE; g.beginPath(); g.ellipse(CX0, y5 - 66, 54, 66, 0, 0, 6.2832); g.fill();
@@ -748,10 +748,10 @@ function makeRider(){
   rrect(g, 150, y2 + 16, 100, 56, 12, JTOP);
   rrect(g, 148, y2 + 80, 104, 52, 14, PANEL);
 
-  /* 7. the collar across the shoulders */
-  /* the collar rises to meet the helmet's lower edge: the helmet is 11.7% of the
-     figure now, so the band starts at its bottom (y 56) and runs into the jacket */
-  rrect(g, 126, HELM_TOP + HELM_H - 2, 148, 44, 12, COLLAR);
+  /* 7. the collar: the kit's second colour as a band, not the band's brown slab.
+        112 wide against the jacket's 148, rounded so the shoulders slope away,
+        top edge 2 px into the helmet so there is no neck and no gap. */
+  rrect(g, 144, HELM_TOP + HELM_H - 2, 112, 39, 10, PANEL);
 
   /* 8. the two arms, down and out from the shoulders to the bars, gloved */
   rrPath(g, [104, y2 - 2, 132, y2 - 2, 114, y3 - 12, 88, y3 - 12], SLEEVE);
@@ -759,15 +759,15 @@ function makeRider(){
   rrect(g, 78, y3 - 6, 42, 34, 13, HUB);
   rrect(g, 280, y3 - 6, 42, 34, 13, HUB);
 
-  /* 9. the helmet: a squat dome, wider than tall, 11.7% of the figure, with the
-        dark band along its lower rear edge and no helmet colour below it. It
-        sits straight into the collar, which rises to meet it: no neck, no gap. */
+  /* 9. the helmet: a squat dome, wider than tall, 11.7% of the figure. Its band
+        is a near-black of its own, not the collar's colour: two separators, two
+        colours, so the cream dome cannot merge into the jacket below it. */
 
   g.fillStyle = HELM;
   g.beginPath(); g.ellipse(HELM_CX, HELM_TOP + HELM_H * 0.5, HELM_W * 0.5, HELM_H * 0.5, 0, 0, 6.2832); g.fill();
   g.save(); g.beginPath();
   g.ellipse(HELM_CX, HELM_TOP + HELM_H * 0.5, HELM_W * 0.5, HELM_H * 0.5, 0, 0, 6.2832); g.clip();
-  g.fillStyle = COLLAR; g.fillRect(HELM_CX - HELM_W, HELM_TOP + HELM_H * 0.62, HELM_W * 2, HELM_H);
+  g.fillStyle = HELM_BAND; g.fillRect(HELM_CX - HELM_W, HELM_TOP + HELM_H * 0.62, HELM_W * 2, HELM_H);
   g.restore();
   return c;
 }
