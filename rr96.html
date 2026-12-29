@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
    disagree the page says so on one line and reloads once with ?v=<build>. The
    reload is remembered per remote build in sessionStorage, so a page that
    reloads and is still behind stays put instead of reloading for ever. */
-var RR96_BUILD = { id: 'rr96-20261229T0211', bytes: 471650 };
+var RR96_BUILD = { id: 'rr96-20261229T0229', bytes: 472495 };
 (function(){
   var KEY = 'rr96_reloaded_for';
   function say(){
@@ -488,6 +488,20 @@ function makeCloud(){
   cut.addColorStop(1, 'rgba(0,0,0,1)');
   g.globalCompositeOperation = 'destination-out';
   g.fillStyle = cut; g.fillRect(0, 72, 512, 38);
+  g.globalCompositeOperation = 'source-over';
+  // feather the sprite's own left and right edges: a wisp whose gradient runs
+  // past the canvas is cut off mid-alpha by the sprite edge, and blitted at six
+  // sizes that clip reads as a rectangular seam in the sky. 0.22 of 512 is a
+  // 113 px fade, just under the largest wisp radius, so a wisp that overruns
+  // fades out over its outer part instead of stopping dead. The wisps, their
+  // count and distribution, the level base and the blit sizes are unchanged.
+  var side = g.createLinearGradient(0, 0, 512, 0);
+  side.addColorStop(0.00, 'rgba(0,0,0,1)');
+  side.addColorStop(0.22, 'rgba(0,0,0,0)');
+  side.addColorStop(0.78, 'rgba(0,0,0,0)');
+  side.addColorStop(1.00, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = side; g.fillRect(0, 0, 512, 110);
   g.globalCompositeOperation = 'source-over';
   return c;
 }
